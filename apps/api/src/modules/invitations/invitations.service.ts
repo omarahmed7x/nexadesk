@@ -135,7 +135,11 @@ export class InvitationsService {
               email: invitation.email,
               passwordHash: passwordHash as string,
               fullName: input.fullName as string,
-              status: 'active'
+              status: 'active',
+              // The invitation link was delivered to this address and only works once, so
+              // accepting it already proves control of the mailbox. Asking for a second
+              // confirmation would be a loop with no way out.
+              emailVerifiedAt: new Date()
             }
           });
         }

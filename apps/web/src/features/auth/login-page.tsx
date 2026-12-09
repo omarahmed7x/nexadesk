@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ApiError } from '@/lib/api';
+import { apiRequest, ApiError } from '@/lib/api';
 import { AuthLayout, Field, inputClass } from './auth-layout';
 import { useSession } from './session';
 
@@ -16,16 +16,22 @@ export function LoginPage(): React.ReactElement {
   const [organizationSlug, setOrganizationSlug] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
 
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
     setError(null);
+    setNeedsVerification(false);
     setBusy(true);
     try {
       await signIn({ email, password, ...(organizationSlug.trim() ? { organizationSlug: organizationSlug.trim() } : {}) });
       navigate(location.state?.from ?? '/', { replace: true });
     } catch (caught) {
-      if (caught instanceof ApiError) {
+      if (caught instanceof ApiError && caught.code === 'EMAIL_NOT_VERIFIED') {
+        setNeedsVerification(true);
+        setError(t('errors.emailNotVerified'));
+      } else if (caught instanceof ApiError) {
         setError(
           caught.code === 'INVALID_CREDENTIALS'
             ? t('errors.invalidCredentials')
@@ -92,6 +98,31 @@ export function LoginPage(): React.ReactElement {
           <p role="alert" className="rounded-md bg-danger-soft px-2.5 py-2 text-sm text-danger">
             {error}
           </p>
+        )}
+
+        {needsVerification && (
+          <div className="rounded-md border border-subtle bg-surface-2 px-2.5 py-2 text-sm text-ink-2">
+            {resendState === 'sent' ? (
+              <p className="text-success">{t('login.resent')}</p>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <span>{t('login.resendHint')}</span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={resendState === 'sending' || !email.trim()}
+                  onClick={() => {
+                    setResendState('sending');
+                    void apiRequest('/auth/resend-verification', { method: 'POST', body: { email } })
+                      .catch(() => undefined)
+                      .then(() => setResendState('sent'));
+                  }}
+                >
+                  {resendState === 'sending' ? t('login.resending') : t('login.resend')}
+                </Button>
+              </div>
+            )}
+          </div>
         )}
 
         <Button type="submit" variant="primary" className="w-full justify-center" disabled={busy}>

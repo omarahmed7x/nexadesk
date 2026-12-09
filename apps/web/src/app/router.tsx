@@ -10,6 +10,7 @@ import { LoginPage } from '@/features/auth/login-page';
 import { ForgotPasswordPage } from '@/features/auth/forgot-password-page';
 import { ResetPasswordPage } from '@/features/auth/reset-password-page';
 import { AcceptInvitationPage } from '@/features/auth/accept-invitation-page';
+import { VerifyEmailPage } from '@/features/auth/verify-email-page';
 import { SessionsPage } from '@/features/auth/sessions-page';
 import { RequireAuth } from '@/features/auth/session';
 import { PhasePlaceholderPage } from '@/pages/phase-placeholder-page';
@@ -20,6 +21,7 @@ export const router = createBrowserRouter([
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
   { path: '/accept-invitation', element: <AcceptInvitationPage /> },
+  { path: '/verify-email', element: <VerifyEmailPage /> },
   {
     path: '/',
     element: (

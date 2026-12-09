@@ -12,7 +12,13 @@ import type { LoginDto, RegisterDto } from './dto';
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
 const RESET_TTL_MS = 60 * 60 * 1000;
+const RESEND_COOLDOWN_MS = 60_000;
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+
+export interface RegisterResult {
+  status: 'verification_required';
+  email: string;
+}
 
 export interface AuthResult {
   accessToken: string;
@@ -40,7 +46,7 @@ export class AuthService {
     return this.prisma.unscoped;
   }
 
-  async register(dto: RegisterDto, meta: SessionRequestMeta): Promise<AuthResult> {
+  async register(dto: RegisterDto): Promise<RegisterResult> {
     const existingUser = await this.db.user.findUnique({ where: { email: dto.email } });
     if (existingUser) throw new BadRequestException({ code: 'EMAIL_IN_USE', message: 'That email is already registered' });
 
@@ -66,7 +72,7 @@ export class AuthService {
     const organizationId = randomUUID();
     const userId = randomUUID();
 
-    const { organization, user, membership, role } = await this.prisma.withTenantTransaction(
+    const { organization, user } = await this.prisma.withTenantTransaction(
       { organizationId, userId },
       async (tx) => {
       const organization = await tx.organization.create({ data: { id: organizationId, name: dto.organizationName, slug, status: 'active' } });
@@ -121,9 +127,9 @@ export class AuthService {
 
     await this.issueVerification(user);
 
-    const result = await this.issueTokens(user, organization, membership, role, meta);
     this.logger.log(`Organization ${organization.slug} registered with owner ${user.email}`);
-    return result;
+    // No session is created here: the owner signs in after confirming the address.
+    return { status: 'verification_required', email: user.email };
   }
 
   async login(dto: LoginDto, meta: SessionRequestMeta): Promise<AuthResult> {
@@ -152,6 +158,17 @@ export class AuthService {
         }
       });
       throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect' });
+    }
+
+    if (!user.emailVerifiedAt) {
+      // Nothing is issued. The account exists and the password was right, but an address
+      // nobody confirmed cannot be the identity behind a session. The code is specific so
+      // the screen can offer to send the link again.
+      throw new ForbiddenException({
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Confirm your email address before signing in',
+        details: { email: user.email }
+      });
     }
 
     // The memberships policy allows a user to read their own rows, and the roles policy
@@ -292,20 +309,46 @@ export class AuthService {
     await this.sessions.revokeAllForUser(record.userId, 'password_reset');
   }
 
-  async verifyEmail(token: string): Promise<void> {
-    const record = await this.db.emailVerificationToken.findUnique({ where: { tokenHash: this.tokens.hash(token) } });
+  async verifyEmail(token: string): Promise<{ email: string }> {
+    const record = await this.db.emailVerificationToken.findUnique({
+      where: { tokenHash: this.tokens.hash(token) },
+      include: { user: true }
+    });
     if (!record || record.usedAt || record.expiresAt.getTime() <= Date.now()) {
       throw new BadRequestException({ code: 'INVALID_VERIFICATION_TOKEN', message: 'This verification link is no longer valid' });
     }
+
+    const now = new Date();
     await this.db.$transaction([
-      this.db.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date(), status: 'active' } }),
-      this.db.emailVerificationToken.update({ where: { id: record.id }, data: { usedAt: new Date() } })
+      // The address is what is being confirmed here. Status is left alone on purpose:
+      // confirming an address must never revive an account an admin suspended.
+      this.db.user.update({
+        where: { id: record.userId },
+        data: { emailVerifiedAt: record.user.emailVerifiedAt ?? now }
+      }),
+      this.db.emailVerificationToken.updateMany({
+        where: { userId: record.userId, usedAt: null },
+        data: { usedAt: now }
+      })
     ]);
+    return { email: record.user.email };
   }
 
-  async resendVerification(userId: string): Promise<void> {
-    const user = await this.db.user.findUnique({ where: { id: userId } });
-    if (!user || user.emailVerifiedAt) return;
+  /**
+   * Anyone who cannot sign in yet may ask for the link again, so this takes the address
+   * and not a session. It answers the same way whether the address exists, is already
+   * confirmed, or was asked about a minute ago.
+   */
+  async resendVerification(email: string): Promise<void> {
+    const user = await this.db.user.findUnique({ where: { email } });
+    if (!user || user.deletedAt || user.emailVerifiedAt) return;
+
+    const latest = await this.db.emailVerificationToken.findFirst({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' }
+    });
+    if (latest && Date.now() - latest.createdAt.getTime() < RESEND_COOLDOWN_MS) return;
+
     await this.issueVerification(user);
   }
 
@@ -355,13 +398,22 @@ export class AuthService {
 
   private async issueVerification(user: User): Promise<void> {
     const { token, hash } = this.tokens.createOpaqueToken();
+    const now = new Date();
+    // Only the newest link works: sending a new one retires every earlier unused link,
+    // so a leaked older link cannot be used after the user asks for another.
+    await this.db.emailVerificationToken.updateMany({
+      where: { userId: user.id, usedAt: null },
+      data: { usedAt: now }
+    });
     await this.db.emailVerificationToken.create({
-      data: { userId: user.id, tokenHash: hash, expiresAt: new Date(Date.now() + VERIFY_TTL_MS) }
+      data: { userId: user.id, tokenHash: hash, expiresAt: new Date(now.getTime() + VERIFY_TTL_MS) }
     });
     await this.mail.send({
       to: user.email,
       subject: 'NexaDesk: confirm your email',
-      text: `Open /verify-email?token=${token} to confirm your address. The link expires in 24 hours.`
+      text: `Open /verify-email?token=${token} to confirm your address. The link is single use and expires in ${Math.round(
+        VERIFY_TTL_MS / 3_600_000
+      )} hours.`
     });
   }
 

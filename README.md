@@ -96,9 +96,27 @@ pnpm build
 - Numbers stay Western Arabic digits in the Arabic interface by default.
 - Errors return one envelope: `{ error: { code, message, details?, requestId } }`.
 
+## Authentication and email verification
+
+Sign-in is refused until the address is confirmed. `POST /auth/register` creates the
+organization and sends a confirmation link; it does not sign anybody in.
+
+- The link is a single-use token, stored only as a SHA-256 hash, valid for 24 hours.
+  Issuing a new link retires every earlier unused link for that account.
+- `POST /auth/resend-verification` takes the email address, not a session, because the
+  person cannot sign in yet. It answers the same way whether the address exists, is
+  already confirmed, or asked again within the one-minute cooldown.
+- Confirming an address never changes the account status, so a suspended member stays
+  suspended.
+- Accepting an invitation counts as confirming the address: the invitation link was
+  delivered to that mailbox and works once.
+- Accounts that existed before this rule were backfilled as confirmed by migration
+  `20261209142000_require_email_verification`, so existing administration accounts keep
+  working. New accounts start unconfirmed.
+
 ## Not built yet
 
-Deliberately out of Phase 1, in roadmap order: authentication and sessions (Phase 2), users,
-roles and departments screens (Phase 2), tickets and customers (Phase 3), conversations (Phase 4),
-notifications and queues (Phase 5), knowledge base (Phase 6), reports (Phase 8), billing (Phase 9),
-row-level security policies on the seven tenant tables, and the full test matrix.
+In roadmap order: departments, tickets and customers (Phase 3), conversations (Phase 4),
+notifications and queues (Phase 5), knowledge base (Phase 6), reports (Phase 8), billing
+(Phase 9), the row-level security policies on the seven tenant tables that do not exist yet,
+and the full test matrix.

@@ -34,4 +34,5 @@ export type LoginDto = z.infer<typeof loginSchema>;
 export const forgotPasswordSchema = z.object({ email });
 export const resetPasswordSchema = z.object({ token: z.string().min(20).max(200), password });
 export const verifyEmailSchema = z.object({ token: z.string().min(20).max(200) });
+export const resendVerificationSchema = z.object({ email });
 export const sessionIdSchema = z.object({ id: z.string().uuid() });

@@ -7,11 +7,12 @@ import { CurrentTenant } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedRequest } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { TenantContext } from '../../database/tenant-context';
-import { AuthService, type AuthResult } from './auth.service';
+import { AuthService, type AuthResult, type RegisterResult } from './auth.service';
 import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  resendVerificationSchema,
   resetPasswordSchema,
   sessionIdSchema,
   verifyEmailSchema,
@@ -47,13 +48,11 @@ export class AuthController {
   @HttpCode(201)
   @ApiOperation({ summary: 'Create an organization and its owner' })
   async register(
-    @Body(new ZodValidationPipe(registerSchema)) dto: RegisterDto,
-    @Req() request: AuthenticatedRequest,
-    @Res({ passthrough: true }) response: Response
-  ): Promise<AuthResult> {
-    const result = await this.auth.register(dto, meta(request));
-    this.setCookies(response, result);
-    return result;
+    @Body(new ZodValidationPipe(registerSchema)) dto: RegisterDto
+  ): Promise<RegisterResult> {
+    // Registering creates the organization and sends the confirmation link. It does not
+    // sign anybody in: the owner signs in after confirming the address.
+    return this.auth.register(dto);
   }
 
   @Public()
@@ -139,17 +138,21 @@ export class AuthController {
 
   @Public()
   @Post('verify-email')
-  @HttpCode(204)
-  @ApiOperation({ summary: 'Confirm an email address from a verification token' })
-  async verifyEmail(@Body(new ZodValidationPipe(verifyEmailSchema)) body: { token: string }): Promise<void> {
-    await this.auth.verifyEmail(body.token);
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Confirm an email address from a single-use verification token' })
+  async verifyEmail(@Body(new ZodValidationPipe(verifyEmailSchema)) body: { token: string }): Promise<{ status: string; email: string }> {
+    const result = await this.auth.verifyEmail(body.token);
+    return { status: 'verified', email: result.email };
   }
 
+  @Public()
   @Post('resend-verification')
   @HttpCode(202)
-  @ApiOperation({ summary: 'Send the verification link again' })
-  async resendVerification(@CurrentTenant() tenant: TenantContext): Promise<{ status: string }> {
-    await this.auth.resendVerification(tenant.userId);
+  @ApiOperation({ summary: 'Send the verification link again. The response is always the same.' })
+  async resendVerification(
+    @Body(new ZodValidationPipe(resendVerificationSchema)) body: { email: string }
+  ): Promise<{ status: string }> {
+    await this.auth.resendVerification(body.email);
     return { status: 'accepted' };
   }
 

@@ -33,11 +33,25 @@ describe('security: permissions and tenant isolation (e2e)', () => {
 
   const server = () => app.getHttpServer();
 
+  /** Mints a verification token the same way the service does and confirms the address. */
+  async function confirmEmail(email: string): Promise<void> {
+    const tokens = app.get(TokenService);
+    const fresh = tokens.createOpaqueToken();
+    const user = await prisma.unscoped.user.findUniqueOrThrow({ where: { email } });
+    await prisma.unscoped.emailVerificationToken.create({
+      data: { userId: user.id, tokenHash: fresh.hash, expiresAt: new Date(Date.now() + 3_600_000) }
+    });
+    await request(server()).post('/api/v1/auth/verify-email').send({ token: fresh.token }).expect(200);
+  }
+
   async function register(name: string, email: string): Promise<Session> {
-    const res = await request(server())
+    await request(server())
       .post('/api/v1/auth/register')
       .send({ organizationName: name, fullName: 'Test Owner', email, password })
       .expect(201);
+    // Sign-in is refused until the address is confirmed, so the fixture confirms it.
+    await confirmEmail(email);
+    const res = await request(server()).post('/api/v1/auth/login').send({ email, password }).expect(200);
     return res.body as Session;
   }
 
