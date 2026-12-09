@@ -1,0 +1,138 @@
+import { useTranslation } from 'react-i18next';
+import { Monitor, Moon, Sun } from 'lucide-react';
+import { Card, CardBody, CardHeader } from '@/components/ui/card';
+import { cn } from '@/lib/cn';
+import { formatDateTime } from '@/lib/format';
+import { useUiStore, type ThemeMode } from '@/stores/ui.store';
+
+const THEMES: Array<{ mode: ThemeMode; icon: typeof Sun; key: string }> = [
+  { mode: 'light', icon: Sun, key: 'theme.light' },
+  { mode: 'dark', icon: Moon, key: 'theme.dark' },
+  { mode: 'system', icon: Monitor, key: 'theme.system' }
+];
+
+const TIME_ZONES = ['Africa/Cairo', 'Asia/Riyadh', 'Asia/Dubai', 'Europe/London', 'UTC'];
+
+function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label
+}: {
+  value: T;
+  options: Array<{ value: T; label: string; icon?: typeof Sun }>;
+  onChange: (value: T) => void;
+  label: string;
+}): React.ReactElement {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-strong bg-surface-2 p-0.5">
+      {options.map((option) => {
+        const Icon = option.icon;
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm transition-colors',
+              active ? 'bg-surface text-ink shadow-xs font-medium' : 'text-ink-2 hover:text-ink'
+            )}
+          >
+            {Icon && <Icon className="size-4" aria-hidden="true" />}
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SettingsPage(): React.ReactElement {
+  const { t } = useTranslation(['settings', 'common']);
+  const theme = useUiStore((state) => state.theme);
+  const setTheme = useUiStore((state) => state.setTheme);
+  const locale = useUiStore((state) => state.locale);
+  const setLocale = useUiStore((state) => state.setLocale);
+  const timeZone = useUiStore((state) => state.timeZone);
+  const setTimeZone = useUiStore((state) => state.setTimeZone);
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold text-ink">{t('title')}</h1>
+        <p className="text-sm text-ink-muted">{t('subtitle')}</p>
+      </div>
+
+      <Card>
+        <CardHeader title={t('appearance.title')} description={t('appearance.body')} />
+        <CardBody className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm text-ink-2">{t('language')}</span>
+            <Segmented
+              label={t('language')}
+              value={locale}
+              onChange={setLocale}
+              options={[
+                { value: 'ar', label: t('common:language.ar') },
+                { value: 'en', label: t('common:language.en') }
+              ]}
+            />
+          </label>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm text-ink-2">{t('theme')}</span>
+            <Segmented
+              label={t('theme')}
+              value={theme}
+              onChange={setTheme}
+              options={THEMES.map(({ mode, icon, key }) => ({ value: mode, label: t(`common:${key}`), icon }))}
+            />
+          </div>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm text-ink-2">{t('timezone')}</span>
+            <select
+              value={timeZone}
+              onChange={(event) => setTimeZone(event.target.value)}
+              className="h-9 rounded-md border border-strong bg-surface px-2 text-base text-ink"
+            >
+              {TIME_ZONES.map((zone) => (
+                <option key={zone} value={zone}>
+                  {zone}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-ink-muted">{t('timezoneHint')}</span>
+          </label>
+        </CardBody>
+        <CardBody className="border-t border-subtle text-sm text-ink-muted" dir="auto">
+          {formatDateTime(new Date(), locale, timeZone)}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title={t('tokens.title')} description={t('tokens.body')} />
+        <CardBody className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            ['bg-primary-500', 'primary-500'],
+            ['bg-primary-700', 'primary-700'],
+            ['bg-success', 'success'],
+            ['bg-warning', 'warning'],
+            ['bg-danger', 'danger'],
+            ['bg-info', 'info'],
+            ['bg-surface-2', 'surface-2'],
+            ['bg-elevated', 'elevated']
+          ].map(([className, name]) => (
+            <div key={name} className="space-y-1">
+              <div className={cn('h-10 rounded-md border border-subtle', className)} />
+              <p className="text-xs text-ink-muted" dir="ltr">
+                {name}
+              </p>
+            </div>
+          ))}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
