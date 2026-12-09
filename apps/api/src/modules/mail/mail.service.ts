@@ -1,0 +1,34 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+export interface MailMessage {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+/**
+ * Phase 2 mail driver.
+ *
+ * Real delivery (SMTP through Mailpit in development, a provider in production) is
+ * wired with the queue in Phase 5. Until then the message is written to the log so the
+ * reset and invitation flows are exercised end to end without pretending a mail was
+ * delivered. This is stated in the Phase 2 report.
+ */
+@Injectable()
+export class MailService {
+  private readonly logger = new Logger('Mail');
+  private readonly driver: string;
+
+  constructor(config: ConfigService) {
+    this.driver = config.get<string>('MAIL_DRIVER') ?? 'log';
+  }
+
+  async send(message: MailMessage): Promise<void> {
+    if (this.driver === 'log') {
+      this.logger.log(`mail (log driver) to=${message.to} subject="${message.subject}" body="${message.text}"`);
+      return;
+    }
+    this.logger.warn(`No mail driver configured for "${this.driver}"; message to ${message.to} was not sent`);
+  }
+}

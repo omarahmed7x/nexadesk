@@ -4,6 +4,7 @@ const context = {
   organizationId: 'org-a',
   userId: 'user-a',
   membershipId: 'membership-a',
+  sessionId: 'session-a',
   roleKey: 'owner',
   permissions: new Set(['users.view'])
 };

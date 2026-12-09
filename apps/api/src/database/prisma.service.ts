@@ -36,13 +36,14 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, message: string)
  *   before a tenant is known, and platform administration. Every use is commented.
  */
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
+  private readonly base = new PrismaClient();
   private scopedClient?: ReturnType<PrismaService['buildScopedClient']>;
 
   async onModuleInit(): Promise<void> {
     try {
-      await this.$connect();
+      await this.base.$connect();
       this.logger.log('Database connected');
     } catch (error) {
       // The API must still boot so /health can report the database as down instead of
@@ -52,11 +53,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   async onModuleDestroy(): Promise<void> {
-    await this.$disconnect().catch(() => undefined);
+    await this.base.$disconnect().catch(() => undefined);
   }
 
   private buildScopedClient() {
-    return this.$extends(tenantExtension);
+    return this.base.$extends(tenantExtension);
   }
 
   get scoped(): ReturnType<PrismaService['buildScopedClient']> {
@@ -66,11 +67,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   /** Raw client. Authentication before tenancy and platform admin only. */
   get unscoped(): PrismaClient {
-    return this;
+    return this.base;
   }
 
   async ping(timeoutMs: number): Promise<void> {
-    await withTimeout(this.$queryRaw`SELECT 1`, timeoutMs, 'database ping timed out');
+    await withTimeout(this.base.$queryRaw`SELECT 1`, timeoutMs, 'database ping timed out');
   }
 
   /**
@@ -82,9 +83,20 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     context: Pick<TenantContext, 'organizationId' | 'userId'>,
     callback: (tx: Prisma.TransactionClient) => Promise<T>
   ): Promise<T> {
-    return this.$transaction(async (tx) => {
+    return this.base.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.organization_id', ${context.organizationId}, true)`;
       await tx.$executeRaw`SELECT set_config('app.user_id', ${context.userId}, true)`;
+      return callback(tx);
+    });
+  }
+
+  /**
+   * User scope only: sign-in needs the memberships of one user before any organization
+   * is chosen. The RLS policies allow a user to read their own rows and the roles they hold.
+   */
+  async withUserScope<T>(userId: string, callback: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.base.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.user_id', ${userId}, true)`;
       return callback(tx);
     });
   }

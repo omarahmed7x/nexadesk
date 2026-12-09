@@ -17,7 +17,9 @@ export const envSchema = z.object({
   ACCESS_TOKEN_TTL: z.string().default('15m'),
   REFRESH_TOKEN_TTL: z.string().default('7d'),
   COOKIE_SECURE: z.coerce.boolean().default(false),
-  HEALTH_TIMEOUT_MS: z.coerce.number().int().positive().default(2000)
+  HEALTH_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+  MAIL_DRIVER: z.enum(['log', 'smtp']).default('log')
 });
 
 export type Env = z.infer<typeof envSchema>;

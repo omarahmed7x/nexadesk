@@ -4,6 +4,7 @@ export interface TenantContext {
   organizationId: string;
   userId: string;
   membershipId: string;
+  sessionId: string;
   roleKey: string;
   permissions: ReadonlySet<string>;
   requestId?: string;
