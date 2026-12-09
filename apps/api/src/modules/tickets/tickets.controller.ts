@@ -26,6 +26,8 @@ import {
   TicketsService,
   type TicketActivityRow,
   type TicketAttachmentRow,
+  type TicketTagRef,
+  type TicketTagRow,
   type TicketList,
   type TicketMessageRow,
   type TicketRow
@@ -42,6 +44,7 @@ const listQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
   status: z.enum(TICKET_STATUSES).optional(),
   assignedToMe: z.coerce.boolean().optional(),
+  tagId: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).default(0)
 });
@@ -57,6 +60,11 @@ const statusSchema = z.object({
 const assignSchema = z.object({ membershipId: z.string().uuid().nullable() });
 const idSchema = z.object({ id: z.string().uuid() });
 const attachmentParamsSchema = z.object({ id: z.string().uuid(), attachmentId: z.string().uuid() });
+const tagSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).nullish()
+});
+const tagSetSchema = z.object({ tagIds: z.array(z.string().uuid()).max(20) });
 
 @ApiTags('tickets')
 @Controller('tickets')
@@ -68,7 +76,14 @@ export class TicketsController {
   @ApiOperation({ summary: 'Tickets of the current organization' })
   list(
     @CurrentTenant() tenant: TenantContext,
-    @Query(new ZodValidationPipe(listQuerySchema)) query: { search?: string; status?: (typeof TICKET_STATUSES)[number]; assignedToMe?: boolean; limit: number; offset: number }
+    @Query(new ZodValidationPipe(listQuerySchema)) query: {
+      search?: string;
+      status?: (typeof TICKET_STATUSES)[number];
+      assignedToMe?: boolean;
+      tagId?: string;
+      limit: number;
+      offset: number;
+    }
   ): Promise<TicketList> {
     return this.tickets.list(tenant, query);
   }
@@ -81,6 +96,21 @@ export class TicketsController {
     @Body(new ZodValidationPipe(createSchema)) body: z.infer<typeof createSchema>
   ): Promise<TicketRow> {
     return this.tickets.create(tenant, body);
+  }
+
+  @Get('tags')
+  @RequirePermissions('tickets.view')
+  listTags(@CurrentTenant() tenant: TenantContext): Promise<TicketTagRow[]> {
+    return this.tickets.listTags(tenant);
+  }
+
+  @Post('tags')
+  @RequirePermissions('tickets.update')
+  createTag(
+    @CurrentTenant() tenant: TenantContext,
+    @Body(new ZodValidationPipe(tagSchema)) body: { name: string; color?: string | null }
+  ): Promise<TicketTagRow> {
+    return this.tickets.createTag(tenant, body);
   }
 
   @Get(':id')
@@ -172,6 +202,16 @@ export class TicketsController {
       'Content-Disposition': `attachment; filename="${encodeURIComponent(file.name)}"`
     });
     return new StreamableFile(file.body);
+  }
+
+  @Patch(':id/tags')
+  @RequirePermissions('tickets.update')
+  setTags(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(idSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(tagSetSchema)) body: { tagIds: string[] }
+  ): Promise<TicketTagRef[]> {
+    return this.tickets.setTicketTags(tenant, params.id, body.tagIds);
   }
 
   @Patch(':id/assign')

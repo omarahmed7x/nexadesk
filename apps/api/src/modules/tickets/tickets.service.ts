@@ -19,6 +19,7 @@ export interface TicketRow {
   createdAt: Date;
   messageCount: number;
   version: number;
+  tags: TicketTagRef[];
 }
 
 export interface TicketList {
@@ -38,6 +39,19 @@ export interface AllowedTransition {
   to: TicketStatus;
   requiresReason: boolean;
   requiresPublicReply: boolean;
+}
+
+export interface TicketTagRow {
+  id: string;
+  name: string;
+  color: string | null;
+  ticketCount: number;
+}
+
+export interface TicketTagRef {
+  id: string;
+  name: string;
+  color: string | null;
 }
 
 export interface TicketAttachmentRow {
@@ -158,13 +172,14 @@ export class TicketsService {
 
   async list(
     tenant: TenantContext,
-    query: { search?: string; status?: TicketStatus; assignedToMe?: boolean; limit: number; offset: number }
+    query: { search?: string; status?: TicketStatus; assignedToMe?: boolean; tagId?: string; limit: number; offset: number }
   ): Promise<TicketList> {
     const where: Prisma.TicketWhereInput = {
       organizationId: tenant.organizationId,
       deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
       ...(query.assignedToMe ? { assignedMembershipId: tenant.membershipId } : {}),
+      ...(query.tagId ? { tagLinks: { some: { tagId: query.tagId } } } : {}),
       ...(query.search
         ? {
             OR: [
@@ -183,7 +198,8 @@ export class TicketsService {
         skip: query.offset,
         include: {
           customer: { select: { fullName: true } },
-          _count: { select: { messages: true } }
+          _count: { select: { messages: true } },
+          tagLinks: { include: { tag: true } }
         }
       }),
       this.prisma.scoped.ticket.count({ where })
@@ -203,7 +219,8 @@ export class TicketsService {
         lastActivityAt: row.lastActivityAt,
         createdAt: row.createdAt,
         messageCount: row._count.messages,
-        version: row.version
+        version: row.version,
+        tags: row.tagLinks.map((link) => ({ id: link.tag.id, name: link.tag.name, color: link.tag.color }))
       })),
       total
     };
@@ -217,7 +234,8 @@ export class TicketsService {
       where: { id, organizationId: tenant.organizationId, deletedAt: null },
       include: {
         customer: { select: { fullName: true } },
-        _count: { select: { messages: true } }
+        _count: { select: { messages: true } },
+        tagLinks: { include: { tag: true } }
       }
     });
     if (!row) throw new NotFoundException({ code: 'TICKET_NOT_FOUND', message: 'Ticket not found' });
@@ -238,6 +256,7 @@ export class TicketsService {
       description: row.description,
       allowedTransitions,
       firstResponseAt: row.firstResponseAt,
+      tags: row.tagLinks.map((link) => ({ id: link.tag.id, name: link.tag.name, color: link.tag.color })),
       status: row.status,
       priority: row.priority,
       customerId: row.customerId,
@@ -381,6 +400,81 @@ export class TicketsService {
       mimeType: row.file.mimeType,
       body: await this.storage.get(row.file.storageKey)
     };
+  }
+
+  async listTags(tenant: TenantContext): Promise<TicketTagRow[]> {
+    const rows = await this.prisma.scoped.ticketTag.findMany({
+      where: { organizationId: tenant.organizationId },
+      orderBy: { name: 'asc' },
+      include: { _count: { select: { links: true } } }
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      color: row.color,
+      ticketCount: row._count.links
+    }));
+  }
+
+  async createTag(tenant: TenantContext, input: { name: string; color?: string | null }): Promise<TicketTagRow> {
+    const existing = await this.prisma.scoped.ticketTag.findFirst({
+      where: { organizationId: tenant.organizationId, name: input.name },
+      select: { id: true }
+    });
+    if (existing) throw new BadRequestException({ code: 'TAG_EXISTS', message: 'That tag already exists' });
+    const tag = await this.prisma.scoped.ticketTag.create({
+      data: { organizationId: tenant.organizationId, name: input.name, color: input.color ?? null }
+    });
+    return { id: tag.id, name: tag.name, color: tag.color, ticketCount: 0 };
+  }
+
+  /** Setting the whole set keeps the screen simple and the result predictable. */
+  async setTicketTags(tenant: TenantContext, ticketId: string, tagIds: string[]): Promise<TicketTagRef[]> {
+    await this.get(tenant, ticketId);
+    const unique = [...new Set(tagIds)];
+    if (unique.length > 0) {
+      const found = await this.prisma.scoped.ticketTag.findMany({
+        where: { id: { in: unique }, organizationId: tenant.organizationId },
+        select: { id: true }
+      });
+      if (found.length !== unique.length) {
+        throw new NotFoundException({ code: 'TAG_NOT_FOUND', message: 'One of the tags does not exist here' });
+      }
+    }
+
+    await this.prisma.withTenantTransaction(tenant, async (tx) => {
+      const current = await tx.ticketTagLink.findMany({ where: { ticketId, organizationId: tenant.organizationId } });
+      const currentIds = new Set(current.map((link) => link.tagId));
+      const toRemove = current.filter((link) => !unique.includes(link.tagId));
+      const toAdd = unique.filter((tagId) => !currentIds.has(tagId));
+
+      if (toRemove.length > 0) {
+        await tx.ticketTagLink.deleteMany({ where: { id: { in: toRemove.map((link) => link.id) } } });
+      }
+      for (const tagId of toAdd) {
+        await tx.ticketTagLink.create({
+          data: { organizationId: tenant.organizationId, ticketId, tagId }
+        });
+      }
+      if (toRemove.length > 0 || toAdd.length > 0) {
+        await tx.ticketActivity.create({
+          data: {
+            organizationId: tenant.organizationId,
+            ticketId,
+            actorMembershipId: tenant.membershipId || null,
+            action: 'tags_changed',
+            toValue: unique.length ? `${unique.length}` : null
+          }
+        });
+        await tx.ticket.update({ where: { id: ticketId }, data: { lastActivityAt: new Date() } });
+      }
+    });
+
+    const links = await this.prisma.scoped.ticketTagLink.findMany({
+      where: { ticketId, organizationId: tenant.organizationId },
+      include: { tag: true }
+    });
+    return links.map((link) => ({ id: link.tag.id, name: link.tag.name, color: link.tag.color }));
   }
 
   /** The activity feed is append-only: it records what happened, never what should happen. */

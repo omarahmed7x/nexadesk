@@ -290,4 +290,110 @@ describe('tickets (e2e)', () => {
       })
       .expect(404);
   });
+
+  it('creates a tag once, lists it with its ticket count, and refuses a duplicate name', async () => {
+    const created = await request(server())
+      .post('/api/v1/tickets/tags')
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ name: 'Billing', color: '#2563eb' })
+      .expect(201);
+    expect(created.body.name).toBe('Billing');
+    expect(created.body.color).toBe('#2563eb');
+    expect(created.body.ticketCount).toBe(0);
+
+    const duplicate = await request(server())
+      .post('/api/v1/tickets/tags')
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ name: 'Billing' })
+      .expect(400);
+    expect(duplicate.body.error.code).toBe('TAG_EXISTS');
+
+    const list = await request(server())
+      .get('/api/v1/tickets/tags')
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    expect(list.body.map((tag: { name: string }) => tag.name)).toContain('Billing');
+  });
+
+  it('assigns tags to a ticket, records the change, and filters the list by tag', async () => {
+    const tag = await request(server())
+      .post('/api/v1/tickets/tags')
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ name: 'Urgent escalation' })
+      .expect(201);
+
+    const tagged = await createTicket(ownerA.accessToken, 'Tagged ticket');
+    const untagged = await createTicket(ownerA.accessToken, 'Untagged ticket');
+
+    const assigned = await request(server())
+      .patch(`/api/v1/tickets/${tagged.id}/tags`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ tagIds: [tag.body.id] })
+      .expect(200);
+    expect(assigned.body).toHaveLength(1);
+    expect(assigned.body[0].name).toBe('Urgent escalation');
+
+    const detail = await request(server())
+      .get(`/api/v1/tickets/${tagged.id}`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    expect(detail.body.tags).toHaveLength(1);
+
+    const activity = await request(server())
+      .get(`/api/v1/tickets/${tagged.id}/activity`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    expect(activity.body.some((row: { action: string }) => row.action === 'tags_changed')).toBe(true);
+
+    const filtered = await request(server())
+      .get(`/api/v1/tickets?tagId=${tag.body.id}`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    expect(filtered.body.total).toBe(1);
+    expect(filtered.body.items[0].id).toBe(tagged.id);
+    expect(filtered.body.items[0].tags[0].name).toBe('Urgent escalation');
+
+    const count = await request(server())
+      .get('/api/v1/tickets/tags')
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    const counted = count.body.find((row: { id: string }) => row.id === tag.body.id);
+    expect(counted.ticketCount).toBe(1);
+
+    // Clearing the tags leaves the ticket itself in place.
+    const cleared = await request(server())
+      .patch(`/api/v1/tickets/${tagged.id}/tags`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ tagIds: [] })
+      .expect(200);
+    expect(cleared.body).toHaveLength(0);
+
+    await request(server())
+      .get(`/api/v1/tickets/${untagged.id}`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+  });
+
+  it('never lets one organization tag a ticket with another organization’s tag', async () => {
+    const otherTag = await request(server())
+      .post('/api/v1/tickets/tags')
+      .set('Authorization', `Bearer ${ownerB.accessToken}`)
+      .send({ name: 'Org B only' })
+      .expect(201);
+
+    const mine = await createTicket(ownerA.accessToken, 'Cross-org tag attempt');
+    const refused = await request(server())
+      .patch(`/api/v1/tickets/${mine.id}/tags`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ tagIds: [otherTag.body.id] })
+      .expect(404);
+    expect(refused.body.error.code).toBe('TAG_NOT_FOUND');
+
+    const otherList = await request(server())
+      .get('/api/v1/tickets/tags')
+      .set('Authorization', `Bearer ${ownerB.accessToken}`)
+      .expect(200);
+    expect(otherList.body.map((tag: { name: string }) => tag.name)).not.toContain('Urgent escalation');
+    expect(otherList.body.map((tag: { name: string }) => tag.name)).toContain('Org B only');
+  });
 });
