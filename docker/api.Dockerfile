@@ -28,7 +28,9 @@ COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/api ./apps/api
 RUN pnpm --filter @nexadesk/api exec prisma generate
-CMD ["sh", "-c", "pnpm --filter @nexadesk/api exec prisma migrate deploy"]
+# Migrations run as the database owner (RLS is defined by them), then the seed fills the
+# permission catalogue and the system role templates a new database cannot work without.
+CMD ["sh", "-c", "pnpm --filter @nexadesk/api exec prisma migrate deploy && pnpm --filter @nexadesk/api exec ts-node prisma/seed.ts"]
 
 FROM base AS runtime
 ENV NODE_ENV=production
