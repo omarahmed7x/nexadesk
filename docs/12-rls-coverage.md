@@ -28,6 +28,10 @@
 | `roles` | `roles_tenant_isolation` (ALL) | أدوار الشركة الحالية + قوالب النظام (`organization_id IS NULL`) للقراءة بس، والكتابة في القوالب مسموحة من غير سياق شركة (الـseed) | «PERM-05: a system role template cannot be edited»، «an organization cannot assign a role that belongs to another organization» |
 | `user_sessions` | `user_sessions_tenant_isolation` (ALL) | صفوف الشركة، أو صفوف المستخدم صاحب الجلسة (التدوير والإبطال بيحصلوا قبل ما يكون فيه سياق شركة) | «PERM-06: the last owner cannot demote themselves» (بيعتمد على إبطال الجلسات)، «ISO-14: a suspended member loses access immediately»، «refresh reuse revokes the family» (في `auth` e2e) |
 | `invitations` | `invitations_tenant_isolation` (ALL) | بيانات شركة بشكل صريح: مفيش استثناء للمستخدم | «invites a new member and lets them accept»، «ISO-23: an invitation to a second organization does not move an existing account» |
+| `departments` | `departments_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tenant-tables.e2e-spec.ts` |
+| `customers` | `customers_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tenant-tables.e2e-spec.ts` → «a customer written by one organization is invisible to the other» |
+| `customer_notes` | `customer_notes_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tenant-tables.e2e-spec.ts` → «a customer note cannot be read from another organization» |
+| `stored_files` | `stored_files_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tenant-tables.e2e-spec.ts` → «a stored file row is tenant isolated too» |
 
 ### دوال `SECURITY DEFINER` (بابين ضيقين، وكل واحد له سبب مكتوب)
 
@@ -44,12 +48,12 @@
 
 | الجدول | المرحلة | الـmigration اللي هتنشئه ومعاها السياسة | سياسة القراءة المخططة | الاختبار المطلوب قبل قفل المرحلة |
 |--------|---------|------------------------------------------|------------------------|-----------------------------------|
-| `customers` | Phase 3 | نفس migration إنشاء جدول العملاء | صفوف الشركة الحالية بس؛ الحذف الناعم ما يظهرش | عميل شركة A ما يظهرش في قائمة شركة B، وطلب `GET /customers/:id` بمعرّف من شركة B بيرجع 404 |
+| `customers` | Phase 3 — ✅ منفذ في `20261209150000_support_foundation` | نفس migration إنشاء جدول العملاء | صفوف الشركة الحالية بس؛ الحذف الناعم ما يظهرش | عميل شركة A ما يظهرش في قائمة شركة B، وطلب `GET /customers/:id` بمعرّف من شركة B بيرجع 404 |
 | `tickets` | Phase 3 | نفس migration إنشاء جدول التذاكر | صفوف الشركة الحالية بس | تذكرة شركة B مش بتتقرا ولا بتتعدل من جلسة شركة A، حتى بعد تغيير الـid في الطلب |
 | `ticket_messages` | Phase 3 | نفس migration إنشاء جدول رسائل التذاكر | صفوف الشركة + منع قراءة `is_internal` للعميل (سياسة تانية على نفس الجدول) | الملاحظة الداخلية مستحيلة تظهر في أي استجابة للعميل (معيار خروج Phase 3) |
 | `conversations` | Phase 4 | نفس migration إنشاء جدول المحادثات | صفوف الشركة الحالية بس | محادثة شركة B مش بتتقرا من شركة A |
 | `conversation_messages` | Phase 4 | نفس migration إنشاء جدول رسائل المحادثات | صفوف الشركة الحالية بس | رسالة من محادثة شركة B مش بتظهر، وإعادة الإرسال بنفس `client_message_id` ما بتكررش |
-| `stored_files` | Phase 3 | نفس migration إنشاء جدول الملفات | صفوف الشركة + `visibility` بتمنع الوصول العام | تنزيل ملف بمعرّف شركة B بيرجع 404، والملف المحذوف ناعم ما بيترجعش |
+| `stored_files` | Phase 3 — ✅ منفذ في `20261209150000_support_foundation` | نفس migration إنشاء جدول الملفات | صفوف الشركة + `visibility` بتمنع الوصول العام | تنزيل ملف بمعرّف شركة B بيرجع 404، والملف المحذوف ناعم ما بيترجعش |
 | `audit_logs` | Phase 7 | نفس migration إنشاء جدول سجل التدقيق | قراءة بصلاحية منفصلة، وممنوع `UPDATE`/`DELETE` من التطبيق (سياسة append-only) | ISO-11: `GET /audit-logs` بفلتر شركة B بيرجع 403/404، ومحاولة تعديل سجل مرفوضة على مستوى القاعدة |
 
 > ملاحظة: `departments`, `categories`, `sla_policies`, `knowledge_base_articles`, `notifications` وغيرها من جداول الشركة مش من السبعة المعتمدة، لكنها هتاخد نفس المعاملة وقت إنشائها. السبعة هي الحد الأدنى المتعاقد عليه، مش الحد الأقصى.
@@ -81,3 +85,5 @@ pnpm --filter @nexadesk/api test:e2e    # عزل وصلاحيات وRLS
 | ٩ ديسمبر ٢٠٢٦ | `20261209132000_rls_auth_paths` | تسجيل الدخول بيقرا الدور قبل وجود سياق شركة، والتجديد بيقرا الجلسة بالتوكن |
 | ٩ ديسمبر ٢٠٢٦ | `20261209132500_rls_session_own_rows` | تدوير وإبطال الجلسة بيحصلوا قبل وجود سياق شركة |
 | ٩ ديسمبر ٢٠٢٦ | `20261209133000_rls_invitation_lookup` | قبول الدعوة بيحصل قبل وجود حساب أو جلسة |
+| ٩ ديسمبر ٢٠٢٦ | `20261209142000_require_email_verification` | تأكيد البريد إجباري قبل الدخول، والحسابات القديمة اتعوّضت كأنها مؤكدة |
+| ٩ ديسمبر ٢٠٢٦ | `20261209150000_support_foundation` | `departments`, `customers`, `customer_notes`, `stored_files` اتعملوا ومعاهم سياساتهم في نفس الـmigration |

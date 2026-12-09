@@ -40,6 +40,41 @@ enum InvitationStatus {
   expired
 }
 
+enum DepartmentStatus {
+  active
+  archived
+}
+
+enum CustomerType {
+  individual
+  company
+}
+
+enum CustomerStatus {
+  active
+  inactive
+  blocked
+}
+
+enum StoredFileVisibility {
+  private
+  organization
+  public
+}
+
+enum StoredFileScanStatus {
+  pending
+  clean
+  infected
+  skipped
+}
+
+enum StoredFileStatus {
+  pending
+  stored
+  deleted
+}
+
 model PlatformSettings {
   id              String   @id @default(uuid()) @db.Uuid
   singleton       Boolean  @unique @default(true)
@@ -65,10 +100,14 @@ model Organization {
   updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt       DateTime?          @map("deleted_at") @db.Timestamptz(6)
 
-  memberships Membership[]
-  roles       Role[]
-  sessions    UserSession[]
-  invitations Invitation[]
+  memberships   Membership[]
+  roles         Role[]
+  sessions      UserSession[]
+  invitations   Invitation[]
+  departments   Department[]
+  customers     Customer[]
+  customerNotes CustomerNote[]
+  storedFiles   StoredFile[]
 
   @@index([status])
   @@map("organizations")
@@ -250,4 +289,97 @@ model EmailVerificationToken {
 
   @@index([userId])
   @@map("email_verification_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 — support foundation. Columns that point at memberships or users are
+// stored as plain ids here; their foreign keys are added in the migration
+// together with the row-level security policies, so the database enforces both
+// the reference and the tenant boundary in one place.
+// ---------------------------------------------------------------------------
+
+model Department {
+  id                    String           @id @default(uuid()) @db.Uuid
+  organizationId        String           @map("organization_id") @db.Uuid
+  name                  String
+  description           String?
+  managerMembershipId   String?          @map("manager_membership_id") @db.Uuid
+  status                DepartmentStatus @default(active)
+  createdByMembershipId String?          @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt             DateTime?        @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@map("departments")
+}
+
+model Customer {
+  id                    String         @id @default(uuid()) @db.Uuid
+  organizationId        String         @map("organization_id") @db.Uuid
+  fullName              String         @map("full_name")
+  email                 String?
+  phone                 String?
+  companyName           String?        @map("company_name")
+  avatarFileId          String?        @map("avatar_file_id") @db.Uuid
+  type                  CustomerType   @default(individual)
+  status                CustomerStatus @default(active)
+  userId                String?        @map("user_id") @db.Uuid
+  createdByMembershipId String?        @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt             DateTime?      @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  notes        CustomerNote[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, fullName])
+  @@map("customers")
+}
+
+model CustomerNote {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  customerId         String    @map("customer_id") @db.Uuid
+  authorMembershipId String?   @map("author_membership_id") @db.Uuid
+  body               String
+  isPinned           Boolean   @default(false) @map("is_pinned")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, createdAt])
+  @@map("customer_notes")
+}
+
+model StoredFile {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  ownerUserId    String?              @map("owner_user_id") @db.Uuid
+  storageDriver  String               @map("storage_driver")
+  storageKey     String               @unique @map("storage_key")
+  originalName   String               @map("original_name")
+  mimeType       String               @map("mime_type")
+  sizeBytes      BigInt               @map("size_bytes")
+  checksumSha256 String               @map("checksum_sha256")
+  visibility     StoredFileVisibility @default(organization)
+  scanStatus     StoredFileScanStatus @default(pending) @map("scan_status")
+  status         StoredFileStatus     @default(pending)
+  entityType     String?              @map("entity_type")
+  entityId       String?              @map("entity_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime?            @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
+  @@map("stored_files")
 }

@@ -3,7 +3,16 @@
  * this list with the Prisma schema, so a new tenant table that is forgotten fails the
  * build instead of quietly leaking across organizations (docs/04-security.md, ISO-19).
  */
-export const TENANT_MODELS = ['Membership', 'Role', 'UserSession', 'Invitation'] as const;
+export const TENANT_MODELS = [
+  'Membership',
+  'Role',
+  'UserSession',
+  'Invitation',
+  'Department',
+  'Customer',
+  'CustomerNote',
+  'StoredFile'
+] as const;
 
 export type TenantModel = (typeof TENANT_MODELS)[number];
 
