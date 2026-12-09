@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Prisma } from '@prisma/client';
 
 export interface TenantContext {
   organizationId: string;
@@ -8,6 +9,8 @@ export interface TenantContext {
   roleKey: string;
   permissions: ReadonlySet<string>;
   requestId?: string;
+  /** Set when the caller already opened a tenant transaction that queries must join. */
+  tx?: Prisma.TransactionClient;
 }
 
 export class TenantContextMissingError extends Error {

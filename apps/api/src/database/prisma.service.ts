@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { tenantExtension } from './prisma-tenant.extension';
-import type { TenantContext } from './tenant-context';
+import { bindBaseClient, tenantExtension } from './prisma-tenant.extension';
+import { getTenantContext, runWithTenant, type TenantContext } from './tenant-context';
 
 export class TimeoutError extends Error {
   constructor(message: string) {
@@ -57,6 +57,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private buildScopedClient() {
+    bindBaseClient(this.base);
     return this.base.$extends(tenantExtension);
   }
 
@@ -86,7 +87,20 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     return this.base.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.organization_id', ${context.organizationId}, true)`;
       await tx.$executeRaw`SELECT set_config('app.user_id', ${context.userId}, true)`;
-      return callback(tx);
+      // Queries made through the scoped client join this transaction instead of opening
+      // their own, so a multi-step flow commits or rolls back as one unit.
+      const current = getTenantContext();
+      const scoped: TenantContext = {
+        organizationId: context.organizationId,
+        userId: context.userId,
+        membershipId: current?.membershipId ?? '',
+        sessionId: current?.sessionId ?? '',
+        roleKey: current?.roleKey ?? '',
+        permissions: current?.permissions ?? new Set<string>(),
+        requestId: current?.requestId,
+        tx
+      };
+      return runWithTenant(scoped, () => callback(tx));
     });
   }
 

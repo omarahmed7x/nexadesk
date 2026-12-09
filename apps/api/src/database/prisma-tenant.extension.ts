@@ -1,16 +1,40 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import { getTenantContext, TenantContextMissingError } from './tenant-context';
-import { isTenantModel, WRITE_OPERATIONS } from './tenant-models';
+import { isTenantModel } from './tenant-models';
 
 /**
- * Defense layer one: every query on a tenant model is rewritten to carry the
- * organization of the current request, and a query with no tenant context is refused
- * instead of running unscoped (docs/04-security.md §3.2).
+ * Defense layer one: every query on a tenant model is rewritten to carry the organization
+ * of the current request, and a query with no tenant context is refused instead of running
+ * unscoped (docs/04-security.md §3.2).
  *
- * The extension is intentionally permissive in its internal typing: Prisma's generated
- * types cannot express "add organizationId to every where clause", so the rewrite is
- * done on a plain record and handed back to the caller's own query function.
+ * Defense layer two is PostgreSQL row-level security, which needs the organization in the
+ * session variables of the connection running the statement. Because connections are pooled,
+ * that is only safe inside a transaction, so each tenant query runs in one with SET LOCAL.
+ * When the caller already opened a tenant transaction, the query joins it instead.
+ *
+ * The extension is intentionally untyped internally: Prisma's generated types cannot express
+ * "add organizationId to every where clause", so the rewrite happens on a plain record.
  */
+let baseClient: PrismaClient | undefined;
+
+export function bindBaseClient(client: PrismaClient): void {
+  baseClient = client;
+}
+
+function requireBaseClient(): PrismaClient {
+  if (!baseClient) throw new Error('Tenant extension used before the Prisma client was bound');
+  return baseClient;
+}
+
+type Delegate = Record<string, (args: unknown) => Promise<unknown>>;
+
+function delegateOn(client: unknown, model: string, delegate: string): (args: unknown) => Promise<unknown> {
+  const target = (client as Record<string, Delegate | undefined>)[model];
+  const call = target?.[delegate];
+  if (!call) throw new Error(`No ${delegate} delegate for tenant model ${model}`);
+  return call.bind(target);
+}
+
 export const tenantExtension = Prisma.defineExtension({
   name: 'nexadesk-tenant-isolation',
   query: {
@@ -21,8 +45,9 @@ export const tenantExtension = Prisma.defineExtension({
         const context = getTenantContext();
         if (!context) throw new TenantContextMissingError(model, operation);
 
-        const next = args as Record<string, unknown>;
         const organizationId = context.organizationId;
+        const next = { ...(args as Record<string, unknown>) };
+        let delegate = operation;
 
         if (operation === 'create') {
           next.data = withOrganization(next.data, organizationId);
@@ -38,19 +63,22 @@ export const tenantExtension = Prisma.defineExtension({
         } else if (operation === 'findUnique' || operation === 'findUniqueOrThrow') {
           // findUnique only accepts unique fields, so a tenant filter turns it into a
           // findFirst with the same semantics and the tenant guard applied.
-          const delegate = operation === 'findUnique' ? 'findFirst' : 'findFirstOrThrow';
-          const client = (this as unknown as Record<string, Record<string, (a: unknown) => unknown> | undefined>)[model];
-          const scopedArgs = { ...next, where: withOrganization(next.where, organizationId) };
-          const call = client?.[delegate];
-          if (!call) throw new Error(`No ${delegate} delegate for tenant model ${model}`);
-          return call.call(client, scopedArgs);
-        } else if (WRITE_OPERATIONS.has(operation)) {
+          delegate = operation === 'findUnique' ? 'findFirst' : 'findFirstOrThrow';
           next.where = withOrganization(next.where, organizationId);
-        } else if ('where' in next || operation === 'findMany' || operation === 'count' || operation === 'aggregate' || operation === 'groupBy') {
+        } else if ('where' in next || ['findMany', 'count', 'aggregate', 'groupBy'].includes(operation)) {
           next.where = withOrganization(next.where, organizationId);
         }
 
-        return query(next as typeof args);
+        if (context.tx) {
+          return delegateOn(context.tx, model, delegate)(next);
+        }
+
+        const base = requireBaseClient();
+        return base.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe(`SELECT set_config('app.organization_id', $1, true)`, organizationId);
+          await tx.$executeRawUnsafe(`SELECT set_config('app.user_id', $1, true)`, context.userId);
+          return delegateOn(tx, model, delegate)(next);
+        });
       }
     }
   }
@@ -63,7 +91,7 @@ function withOrganization(value: unknown, organizationId: string): unknown {
   return { ...(value as Record<string, unknown>), organizationId };
 }
 
-/** Nested write payloads must never be allowed to move a row to another organization. */
+/** A write payload must never be able to move a row to another organization. */
 function withoutOrganization(value: unknown): unknown {
   if (value === undefined || value === null || typeof value !== 'object') return value;
   const { organizationId: _ignored, ...rest } = value as Record<string, unknown>;

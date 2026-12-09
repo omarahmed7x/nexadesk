@@ -11,7 +11,10 @@ import { HealthModule } from './health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from './modules/auth/guards/permissions.guard';
+import { InvitationsModule } from './modules/invitations/invitations.module';
 import { MailModule } from './modules/mail/mail.module';
+import { RolesModule } from './modules/roles/roles.module';
+import { UsersModule } from './modules/users/users.module';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor';
 
 @Module({
@@ -41,7 +44,10 @@ import { TenantContextInterceptor } from './common/interceptors/tenant-context.i
     RedisModule,
     MailModule,
     HealthModule,
-    AuthModule
+    AuthModule,
+    UsersModule,
+    RolesModule,
+    InvitationsModule
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
