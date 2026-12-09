@@ -26,7 +26,9 @@ listed at the bottom of this file.
 `docs/` is the design the code follows, and it is the source of truth for every decision:
 `docs/README.md` is its index, `docs/10-roadmap.md` is the phase plan with exit criteria,
 `docs/03-database.md` and `docs/04-security.md` are the schema and the isolation model. The
-documents are written in Arabic, like the rest of the project's reports.
+documents are written in Arabic, like the rest of the project's reports. `docs/reports/` holds
+the report written at the end of each finished phase, so what was built in a phase can be read
+next to the design it was built from.
 
 ## Stack
 
