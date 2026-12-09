@@ -3,10 +3,10 @@
 Multi-tenant helpdesk platform for support teams. Arabic-first with a full English interface,
 RTL and LTR as equal first-class directions, light and dark themes.
 
-This repository is being built phase by phase. **Phase 1 (Project Foundation)** is what exists
-today: the monorepo, the API skeleton with health checks, the database schema for identity and
-tenancy, and the web application shell. Product screens arrive in later phases, listed at the
-bottom of this file.
+This repository is being built phase by phase. **Phase 3 (Support foundation)** is what exists
+today: identity and multi-tenancy from Phase 2, plus customers, departments, tickets, ticket
+messages, internal notes, attachments and the activity feed. Product areas still missing are
+listed at the bottom of this file.
 
 ## Stack
 
@@ -114,9 +114,33 @@ organization and sends a confirmation link; it does not sign anybody in.
   `20261209142000_require_email_verification`, so existing administration accounts keep
   working. New accounts start unconfirmed.
 
+## Demo data for a review environment
+
+`seed.ts` is production-safe: the permission catalogue and the five role templates, nothing
+else. A separate command builds one organization with Arabic and English customers,
+departments and tickets so every screen has real rows:
+
+```bash
+DEMO_PASSWORD='at least twelve characters' pnpm --filter @nexadesk/api prisma:seed:demo
+```
+
+It refuses to run without `DEMO_PASSWORD`, and it does nothing if the organization already
+exists. Two accounts are created: `demo.owner@nexadesk.dev` (owner) and
+`demo.agent@nexadesk.dev` (agent).
+
+## Ticket rules that are enforced, not just displayed
+
+The lifecycle lives in `apps/api/src/modules/tickets/domain/ticket-state.machine.ts` and
+`docs/06-business-rules.md` §1.2 is its only source. A move that is not in that table is
+refused with `TICKET_INVALID_TRANSITION` (409); resolving needs a public reply, waiting on
+someone needs a reason, and a stale `version` is refused with `TICKET_CONFLICT`. The ticket
+number comes from a per-organization counter row locked inside the creating transaction.
+
+Internal notes never leave the team: they are filtered on the server for any caller without
+`tickets.note.internal`, not hidden by the screen.
+
 ## Not built yet
 
-In roadmap order: departments, tickets and customers (Phase 3), conversations (Phase 4),
-notifications and queues (Phase 5), knowledge base (Phase 6), reports (Phase 8), billing
-(Phase 9), the row-level security policies on the seven tenant tables that do not exist yet,
-and the full test matrix.
+In roadmap order: ticket tags, the SLA timer engine, conversations (Phase 4), notifications and
+queues (Phase 5), knowledge base (Phase 6), reports (Phase 8), billing (Phase 9), and the
+remaining tables that still need their row-level security policy.
