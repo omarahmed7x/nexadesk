@@ -224,6 +224,54 @@ describe('tickets (e2e)', () => {
     expect(assigned.body.status).toBe('in_progress');
   });
 
+  it('stores an attachment, returns the same bytes, and keeps the activity trail', async () => {
+    const ticket = await createTicket(ownerA.accessToken, 'Attachment check');
+    const body = Buffer.from('Order 4421 - delivery note\n', 'utf8');
+
+    const uploaded = await request(server())
+      .post(`/api/v1/tickets/${ticket.id}/attachments`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .attach('file', body, 'delivery-note.txt')
+      .expect(201);
+    expect(uploaded.body.originalName).toBe('delivery-note.txt');
+    expect(uploaded.body.sizeBytes).toBe(body.byteLength);
+
+    const list = await request(server())
+      .get(`/api/v1/tickets/${ticket.id}/attachments`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    expect(list.body).toHaveLength(1);
+
+    const download = await request(server())
+      .get(`/api/v1/tickets/${ticket.id}/attachments/${list.body[0].id}/download`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => callback(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    expect((download.body as Buffer).toString('utf8')).toBe(body.toString('utf8'));
+
+    const activity = await request(server())
+      .get(`/api/v1/tickets/${ticket.id}/activity`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    expect(activity.body.map((row: { action: string }) => row.action)).toContain('attachment_added');
+    expect(activity.body[0].actorName).toBe('Owner');
+
+    // Another organization cannot see the file or its metadata.
+    await request(server())
+      .get(`/api/v1/tickets/${ticket.id}/attachments`)
+      .set('Authorization', `Bearer ${ownerB.accessToken}`)
+      .expect(404);
+    await request(server())
+      .get(`/api/v1/tickets/${ticket.id}/attachments/${list.body[0].id}/download`)
+      .set('Authorization', `Bearer ${ownerB.accessToken}`)
+      .expect(404);
+  });
+
   it('refuses a department that belongs to another organization', async () => {
     const otherDepartment = await request(server())
       .post('/api/v1/departments')

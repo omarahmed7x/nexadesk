@@ -113,6 +113,7 @@ model Organization {
   ticketCategories TicketCategory[]
   ticketActivities TicketActivity[]
   ticketCounter TicketCounter?
+  ticketAttachments TicketAttachment[]
 
   @@index([status])
   @@map("organizations")
@@ -399,6 +400,7 @@ model StoredFile {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   ownerUser    User?        @relation("StoredFileOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
   customerAvatars Customer[] @relation("CustomerAvatar")
+  ticketAttachments TicketAttachment[]
 
   @@index([organizationId, createdAt])
   @@index([entityType, entityId])
@@ -503,6 +505,7 @@ model Ticket {
   category     TicketCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   messages     TicketMessage[]
   activities   TicketActivity[]
+  attachments  TicketAttachment[]
 
   @@unique([organizationId, ticketNumber])
   @@index([organizationId, status, lastActivityAt])
@@ -554,4 +557,23 @@ model TicketActivity {
   @@index([ticketId, createdAt])
   @@index([organizationId, action, createdAt])
   @@map("ticket_activities")
+}
+
+model TicketAttachment {
+  id                   String   @id @default(uuid()) @db.Uuid
+  organizationId       String   @map("organization_id") @db.Uuid
+  ticketId             String   @map("ticket_id") @db.Uuid
+  ticketMessageId      String?  @map("ticket_message_id") @db.Uuid
+  fileId               String   @map("file_id") @db.Uuid
+  createdByMembershipId String? @map("created_by_membership_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticket       Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  file         StoredFile   @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@unique([ticketId, fileId])
+  @@index([ticketMessageId])
+  @@index([fileId])
+  @@map("ticket_attachments")
 }

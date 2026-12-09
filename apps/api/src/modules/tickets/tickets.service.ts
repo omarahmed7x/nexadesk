@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { checkTransition, transitionsFrom, type TicketStatus } from './domain/ticket-state.machine';
 
@@ -39,6 +40,25 @@ export interface AllowedTransition {
   requiresPublicReply: boolean;
 }
 
+export interface TicketAttachmentRow {
+  id: string;
+  fileId: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: Date;
+}
+
+export interface TicketActivityRow {
+  id: string;
+  action: string;
+  field: string | null;
+  fromValue: string | null;
+  toValue: string | null;
+  actorName: string | null;
+  createdAt: Date;
+}
+
 export interface TicketMessageRow {
   id: string;
   authorType: string;
@@ -51,7 +71,10 @@ export interface TicketMessageRow {
 
 @Injectable()
 export class TicketsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService
+  ) {}
 
   /**
    * The ticket number comes from a counter row locked inside the same transaction that
@@ -260,6 +283,129 @@ export class TicketsService {
       messageType: row.messageType,
       body: row.body,
       isInternal: row.isInternal,
+      createdAt: row.createdAt
+    }));
+  }
+
+  async addAttachment(
+    tenant: TenantContext,
+    ticketId: string,
+    file: { originalName: string; mimeType: string; body: Buffer }
+  ): Promise<TicketAttachmentRow> {
+    await this.get(tenant, ticketId);
+    const extension = /\.([A-Za-z0-9]{1,8})$/.exec(file.originalName)?.[0] ?? '';
+    const stored = await this.storage.put(tenant.organizationId, file.body, extension);
+
+    const attachment = await this.prisma.withTenantTransaction(tenant, async (tx) => {
+      const storedFile = await tx.storedFile.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ownerUserId: tenant.userId || null,
+          storageDriver: stored.driver,
+          storageKey: stored.key,
+          originalName: file.originalName,
+          mimeType: file.mimeType,
+          sizeBytes: BigInt(stored.sizeBytes),
+          checksumSha256: stored.checksumSha256,
+          visibility: 'organization',
+          scanStatus: 'skipped',
+          status: 'stored',
+          entityType: 'ticket',
+          entityId: ticketId
+        }
+      });
+      const link = await tx.ticketAttachment.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketId,
+          fileId: storedFile.id,
+          createdByMembershipId: tenant.membershipId || null
+        }
+      });
+      await tx.ticketActivity.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketId,
+          actorMembershipId: tenant.membershipId || null,
+          action: 'attachment_added',
+          toValue: file.originalName
+        }
+      });
+      await tx.ticket.update({ where: { id: ticketId }, data: { lastActivityAt: new Date() } });
+      return { link, storedFile };
+    });
+
+    return {
+      id: attachment.link.id,
+      fileId: attachment.storedFile.id,
+      originalName: attachment.storedFile.originalName,
+      mimeType: attachment.storedFile.mimeType,
+      sizeBytes: Number(attachment.storedFile.sizeBytes),
+      createdAt: attachment.storedFile.createdAt
+    };
+  }
+
+  async listAttachments(tenant: TenantContext, ticketId: string): Promise<TicketAttachmentRow[]> {
+    await this.get(tenant, ticketId);
+    const rows = await this.prisma.scoped.ticketAttachment.findMany({
+      where: { ticketId, organizationId: tenant.organizationId },
+      orderBy: { createdAt: 'asc' },
+      include: { file: true }
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      fileId: row.fileId,
+      originalName: row.file.originalName,
+      mimeType: row.file.mimeType,
+      sizeBytes: Number(row.file.sizeBytes),
+      createdAt: row.file.createdAt
+    }));
+  }
+
+  /** The bytes are read only after the tenant check, and only for a file linked to this ticket. */
+  async readAttachment(
+    tenant: TenantContext,
+    ticketId: string,
+    attachmentId: string
+  ): Promise<{ name: string; mimeType: string; body: Buffer }> {
+    await this.get(tenant, ticketId);
+    const row = await this.prisma.scoped.ticketAttachment.findFirst({
+      where: { id: attachmentId, ticketId, organizationId: tenant.organizationId },
+      include: { file: true }
+    });
+    if (!row || row.file.deletedAt) {
+      throw new NotFoundException({ code: 'ATTACHMENT_NOT_FOUND', message: 'Attachment not found' });
+    }
+    return {
+      name: row.file.originalName,
+      mimeType: row.file.mimeType,
+      body: await this.storage.get(row.file.storageKey)
+    };
+  }
+
+  /** The activity feed is append-only: it records what happened, never what should happen. */
+  async listActivity(tenant: TenantContext, ticketId: string): Promise<TicketActivityRow[]> {
+    await this.get(tenant, ticketId);
+    const rows = await this.prisma.scoped.ticketActivity.findMany({
+      where: { ticketId, organizationId: tenant.organizationId },
+      orderBy: { createdAt: 'desc' }
+    });
+    const actorIds = [...new Set(rows.map((row) => row.actorMembershipId).filter((id): id is string => Boolean(id)))];
+    const actors =
+      actorIds.length === 0
+        ? []
+        : await this.prisma.scoped.membership.findMany({
+            where: { id: { in: actorIds }, organizationId: tenant.organizationId },
+            select: { id: true, user: { select: { fullName: true } } }
+          });
+    const names = new Map(actors.map((actor) => [actor.id, actor.user.fullName]));
+    return rows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      field: row.field,
+      fromValue: row.fromValue,
+      toValue: row.toValue,
+      actorName: row.actorMembershipId ? names.get(row.actorMembershipId) ?? null : null,
       createdAt: row.createdAt
     }));
   }

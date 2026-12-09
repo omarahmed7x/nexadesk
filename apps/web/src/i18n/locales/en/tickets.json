@@ -75,12 +75,21 @@
     "internalToggle": "Internal note (not visible to the customer)",
     "internal": "Internal",
     "system": "System",
-    "send": "Send"
+    "send": "Send",
+    "attachments": "Attachments",
+    "attachmentsBody": "Files stay inside the organization and are served only to someone who can see the ticket.",
+    "noAttachments": "No attachments on this ticket yet.",
+    "uploading": "Uploading…",
+    "activity": "Activity",
+    "activityBody": "Who changed what, in order.",
+    "noActivity": "No activity recorded yet.",
+    "chooseFile": "Choose file"
   },
   "notices": {
     "created": "Ticket {{number}} was opened.",
     "statusChanged": "Status updated.",
-    "assigned": "Ticket assigned to you."
+    "assigned": "Ticket assigned to you.",
+    "uploaded": "File attached."
   },
   "errors": {
     "customerRequired": "Pick a customer first.",
@@ -89,6 +98,14 @@
     "conflict": "This ticket changed since you loaded it. Reload and try again.",
     "transition": "That move is not allowed from the current status.",
     "notFound": "This ticket does not exist, or it belongs to another organization.",
-    "unexpected": "Something went wrong. Try again."
+    "unexpected": "Something went wrong. Try again.",
+    "upload": "The file could not be uploaded."
+  },
+  "activity": {
+    "created": "opened the ticket",
+    "status_changed": "changed the status to",
+    "assigned": "assigned the ticket",
+    "unassigned": "removed the assignment",
+    "attachment_added": "attached a file"
   }
 }

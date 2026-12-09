@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Lock, Send, UserPlus } from 'lucide-react';
+import { ArrowLeft, Lock, Paperclip, Send, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -32,6 +32,24 @@ interface TicketDetail {
   lastActivityAt: string;
   version: number;
   allowedTransitions: AllowedTransition[];
+}
+
+interface TicketAttachment {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+interface TicketActivity {
+  id: string;
+  action: string;
+  field: string | null;
+  fromValue: string | null;
+  toValue: string | null;
+  actorName: string | null;
+  createdAt: string;
 }
 
 interface TicketMessage {
@@ -65,6 +83,14 @@ export function TicketDetailPage(): React.ReactElement {
     queryKey: ['ticket-messages', id],
     queryFn: () => apiGet<TicketMessage[]>(`/tickets/${id}/messages`)
   });
+  const attachments = useQuery({
+    queryKey: ['ticket-attachments', id],
+    queryFn: () => apiGet<TicketAttachment[]>(`/tickets/${id}/attachments`)
+  });
+  const activity = useQuery({
+    queryKey: ['ticket-activity', id],
+    queryFn: () => apiGet<TicketActivity[]>(`/tickets/${id}/activity`)
+  });
 
   const describe = (caught: unknown): string => {
     if (caught instanceof ApiError) {
@@ -80,6 +106,8 @@ export function TicketDetailPage(): React.ReactElement {
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: ['ticket', id] });
     void queryClient.invalidateQueries({ queryKey: ['ticket-messages', id] });
+    void queryClient.invalidateQueries({ queryKey: ['ticket-attachments', id] });
+    void queryClient.invalidateQueries({ queryKey: ['ticket-activity', id] });
     void queryClient.invalidateQueries({ queryKey: ['tickets'] });
   };
 
@@ -112,6 +140,32 @@ export function TicketDetailPage(): React.ReactElement {
     onError: (caught) => {
       setNotice(null);
       setError(describe(caught));
+    }
+  });
+
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      const response = await fetch(`/api/v1/tickets/${id}/attachments`, {
+        method: 'POST',
+        credentials: 'include',
+        body: form
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+        throw new ApiError(payload?.error?.message ?? t('errors.upload'), response.status, payload?.error?.code);
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      setError(null);
+      setNotice(t('notices.uploaded'));
+      refresh();
+    },
+    onError: (caught) => {
+      setNotice(null);
+      setError(caught instanceof ApiError ? caught.message : t('errors.unexpected'));
     }
   });
 
@@ -257,6 +311,81 @@ export function TicketDetailPage(): React.ReactElement {
         <CardHeader title={t('detail.description')} />
         <CardBody>
           <p className="whitespace-pre-line text-sm text-ink">{row.description}</p>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title={t('detail.attachments')} description={t('detail.attachmentsBody')} />
+        <CardBody className="space-y-3">
+          {attachments.isLoading ? (
+            <p className="text-sm text-ink-muted">{t('loading')}</p>
+          ) : !attachments.data || attachments.data.length === 0 ? (
+            <p className="text-sm text-ink-muted">{t('detail.noAttachments')}</p>
+          ) : (
+            <ul className="divide-y divide-subtle">
+              {attachments.data.map((attachment) => (
+                <li key={attachment.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                  <Paperclip className="size-4 text-ink-muted" aria-hidden="true" />
+                  <a
+                    className="min-w-0 flex-1 truncate text-primary-600 hover:underline"
+                    href={`/api/v1/tickets/${id}/attachments/${attachment.id}/download`}
+                    download
+                  >
+                    {attachment.originalName}
+                  </a>
+                  <span className="text-xs text-ink-muted" dir="ltr">
+                    {Math.max(1, Math.round(attachment.sizeBytes / 1024))} KB
+                  </span>
+                  <span className="text-xs text-ink-muted">{formatDate(attachment.createdAt, locale)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {can('tickets.attachment.upload') && (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="ticket-attachment-input"
+                type="file"
+                className="sr-only"
+                disabled={upload.isPending}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) upload.mutate(file);
+                  event.target.value = '';
+                }}
+              />
+              <label
+                htmlFor="ticket-attachment-input"
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-strong bg-surface px-3 text-sm text-ink hover:bg-surface-2"
+              >
+                <Paperclip className="size-4" aria-hidden="true" />
+                {t('detail.chooseFile')}
+              </label>
+              {upload.isPending && <span className="text-xs text-ink-muted">{t('detail.uploading')}</span>}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title={t('detail.activity')} description={t('detail.activityBody')} />
+        <CardBody>
+          {activity.isLoading ? (
+            <p className="text-sm text-ink-muted">{t('loading')}</p>
+          ) : !activity.data || activity.data.length === 0 ? (
+            <p className="text-sm text-ink-muted">{t('detail.noActivity')}</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {activity.data.map((row) => (
+                <li key={row.id} className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+                  <span className="font-medium text-ink">{row.actorName ?? t('detail.system')}</span>
+                  <span>{t(`activity.${row.action}`, { defaultValue: row.action })}</span>
+                  {row.toValue && <span className="text-ink-muted">{t(`status.${row.toValue}`, { defaultValue: row.toValue })}</span>}
+                  <span className="text-xs text-ink-muted">{formatDate(row.createdAt, locale)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardBody>
       </Card>
 

@@ -16,7 +16,8 @@ export const TENANT_MODELS = [
   'TicketMessage',
   'TicketActivity',
   'TicketCategory',
-  'TicketCounter'
+  'TicketCounter',
+  'TicketAttachment'
 ] as const;
 
 export type TenantModel = (typeof TENANT_MODELS)[number];
