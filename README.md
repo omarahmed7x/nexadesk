@@ -8,6 +8,26 @@ today: identity and multi-tenancy from Phase 2, plus customers, departments, tic
 messages, internal notes, attachments and the activity feed. Product areas still missing are
 listed at the bottom of this file.
 
+## Where the project is
+
+| Phase | Scope | Status |
+|-------|-------|--------|
+| 0 | Requirements inventory, architecture, database design, permission matrix, business rules, roadmap | Done, reviewed and approved before any code |
+| 1 | Monorepo, Docker, design tokens, Arabic and English with RTL/LTR, themes, app shell, `/health` | Done |
+| 2 | Identity and multi-tenancy: registration, sign-in, refresh, email verification, password reset, sessions, invitations, roles, permissions, tenant isolation proven by tests | Done |
+| 3 | Support foundation: customers, departments, tickets, ticket messages, internal notes, attachments, activity feed, row-level security on every ticket table | Done |
+| 4 | Conversations: real-time messaging, notifications | Next |
+| 5 | SLA engine, business hours, knowledge base, CSAT | Planned |
+| 6 | Analytics: dashboard, reports, exports | Planned |
+| 7 | Business management: subscriptions, billing, platform administration, settings, audit | Planned |
+| 8 | Quality and security hardening | Planned |
+| 9 | Production readiness: CI/CD, deployment, final documentation | Planned |
+
+`docs/` is the design the code follows, and it is the source of truth for every decision:
+`docs/README.md` is its index, `docs/10-roadmap.md` is the phase plan with exit criteria,
+`docs/03-database.md` and `docs/04-security.md` are the schema and the isolation model. The
+documents are written in Arabic, like the rest of the project's reports.
+
 ## Stack
 
 | Layer | Choice |
