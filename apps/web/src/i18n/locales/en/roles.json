@@ -1,0 +1,36 @@
+{
+  "title": "Roles and permissions",
+  "subtitle": "A role is a set of permissions, and the server enforces them on every request.",
+  "loading": "Loading…",
+  "system": "System template",
+  "custom": "Custom",
+  "members": "{{count}} member(s)",
+  "permissions": "{{count}} permission(s)",
+  "view": "View permissions",
+  "locked": "System template, not editable",
+  "list": {
+    "title": "Roles",
+    "body": "Organization roles and the system templates they were copied from."
+  },
+  "detail": {
+    "title": "Role detail",
+    "body": "Permissions granted to this role.",
+    "pick": "Pick a role from the list",
+    "empty": "Pick a role to see its permissions."
+  },
+  "create": {
+    "title": "New custom role",
+    "body": "Choose the permissions this role will hold.",
+    "name": "Role name",
+    "description": "Short description",
+    "submit": "Create role",
+    "selected": "{{count}} permission(s) selected"
+  },
+  "notices": {
+    "created": "Role {{name}} created."
+  },
+  "errors": {
+    "nameTaken": "A role with that name already exists.",
+    "unexpected": "Something went wrong. Try again."
+  }
+}

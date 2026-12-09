@@ -18,7 +18,9 @@
     "users": "Users",
     "departments": "Departments",
     "settings": "Settings",
-    "billing": "Billing"
+    "billing": "Billing",
+    "roles": "Roles and permissions",
+    "sessions": "Sessions"
   },
   "actions": {
     "search": "Search",
@@ -50,7 +52,7 @@
   },
   "user": {
     "guest": "Guest",
-    "rolePlaceholder": "Your role appears after sign-in"
+    "rolePlaceholder": "Role"
   },
   "status": {
     "up": "Up",

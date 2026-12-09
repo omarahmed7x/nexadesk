@@ -5,6 +5,7 @@ import arDashboard from './locales/ar/dashboard.json';
 import arTickets from './locales/ar/tickets.json';
 import arCustomers from './locales/ar/customers.json';
 import arUsers from './locales/ar/users.json';
+import arRoles from './locales/ar/roles.json';
 import arDepartments from './locales/ar/departments.json';
 import arConversations from './locales/ar/conversations.json';
 import arKnowledgeBase from './locales/ar/knowledgeBase.json';
@@ -19,6 +20,7 @@ import enDashboard from './locales/en/dashboard.json';
 import enTickets from './locales/en/tickets.json';
 import enCustomers from './locales/en/customers.json';
 import enUsers from './locales/en/users.json';
+import enRoles from './locales/en/roles.json';
 import enDepartments from './locales/en/departments.json';
 import enConversations from './locales/en/conversations.json';
 import enKnowledgeBase from './locales/en/knowledgeBase.json';
@@ -36,6 +38,7 @@ export const NAMESPACES = [
   'tickets',
   'customers',
   'users',
+  'roles',
   'departments',
   'conversations',
   'knowledgeBase',
@@ -59,6 +62,7 @@ export const resources = {
     tickets: arTickets,
     customers: arCustomers,
     users: arUsers,
+    roles: arRoles,
     departments: arDepartments,
     conversations: arConversations,
     knowledgeBase: arKnowledgeBase,
@@ -75,6 +79,7 @@ export const resources = {
     tickets: enTickets,
     customers: enCustomers,
     users: enUsers,
+    roles: enRoles,
     departments: enDepartments,
     conversations: enConversations,
     knowledgeBase: enKnowledgeBase,

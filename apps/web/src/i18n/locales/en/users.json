@@ -1,4 +1,48 @@
 {
   "title": "Users",
-  "subtitle": "Team members, roles and permissions"
+  "subtitle": "Team members, roles and permissions",
+  "loading": "Loading…",
+  "members": {
+    "title": "Members",
+    "count": "{{count}} member(s)",
+    "empty": "No members",
+    "emptyBody": "Start by inviting a colleague with the right role.",
+    "you": "you",
+    "suspend": "Suspend",
+    "activate": "Activate",
+    "columns": {
+      "name": "Name",
+      "role": "Role",
+      "status": "Status",
+      "joined": "Joined",
+      "actions": "Actions"
+    }
+  },
+  "status": {
+    "active": "Active",
+    "suspended": "Suspended"
+  },
+  "invite": {
+    "title": "Invite a member",
+    "body": "An invitation binds one email to one role inside the organization and lasts 7 days.",
+    "email": "Member email",
+    "role": "Role",
+    "submit": "Send invitation",
+    "pending": "Pending invitations",
+    "noPending": "No pending invitations.",
+    "revoke": "Revoke"
+  },
+  "notices": {
+    "roleChanged": "Role updated.",
+    "statusChanged": "Membership status updated.",
+    "invited": "Invitation sent to {{email}}.",
+    "revoked": "Invitation revoked."
+  },
+  "errors": {
+    "alreadyMember": "That address is already a member of this organization.",
+    "ownRole": "You cannot change your own role.",
+    "ownStatus": "You cannot change your own status.",
+    "lastOwner": "The organization needs at least one owner.",
+    "unexpected": "Something went wrong. Try again."
+  }
 }

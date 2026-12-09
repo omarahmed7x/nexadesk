@@ -18,7 +18,9 @@
     "users": "المستخدمون",
     "departments": "الأقسام",
     "settings": "الإعدادات",
-    "billing": "الاشتراك"
+    "billing": "الاشتراك",
+    "roles": "الأدوار والصلاحيات",
+    "sessions": "الجلسات"
   },
   "actions": {
     "search": "بحث",
@@ -50,7 +52,7 @@
   },
   "user": {
     "guest": "زائر",
-    "rolePlaceholder": "الدور يظهر بعد تسجيل الدخول"
+    "rolePlaceholder": "الدور"
   },
   "status": {
     "up": "يعمل",

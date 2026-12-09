@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dropdown, MenuItem, MenuLabel } from '@/components/ui/dropdown';
 import { cn } from '@/lib/cn';
 import { useUiStore, type ThemeMode } from '@/stores/ui.store';
+import { useSession } from '@/features/auth/session';
 import { FLAT_NAV } from './nav-items';
 
 const THEMES: Array<{ mode: ThemeMode; icon: typeof Sun; key: string }> = [
@@ -24,6 +25,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }): React.ReactE
   const locale = useUiStore((state) => state.locale);
   const setLocale = useUiStore((state) => state.setLocale);
   const [query, setQuery] = useState('');
+  const { user, signOut } = useSession();
 
   const results = query.trim()
     ? FLAT_NAV.filter((item) => t(`nav.${item.key}`).toLowerCase().includes(query.trim().toLowerCase()))
@@ -74,7 +76,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }): React.ReactE
           trigger={({ toggle, id }) => (
             <Button variant="ghost" size="sm" onClick={toggle} aria-haspopup="menu" aria-expanded={false} id={id} className="gap-1.5">
               <Building2 className="size-4" />
-              <span className="hidden sm:inline text-sm">{t('org.placeholder')}</span>
+              <span className="hidden max-w-[180px] truncate sm:inline text-sm">{user?.organization.name ?? t('org.placeholder')}</span>
               <span className="sm:hidden">—</span>
             </Button>
           )}
@@ -155,21 +157,34 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }): React.ReactE
               className={cn('ms-1 flex items-center gap-2 rounded-md p-1 hover:bg-surface-2')}
               aria-label={t('actions.profile')}
             >
-              <Avatar name={t('user.guest')} size="sm" />
+              <Avatar name={user?.fullName ?? t('user.guest')} size="sm" />
             </button>
           )}
         >
-          {() => (
+          {({ close }) => (
             <>
               <div className="px-2.5 py-2">
-                <p className="text-sm font-medium text-ink">{t('user.guest')}</p>
-                <p className="text-xs text-ink-muted">{t('user.rolePlaceholder')}</p>
+                <p className="text-sm font-medium text-ink">{user?.fullName ?? t('user.guest')}</p>
+                <p className="max-w-[220px] truncate text-xs text-ink-muted">{user?.email ?? ''}</p>
+                <p className="mt-0.5 text-xs text-ink-muted">{user?.membership.roleKey ?? t('user.rolePlaceholder')}</p>
               </div>
               <div className="my-1 h-px bg-subtle" />
-              <MenuItem icon={<UserRound className="size-4 text-ink-muted" />} disabled>
-                {t('actions.profile')}
+              <MenuItem
+                icon={<UserRound className="size-4 text-ink-muted" />}
+                onSelect={() => {
+                  close();
+                  navigate('/sessions');
+                }}
+              >
+                {t('nav.sessions')}
               </MenuItem>
-              <MenuItem icon={<Check className="size-4 text-ink-muted" />} disabled>
+              <MenuItem
+                icon={<Check className="size-4 text-ink-muted" />}
+                onSelect={() => {
+                  close();
+                  void signOut();
+                }}
+              >
                 {t('actions.signOut')}
               </MenuItem>
             </>

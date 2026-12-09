@@ -27,18 +27,73 @@ export class ApiError extends Error {
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api/v1';
 
-export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${BASE_URL}${path}`, {
-    signal,
-    credentials: 'include',
-    headers: { Accept: 'application/json' }
-  });
-  const body = (await response.json().catch(() => null)) as T | { error?: { code?: string; message?: string } } | null;
+interface ErrorBody {
+  error?: { code?: string; message?: string };
+  code?: string;
+  message?: string;
+}
+
+function readError(body: unknown): { code?: string; message?: string } {
+  const parsed = (body ?? {}) as ErrorBody;
+  return {
+    code: parsed.error?.code ?? parsed.code,
+    message: parsed.error?.message ?? parsed.message
+  };
+}
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+/**
+ * Access tokens are short lived and live in an httpOnly cookie, so the browser cannot
+ * read them and cannot renew them by itself. When a call comes back 401 the app asks for
+ * one rotation and repeats the call once. Concurrent 401s share a single rotation.
+ */
+function refreshSession(): Promise<boolean> {
+  refreshInFlight ??= fetch(`${BASE_URL}/auth/refresh`, { method: 'POST', credentials: 'include' })
+    .then((response) => response.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshInFlight = null;
+    });
+  return refreshInFlight;
+}
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const send = (): Promise<Response> =>
+    fetch(`${BASE_URL}${path}`, {
+      method: options.method ?? 'GET',
+      credentials: 'include',
+      signal: options.signal,
+      headers: {
+        Accept: 'application/json',
+        ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' })
+      },
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) })
+    });
+
+  let response = await send();
+  if (response.status === 401 && !path.startsWith('/auth/') && (await refreshSession())) {
+    response = await send();
+  }
+
+  if (response.status === 204) return undefined as T;
+
+  const body = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new ApiError(error?.message ?? `Request failed with ${response.status}`, response.status, error?.code);
+    const { code, message } = readError(body);
+    throw new ApiError(message ?? `Request failed with ${response.status}`, response.status, code);
   }
   return body as T;
+}
+
+export function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return apiRequest<T>(path, { signal });
 }
 
 /**

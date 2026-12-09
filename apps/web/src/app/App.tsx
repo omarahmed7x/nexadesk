@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { router } from './router';
 import { useUiStore } from '@/stores/ui.store';
+import { SessionProvider } from '@/features/auth/session';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: false } }
@@ -31,7 +32,9 @@ export function App(): React.ReactElement {
   return (
     <QueryClientProvider client={queryClient}>
       <LocaleBridge />
-      <RouterProvider router={router} />
+      <SessionProvider>
+        <RouterProvider router={router} />
+      </SessionProvider>
     </QueryClientProvider>
   );
 }
