@@ -114,6 +114,8 @@ model Organization {
   ticketActivities TicketActivity[]
   ticketCounter TicketCounter?
   ticketAttachments TicketAttachment[]
+  ticketTags    TicketTag[]
+  ticketTagLinks TicketTagLink[]
 
   @@index([status])
   @@map("organizations")
@@ -506,6 +508,7 @@ model Ticket {
   messages     TicketMessage[]
   activities   TicketActivity[]
   attachments  TicketAttachment[]
+  tagLinks     TicketTagLink[]
 
   @@unique([organizationId, ticketNumber])
   @@index([organizationId, status, lastActivityAt])
@@ -576,4 +579,37 @@ model TicketAttachment {
   @@index([ticketMessageId])
   @@index([fileId])
   @@map("ticket_attachments")
+}
+
+model TicketTag {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  color          String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  links        TicketTagLink[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@map("ticket_tags")
+}
+
+model TicketTagLink {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  ticketId       String   @map("ticket_id") @db.Uuid
+  tagId          String   @map("tag_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticket       Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  tag          TicketTag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([ticketId, tagId])
+  @@index([tagId])
+  @@index([organizationId, tagId])
+  @@map("ticket_tag_links")
 }
