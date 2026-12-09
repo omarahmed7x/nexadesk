@@ -80,6 +80,11 @@ docker compose up --build
 | Health | http://localhost:4000/api/v1/health |
 | Mailpit (dev profile) | http://localhost:8025 |
 
+**This path has not been run in the environment the project was built in** (no Docker daemon was
+available there). Everything reported as tested, including the end-to-end suites and the
+from-zero database proof, was run on the non-Docker path below. Treat the compose file as
+written and reviewed, not as verified.
+
 The `migrate` service applies committed migrations once and exits; `api` starts only after it
 finishes and PostgreSQL and Redis report healthy. To include Mailpit:
 
