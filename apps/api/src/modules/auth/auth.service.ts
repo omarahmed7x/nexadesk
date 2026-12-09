@@ -48,7 +48,14 @@ export class AuthService {
     const slugTaken = await this.db.organization.findUnique({ where: { slug } });
     if (slugTaken) throw new BadRequestException({ code: 'SLUG_TAKEN', message: 'That organization address is taken' });
 
-    const ownerTemplate = await this.db.role.findFirst({ where: { key: 'owner', organizationId: null } });
+    // Every organization starts with a copy of the system role templates. Without them an
+    // owner would have nothing to invite anybody into.
+    const templates = await this.db.role.findMany({
+      where: { organizationId: null },
+      include: { rolePermissions: true },
+      orderBy: { key: 'asc' }
+    });
+    const ownerTemplate = templates.find((template) => template.key === 'owner');
     if (!ownerTemplate) throw new Error('The owner role template is missing; run the seed');
 
     const passwordHash = await this.passwords.hash(dto.password);
@@ -75,20 +82,28 @@ export class AuthService {
       });
       await tx.organization.update({ where: { id: organization.id }, data: { ownerUserId: user.id } });
 
-      const role = await tx.role.create({
-        data: {
-          organizationId: organization.id,
-          key: ownerTemplate.key,
-          name: ownerTemplate.name,
-          description: ownerTemplate.description,
-          isSystem: false,
-          isEditable: true
+      const rolesByTemplateKey = new Map<string, { id: string; key: string }>();
+      for (const template of templates) {
+        const created = await tx.role.create({
+          data: {
+            organizationId: organization.id,
+            key: template.key,
+            name: template.name,
+            description: template.description,
+            isSystem: false,
+            isEditable: template.key !== 'owner'
+          }
+        });
+        if (template.rolePermissions.length > 0) {
+          await tx.rolePermission.createMany({
+            data: template.rolePermissions.map((grant) => ({ roleId: created.id, permissionId: grant.permissionId }))
+          });
         }
-      });
-      const templatePermissions = await tx.rolePermission.findMany({ where: { roleId: ownerTemplate.id } });
-      await tx.rolePermission.createMany({
-        data: templatePermissions.map((grant) => ({ roleId: role.id, permissionId: grant.permissionId }))
-      });
+        rolesByTemplateKey.set(template.key, { id: created.id, key: created.key });
+      }
+      const ownerRole = rolesByTemplateKey.get(ownerTemplate.key);
+      if (!ownerRole) throw new Error('The owner role was not created');
+      const role = await tx.role.findUniqueOrThrow({ where: { id: ownerRole.id } });
 
       const membership = await tx.membership.create({
         data: {

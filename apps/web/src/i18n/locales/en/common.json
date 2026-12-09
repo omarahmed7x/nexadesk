@@ -68,7 +68,7 @@
   },
   "preview": {
     "title": "Foundation preview",
-    "body": "The shell, direction and both themes really work. Sign-in and real data arrive in later phases."
+    "body": "Authentication, roles and tenant isolation really work as of Phase 2. The remaining screens come with their phases."
   },
   "breadcrumb": {
     "home": "Home"

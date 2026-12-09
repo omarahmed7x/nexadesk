@@ -53,7 +53,8 @@ export function SessionsPage(): React.ReactElement {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{session.userAgent ?? t('sessions.unknownDevice')}</p>
                   <p className="mt-0.5 text-xs text-ink-muted">
-                    {session.ip ?? '—'} · {t('sessions.lastUsed')} {formatDateTime(session.lastUsedAt, locale, timeZone)}
+                    {session.ip ?? '—'} · {t('sessions.lastUsed')}{' '}
+                    {session.lastUsedAt ? formatDateTime(session.lastUsedAt, locale, timeZone) : t('sessions.neverUsed')}
                   </p>
                 </div>
                 <Badge tone="neutral">{formatDateTime(session.createdAt, locale, timeZone)}</Badge>
