@@ -11,7 +11,12 @@ export const TENANT_MODELS = [
   'Department',
   'Customer',
   'CustomerNote',
-  'StoredFile'
+  'StoredFile',
+  'Ticket',
+  'TicketMessage',
+  'TicketActivity',
+  'TicketCategory',
+  'TicketCounter'
 ] as const;
 
 export type TenantModel = (typeof TENANT_MODELS)[number];

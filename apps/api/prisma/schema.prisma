@@ -108,6 +108,11 @@ model Organization {
   customers     Customer[]
   customerNotes CustomerNote[]
   storedFiles   StoredFile[]
+  tickets       Ticket[]
+  ticketMessages TicketMessage[]
+  ticketCategories TicketCategory[]
+  ticketActivities TicketActivity[]
+  ticketCounter TicketCounter?
 
   @@index([status])
   @@map("organizations")
@@ -137,6 +142,8 @@ model User {
   sentInvitations    Invitation[]             @relation("InvitationInviter")
   passwordResets     PasswordResetToken[]     @relation("PasswordResetTokens")
   emailVerifications EmailVerificationToken[] @relation("EmailVerificationTokens")
+  customersPortal    Customer[]          @relation("CustomerPortalUser")
+  storedFilesOwned   StoredFile[]          @relation("StoredFileOwner")
 
   @@index([status])
   @@index([isPlatformAdmin])
@@ -206,6 +213,10 @@ model Membership {
   organization Organization @relation(fields: [organizationId], references: [id])
   user         User         @relation(fields: [userId], references: [id])
   role         Role         @relation(fields: [roleId], references: [id])
+  customerNotesAuthored CustomerNote[] @relation("CustomerNoteAuthor")
+  customersCreated     Customer[]     @relation("CustomerCreatedBy")
+  departmentsCreated   Department[]   @relation("DepartmentCreatedBy")
+  departmentsManaged   Department[]   @relation("DepartmentManager")
 
   @@unique([organizationId, userId])
   @@index([userId])
@@ -311,6 +322,9 @@ model Department {
   deletedAt             DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdByMembership Membership? @relation("DepartmentCreatedBy", fields: [createdByMembershipId], references: [id], onDelete: SetNull)
+  managerMembership   Membership? @relation("DepartmentManager", fields: [managerMembershipId], references: [id], onDelete: SetNull)
+  tickets      Ticket[]
 
   @@index([organizationId, status])
   @@map("departments")
@@ -333,7 +347,11 @@ model Customer {
   deletedAt             DateTime?      @map("deleted_at") @db.Timestamptz(6)
 
   organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  avatarFile   StoredFile?    @relation("CustomerAvatar", fields: [avatarFileId], references: [id], onDelete: SetNull)
+  createdByMembership Membership? @relation("CustomerCreatedBy", fields: [createdByMembershipId], references: [id], onDelete: SetNull)
+  portalUser   User?          @relation("CustomerPortalUser", fields: [userId], references: [id], onDelete: SetNull)
   notes        CustomerNote[]
+  tickets      Ticket[]
 
   @@index([organizationId, status])
   @@index([organizationId, fullName])
@@ -351,7 +369,8 @@ model CustomerNote {
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  authorMembership Membership?  @relation("CustomerNoteAuthor", fields: [authorMembershipId], references: [id], onDelete: SetNull)
   customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   @@index([customerId, createdAt])
@@ -378,8 +397,162 @@ model StoredFile {
   deletedAt      DateTime?            @map("deleted_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownerUser    User?        @relation("StoredFileOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  customerAvatars Customer[] @relation("CustomerAvatar")
 
   @@index([organizationId, createdAt])
   @@index([entityType, entityId])
   @@map("stored_files")
+}
+
+enum TicketPriority {
+  low
+  normal
+  high
+  urgent
+}
+
+enum TicketStatus {
+  new
+  open
+  pending
+  on_hold
+  resolved
+  closed
+  reopened
+}
+
+enum TicketSource {
+  web
+  email
+  phone
+  chat
+  api
+}
+
+enum TicketMessageAuthorType {
+  membership
+  customer
+  system
+}
+
+enum TicketMessageType {
+  reply
+  note
+  system
+}
+
+model TicketCategory {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String
+  description    String?
+  isActive       Boolean   @default(true) @map("is_active")
+  sortOrder      Int       @default(0) @map("sort_order")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  tickets      Ticket[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive])
+  @@map("ticket_categories")
+}
+
+/// One row per organization holding the last ticket number issued. The number is taken
+/// inside the creating transaction with a row lock, never with MAX() + 1.
+model TicketCounter {
+  organizationId String   @id @map("organization_id") @db.Uuid
+  lastNumber     Int      @default(0) @map("last_number")
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("ticket_counters")
+}
+
+model Ticket {
+  id                    String         @id @default(uuid()) @db.Uuid
+  organizationId        String         @map("organization_id") @db.Uuid
+  ticketNumber          String         @map("ticket_number")
+  subject               String
+  description           String
+  customerId            String         @map("customer_id") @db.Uuid
+  departmentId          String?        @map("department_id") @db.Uuid
+  categoryId            String?        @map("category_id") @db.Uuid
+  assignedMembershipId  String?        @map("assigned_membership_id") @db.Uuid
+  createdByMembershipId String?        @map("created_by_membership_id") @db.Uuid
+  priority              TicketPriority @default(normal)
+  status                TicketStatus   @default(new)
+  source                TicketSource   @default(web)
+  dueAt                 DateTime?      @map("due_at") @db.Timestamptz(6)
+  firstResponseAt       DateTime?      @map("first_response_at") @db.Timestamptz(6)
+  resolvedAt            DateTime?      @map("resolved_at") @db.Timestamptz(6)
+  closedAt              DateTime?      @map("closed_at") @db.Timestamptz(6)
+  reopenCount           Int            @default(0) @map("reopen_count")
+  lastActivityAt        DateTime       @default(now()) @map("last_activity_at") @db.Timestamptz(6)
+  version               Int            @default(0)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt             DateTime?      @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  department   Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  category     TicketCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  messages     TicketMessage[]
+  activities   TicketActivity[]
+
+  @@unique([organizationId, ticketNumber])
+  @@index([organizationId, status, lastActivityAt])
+  @@index([organizationId, assignedMembershipId, status])
+  @@index([organizationId, priority, dueAt])
+  @@index([organizationId, departmentId])
+  @@index([customerId])
+  @@map("tickets")
+}
+
+model TicketMessage {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  organizationId       String                  @map("organization_id") @db.Uuid
+  ticketId             String                  @map("ticket_id") @db.Uuid
+  authorType           TicketMessageAuthorType @map("author_type")
+  authorMembershipId   String?                 @map("author_membership_id") @db.Uuid
+  messageType          TicketMessageType       @default(reply) @map("message_type")
+  body                 String
+  bodyHtml             String?                 @map("body_html")
+  isInternal           Boolean                 @default(false) @map("is_internal")
+  editedAt             DateTime?               @map("edited_at") @db.Timestamptz(6)
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt            DateTime?               @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticket       Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@index([organizationId, isInternal])
+  @@map("ticket_messages")
+}
+
+model TicketActivity {
+  id                 String   @id @default(uuid()) @db.Uuid
+  organizationId     String   @map("organization_id") @db.Uuid
+  ticketId           String   @map("ticket_id") @db.Uuid
+  actorMembershipId  String?  @map("actor_membership_id") @db.Uuid
+  action             String
+  field              String?
+  fromValue          String?  @map("from_value")
+  toValue            String?  @map("to_value")
+  metadata           Json?
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticket       Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@index([organizationId, action, createdAt])
+  @@map("ticket_activities")
 }
