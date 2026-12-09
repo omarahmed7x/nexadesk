@@ -38,6 +38,8 @@
 | `ticket_categories` | `ticket_categories_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tenant-tables.e2e-spec.ts` |
 | `ticket_counters` | `ticket_counters_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → «gives two tickets opened one after the other consecutive numbers» |
 | `ticket_attachments` | `ticket_attachments_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → تحميل مرفق من مؤسسة أخرى يرجّع 404 |
+| `ticket_tags` | `ticket_tags_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → «creates a tag once…»، و«never lets one organization tag a ticket with another organization’s tag» |
+| `ticket_tag_links` | `ticket_tag_links_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → «assigns tags to a ticket, records the change, and filters the list by tag» + اختبار الوسم من مؤسسة تانية (404 `TAG_NOT_FOUND`) |
 
 ### دوال `SECURITY DEFINER` (بابين ضيقين، وكل واحد له سبب مكتوب)
 
@@ -93,3 +95,6 @@ pnpm --filter @nexadesk/api test:e2e    # عزل وصلاحيات وRLS
 | ٩ ديسمبر ٢٠٢٦ | `20261209133000_rls_invitation_lookup` | قبول الدعوة بيحصل قبل وجود حساب أو جلسة |
 | ٩ ديسمبر ٢٠٢٦ | `20261209142000_require_email_verification` | تأكيد البريد إجباري قبل الدخول، والحسابات القديمة اتعوّضت كأنها مؤكدة |
 | ٩ ديسمبر ٢٠٢٦ | `20261209150000_support_foundation` | `departments`, `customers`, `customer_notes`, `stored_files` اتعملوا ومعاهم سياساتهم في نفس الـmigration |
+| ٩ ديسمبر ٢٠٢٦ | `20261209172030_tickets_support` | `tickets`, `ticket_messages`, `ticket_activities`, `ticket_categories`, `ticket_counters` بنفس القاعدة |
+| ٩ ديسمبر ٢٠٢٦ | `20261209193656_ticket_attachments` | `ticket_attachments` بنفس القاعدة |
+| ٩ ديسمبر ٢٠٢٦ | `20261209195230_ticket_tags` | `ticket_tags` و`ticket_tag_links` بنفس القاعدة: الوسم مشترك داخل المؤسسة، ورابط الوسم بيتقرا ويكتب في نطاق شركته بس |

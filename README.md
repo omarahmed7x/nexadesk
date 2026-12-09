@@ -166,8 +166,15 @@ number comes from a per-organization counter row locked inside the creating tran
 Internal notes never leave the team: they are filtered on the server for any caller without
 `tickets.note.internal`, not hidden by the screen.
 
+Tags are organization-wide: `ticket_tags` holds the name and colour, `ticket_tag_links` joins a
+tag to a ticket, and both carry their row-level security policy from the migration that created
+them. The ticket list filters on `?tagId=`, a tag name is unique per organization (`TAG_EXISTS`),
+and assigning tags records a `tags_changed` entry in the ticket's activity feed. There is no
+separate tag permission in the catalogue, so creating a tag and changing a ticket's tags both
+need `tickets.update`.
+
 ## Not built yet
 
-In roadmap order: ticket tags, the SLA timer engine, conversations (Phase 4), notifications and
+In roadmap order: the SLA timer engine, conversations (Phase 4), notifications and
 queues (Phase 5), knowledge base (Phase 6), reports (Phase 8), billing (Phase 9), and the
 remaining tables that still need their row-level security policy.
