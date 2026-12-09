@@ -1,0 +1,104 @@
+# NexaDesk
+
+Multi-tenant helpdesk platform for support teams. Arabic-first with a full English interface,
+RTL and LTR as equal first-class directions, light and dark themes.
+
+This repository is being built phase by phase. **Phase 1 (Project Foundation)** is what exists
+today: the monorepo, the API skeleton with health checks, the database schema for identity and
+tenancy, and the web application shell. Product screens arrive in later phases, listed at the
+bottom of this file.
+
+## Stack
+
+| Layer | Choice |
+|-------|--------|
+| Web | React 19, TypeScript, Vite 7, Tailwind CSS 4 (CSS-first tokens), React Router 7, TanStack Query, zustand, i18next |
+| API | NestJS 11, Prisma 6, PostgreSQL 16, Redis 7, Zod env validation, pino logging, Swagger |
+| Monorepo | pnpm workspaces, TypeScript project references |
+| Runtime | Docker Compose (PostgreSQL, Redis, one-shot migrate, API, web, Mailpit for development) |
+
+## Layout
+
+```
+apps/
+  api/                 NestJS API
+    prisma/            schema, migrations, seed (permissions catalogue + role templates)
+    src/common/        error envelope, request id middleware
+    src/config/        environment validation
+    src/database/      Prisma and Redis providers with honest health probes
+    src/health/        /health, /health/live, /health/ready
+    test/              e2e tests
+  web/                 React application
+    src/app/           providers and router
+    src/components/ui/ primitives (button, card, badge, dropdown, empty state, ...)
+    src/features/      one folder per product area
+    src/i18n/          ar + en, 14 namespaces
+    src/layouts/       app shell: sidebar, top bar, breadcrumbs
+    src/stores/        persisted UI preferences (theme, locale, time zone)
+    src/styles/        design tokens and base layer
+packages/
+  shared/              types and constants shared by both apps (locales, permissions, domain types)
+  config/              Tailwind preset consumed by the web app
+docker/                Dockerfiles and nginx config
+docs/                  Phase 0 architecture, database, security, design and roadmap documents
+```
+
+## Run it with Docker (primary path)
+
+```bash
+cp .env.example .env          # set a real POSTGRES_PASSWORD
+docker compose up --build
+```
+
+| Service | URL |
+|---------|-----|
+| Web | http://localhost:3000 |
+| API | http://localhost:4000/api/v1 |
+| API docs (Swagger) | http://localhost:4000/api/docs |
+| Health | http://localhost:4000/api/v1/health |
+| Mailpit (dev profile) | http://localhost:8025 |
+
+The `migrate` service applies committed migrations once and exits; `api` starts only after it
+finishes and PostgreSQL and Redis report healthy. To include Mailpit:
+
+```bash
+docker compose --profile dev up --build
+```
+
+## Run it without Docker (emergency path)
+
+Needs Node 22+, pnpm 9, a PostgreSQL 16 server and a Redis server.
+
+```bash
+pnpm install
+cp apps/api/.env.example apps/api/.env     # point DATABASE_URL and REDIS_URL at your servers
+pnpm --filter @nexadesk/shared build
+pnpm --filter @nexadesk/api exec prisma migrate deploy
+pnpm --filter @nexadesk/api prisma:seed
+pnpm dev                                   # api on :4000, web on :3000 (Vite proxies /api)
+```
+
+## Checks
+
+```bash
+pnpm -r typecheck
+pnpm -r test          # shared: unit, api: unit, web: unit (i18n parity, formatting, direction)
+pnpm --filter @nexadesk/api test:e2e
+pnpm build
+```
+
+## Conventions
+
+- Components reference semantic tokens (`--bg-surface`, `--text-primary`), never raw hex.
+- Layout uses logical properties (`inline-start`, `padding-inline`), so RTL needs no mirrored CSS.
+- Every user-facing string lives in `apps/web/src/i18n/locales/{ar,en}/`; the two locales must
+  have identical keys, and a unit test enforces it.
+- Numbers stay Western Arabic digits in the Arabic interface by default.
+- Errors return one envelope: `{ error: { code, message, details?, requestId } }`.
+
+## Not built yet
+
+Deliberately out of Phase 1, in roadmap order: authentication and sessions (Phase 2), users,
+roles and departments screens (Phase 2), tickets and customers (Phase 3), conversations (Phase 4),
+notifications and queues (Phase 5), knowledge base (Phase 6), reports (Phase 8), billing (Phase 9),
+row-level security policies on the seven tenant tables, and the full test matrix.
