@@ -1,0 +1,7 @@
+{
+  "preset": "ts-jest",
+  "testEnvironment": "node",
+  "rootDir": "..",
+  "testRegex": "test/.*\\.e2e-spec\\.ts$",
+  "moduleNameMapper": { "^@nexadesk/shared$": "<rootDir>/../../packages/shared/src/index.ts" }
+}
