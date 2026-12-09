@@ -1,0 +1,45 @@
+{
+  "name": "@nexadesk/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --port 3000 --strictPort",
+    "typecheck": "tsc -b --noEmit",
+    "lint": "echo 'web: eslint config lands in Phase 2'",
+    "test": "jest --passWithNoTests"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.5",
+    "@fontsource/ibm-plex-sans-arabic": "^5.2.5",
+    "@nexadesk/shared": "workspace:*",
+    "@tanstack/react-query": "^5.87.1",
+    "clsx": "^2.1.1",
+    "i18next": "^25.4.2",
+    "lucide-react": "^0.542.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "react-i18next": "^15.7.3",
+    "react-router-dom": "^7.8.2",
+    "tailwind-merge": "^3.3.1",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.13",
+    "@testing-library/jest-dom": "^6.8.0",
+    "@testing-library/react": "^16.3.0",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.18.1",
+    "@types/react": "^19.1.12",
+    "@types/react-dom": "^19.1.9",
+    "@vitejs/plugin-react": "^5.0.2",
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0",
+    "tailwindcss": "^4.1.13",
+    "ts-jest": "^29.2.5",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.4"
+  }
+}

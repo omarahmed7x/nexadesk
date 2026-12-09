@@ -1,0 +1,30 @@
+{
+  "title": "Dashboard",
+  "subtitle": "A quick read on support operations",
+  "greeting": "Welcome, {{name}}",
+  "kpi": {
+    "openTickets": "Open tickets",
+    "slaBreaches": "SLA breaches",
+    "firstResponse": "First response",
+    "csat": "Customer satisfaction"
+  },
+  "noData": "No data yet",
+  "noDataHint": "These metrics connect to real data in Phase 3. No sample numbers here.",
+  "system": {
+    "title": "System status",
+    "subtitle": "Live check against the API",
+    "api": "API",
+    "database": "Database",
+    "redis": "Redis",
+    "latency": "{{ms}} ms",
+    "unreachable": "The API is unreachable",
+    "unreachableHint": "Start the API, then retry."
+  },
+  "foundation": {
+    "title": "What this phase established",
+    "tokens": "A token-based design system; components never use raw colours",
+    "i18n": "Complete Arabic and English, 14 translation namespaces",
+    "rtl": "Native RTL/LTR through logical properties",
+    "themes": "Light and dark with no flash on load"
+  }
+}

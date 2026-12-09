@@ -1,0 +1,77 @@
+{
+  "app": {
+    "name": "NexaDesk",
+    "tagline": "Multi-tenant support platform"
+  },
+  "nav": {
+    "group": {
+      "main": "Daily work",
+      "workspace": "Workspace",
+      "admin": "Administration"
+    },
+    "dashboard": "Dashboard",
+    "tickets": "Tickets",
+    "customers": "Customers",
+    "conversations": "Conversations",
+    "knowledgeBase": "Knowledge base",
+    "reports": "Reports",
+    "users": "Users",
+    "departments": "Departments",
+    "settings": "Settings",
+    "billing": "Billing"
+  },
+  "actions": {
+    "search": "Search",
+    "notifications": "Notifications",
+    "profile": "Profile",
+    "signOut": "Sign out",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "close": "Close",
+    "retry": "Retry",
+    "viewAll": "View all",
+    "backToDashboard": "Back to dashboard"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "language": {
+    "label": "Language",
+    "ar": "العربية",
+    "en": "English"
+  },
+  "org": {
+    "label": "Organization",
+    "switch": "Switch organization",
+    "placeholder": "Current organization"
+  },
+  "user": {
+    "guest": "Guest",
+    "rolePlaceholder": "Your role appears after sign-in"
+  },
+  "status": {
+    "up": "Up",
+    "down": "Down",
+    "checking": "Checking",
+    "unknown": "Unknown",
+    "degraded": "Degraded"
+  },
+  "phase": {
+    "label": "Phase {{phase}}",
+    "comingSoon": "This screen is built in {{phase}}",
+    "comingSoonBody": "The foundation is ready; the screen itself is not built yet. No placeholder data will stand in for it."
+  },
+  "preview": {
+    "title": "Foundation preview",
+    "body": "The shell, direction and both themes really work. Sign-in and real data arrive in later phases."
+  },
+  "breadcrumb": {
+    "home": "Home"
+  },
+  "footer": {
+    "version": "Version {{version}}"
+  }
+}

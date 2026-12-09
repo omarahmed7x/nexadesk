@@ -1,0 +1,16 @@
+{
+  "title": "Settings",
+  "subtitle": "Interface preferences on this device",
+  "appearance": {
+    "title": "Appearance and language",
+    "body": "The choice is stored locally and applied before the first paint."
+  },
+  "language": "Interface language",
+  "theme": "Theme",
+  "timezone": "Time zone",
+  "timezoneHint": "Used when dates and times are shown.",
+  "tokens": {
+    "title": "Design system showcase",
+    "body": "Every colour here comes from a semantic token and follows the theme."
+  }
+}

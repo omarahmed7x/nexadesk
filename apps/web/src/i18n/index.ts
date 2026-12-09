@@ -1,0 +1,99 @@
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import arCommon from './locales/ar/common.json';
+import arDashboard from './locales/ar/dashboard.json';
+import arTickets from './locales/ar/tickets.json';
+import arCustomers from './locales/ar/customers.json';
+import arUsers from './locales/ar/users.json';
+import arDepartments from './locales/ar/departments.json';
+import arConversations from './locales/ar/conversations.json';
+import arKnowledgeBase from './locales/ar/knowledgeBase.json';
+import arNotifications from './locales/ar/notifications.json';
+import arReports from './locales/ar/reports.json';
+import arBilling from './locales/ar/billing.json';
+import arSettings from './locales/ar/settings.json';
+import arAuth from './locales/ar/auth.json';
+import arValidation from './locales/ar/validation.json';
+import enCommon from './locales/en/common.json';
+import enDashboard from './locales/en/dashboard.json';
+import enTickets from './locales/en/tickets.json';
+import enCustomers from './locales/en/customers.json';
+import enUsers from './locales/en/users.json';
+import enDepartments from './locales/en/departments.json';
+import enConversations from './locales/en/conversations.json';
+import enKnowledgeBase from './locales/en/knowledgeBase.json';
+import enNotifications from './locales/en/notifications.json';
+import enReports from './locales/en/reports.json';
+import enBilling from './locales/en/billing.json';
+import enSettings from './locales/en/settings.json';
+import enAuth from './locales/en/auth.json';
+import enValidation from './locales/en/validation.json';
+
+export const NAMESPACES = [
+  'common',
+  'auth',
+  'dashboard',
+  'tickets',
+  'customers',
+  'users',
+  'departments',
+  'conversations',
+  'knowledgeBase',
+  'notifications',
+  'reports',
+  'billing',
+  'settings',
+  'validation'
+] as const;
+
+export type Namespace = (typeof NAMESPACES)[number];
+export type Locale = 'ar' | 'en';
+export const LOCALES: Locale[] = ['ar', 'en'];
+export const DEFAULT_NS: Namespace = 'common';
+
+export const resources = {
+  ar: {
+    common: arCommon,
+    auth: arAuth,
+    dashboard: arDashboard,
+    tickets: arTickets,
+    customers: arCustomers,
+    users: arUsers,
+    departments: arDepartments,
+    conversations: arConversations,
+    knowledgeBase: arKnowledgeBase,
+    notifications: arNotifications,
+    reports: arReports,
+    billing: arBilling,
+    settings: arSettings,
+    validation: arValidation
+  },
+  en: {
+    common: enCommon,
+    auth: enAuth,
+    dashboard: enDashboard,
+    tickets: enTickets,
+    customers: enCustomers,
+    users: enUsers,
+    departments: enDepartments,
+    conversations: enConversations,
+    knowledgeBase: enKnowledgeBase,
+    notifications: enNotifications,
+    reports: enReports,
+    billing: enBilling,
+    settings: enSettings,
+    validation: enValidation
+  }
+} as const;
+
+void i18n.use(initReactI18next).init({
+  resources,
+  lng: 'ar',
+  fallbackLng: 'en',
+  defaultNS: DEFAULT_NS,
+  ns: NAMESPACES as unknown as string[],
+  interpolation: { escapeValue: false },
+  returnNull: false
+});
+
+export default i18n;

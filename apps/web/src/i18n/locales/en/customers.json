@@ -1,0 +1,8 @@
+{
+  "title": "Customers",
+  "subtitle": "Customer record and contact details",
+  "empty": {
+    "title": "No customers yet",
+    "body": "The customer record ships in Phase 3 with tickets."
+  }
+}

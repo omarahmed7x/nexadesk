@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl" class="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>NexaDesk</title>
+    <script>
+      // Resolve the theme before first paint so there is no light flash (design-system §5).
+      (function () {
+        try {
+          var stored = JSON.parse(localStorage.getItem('nexadesk.ui') || '{}');
+          var theme = stored.state && stored.state.theme ? stored.state.theme : 'system';
+          var dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var locale = stored.state && stored.state.locale ? stored.state.locale : 'ar';
+          var root = document.documentElement;
+          root.classList.toggle('dark', dark);
+          root.classList.toggle('light', !dark);
+          root.setAttribute('lang', locale);
+          root.setAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

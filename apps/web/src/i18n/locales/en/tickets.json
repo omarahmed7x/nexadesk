@@ -1,0 +1,8 @@
+{
+  "title": "Tickets",
+  "subtitle": "Ticket list and routing rules",
+  "empty": {
+    "title": "No tickets yet",
+    "body": "The ticket list is built in Phase 3, the first screen that needs real data."
+  }
+}

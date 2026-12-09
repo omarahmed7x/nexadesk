@@ -1,0 +1,77 @@
+{
+  "app": {
+    "name": "NexaDesk",
+    "tagline": "منصة الدعم الفني متعددة المؤسسات"
+  },
+  "nav": {
+    "group": {
+      "main": "العمل اليومي",
+      "workspace": "مساحة العمل",
+      "admin": "الإدارة"
+    },
+    "dashboard": "لوحة التحكم",
+    "tickets": "التذاكر",
+    "customers": "العملاء",
+    "conversations": "المحادثات",
+    "knowledgeBase": "قاعدة المعرفة",
+    "reports": "التقارير",
+    "users": "المستخدمون",
+    "departments": "الأقسام",
+    "settings": "الإعدادات",
+    "billing": "الاشتراك"
+  },
+  "actions": {
+    "search": "بحث",
+    "notifications": "الإشعارات",
+    "profile": "الملف الشخصي",
+    "signOut": "تسجيل الخروج",
+    "collapse": "تصغير الشريط الجانبي",
+    "expand": "توسيع الشريط الجانبي",
+    "close": "إغلاق",
+    "retry": "إعادة المحاولة",
+    "viewAll": "عرض الكل",
+    "backToDashboard": "الرجوع للوحة التحكم"
+  },
+  "theme": {
+    "label": "المظهر",
+    "light": "فاتح",
+    "dark": "غامق",
+    "system": "حسب النظام"
+  },
+  "language": {
+    "label": "اللغة",
+    "ar": "العربية",
+    "en": "English"
+  },
+  "org": {
+    "label": "المؤسسة",
+    "switch": "تغيير المؤسسة",
+    "placeholder": "المؤسسة الحالية"
+  },
+  "user": {
+    "guest": "زائر",
+    "rolePlaceholder": "الدور يظهر بعد تسجيل الدخول"
+  },
+  "status": {
+    "up": "يعمل",
+    "down": "متوقف",
+    "checking": "جارٍ الفحص",
+    "unknown": "غير معروف",
+    "degraded": "متدهور"
+  },
+  "phase": {
+    "label": "المرحلة {{phase}}",
+    "comingSoon": "هذه الشاشة تُبنى في {{phase}}",
+    "comingSoonBody": "الأساس جاهز، والشاشة نفسها لم تُنفَّذ بعد. لن نعرض بيانات وهمية مكانها."
+  },
+  "preview": {
+    "title": "نسخة تأسيسية",
+    "body": "الواجهة والاتجاه والوضعين يعملون فعلاً. تسجيل الدخول والبيانات الحقيقية في المراحل التالية."
+  },
+  "breadcrumb": {
+    "home": "الرئيسية"
+  },
+  "footer": {
+    "version": "الإصدار {{version}}"
+  }
+}
