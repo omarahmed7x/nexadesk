@@ -116,6 +116,10 @@ model Organization {
   ticketAttachments TicketAttachment[]
   ticketTags    TicketTag[]
   ticketTagLinks TicketTagLink[]
+  conversations Conversation[]
+  conversationParticipants ConversationParticipant[]
+  conversationMessages ConversationMessage[]
+  conversationReadStates ConversationReadState[]
 
   @@index([status])
   @@map("organizations")
@@ -353,8 +357,9 @@ model Customer {
   avatarFile   StoredFile?    @relation("CustomerAvatar", fields: [avatarFileId], references: [id], onDelete: SetNull)
   createdByMembership Membership? @relation("CustomerCreatedBy", fields: [createdByMembershipId], references: [id], onDelete: SetNull)
   portalUser   User?          @relation("CustomerPortalUser", fields: [userId], references: [id], onDelete: SetNull)
-  notes        CustomerNote[]
-  tickets      Ticket[]
+  notes         CustomerNote[]
+  tickets       Ticket[]
+  conversations Conversation[]
 
   @@index([organizationId, status])
   @@index([organizationId, fullName])
@@ -505,10 +510,11 @@ model Ticket {
   customer     Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
   department   Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   category     TicketCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  messages     TicketMessage[]
-  activities   TicketActivity[]
-  attachments  TicketAttachment[]
-  tagLinks     TicketTagLink[]
+  messages      TicketMessage[]
+  activities    TicketActivity[]
+  attachments   TicketAttachment[]
+  tagLinks      TicketTagLink[]
+  conversations Conversation[]
 
   @@unique([organizationId, ticketNumber])
   @@index([organizationId, status, lastActivityAt])
@@ -612,4 +618,127 @@ model TicketTagLink {
   @@index([tagId])
   @@index([organizationId, tagId])
   @@map("ticket_tag_links")
+}
+
+enum ConversationStatus {
+  open
+  closed
+  archived
+}
+
+enum ConversationChannel {
+  web
+  email
+  chat
+  whatsapp
+  api
+}
+
+enum ConversationParticipantType {
+  membership
+  customer
+}
+
+enum ConversationMessageSenderType {
+  membership
+  customer
+  system
+}
+
+enum ConversationMessageType {
+  text
+  system
+}
+
+model Conversation {
+  id                    String              @id @default(uuid()) @db.Uuid
+  organizationId        String              @map("organization_id") @db.Uuid
+  subject               String?
+  ticketId              String?             @map("ticket_id") @db.Uuid
+  customerId            String?             @map("customer_id") @db.Uuid
+  assignedMembershipId  String?             @map("assigned_membership_id") @db.Uuid
+  createdByMembershipId String?             @map("created_by_membership_id") @db.Uuid
+  status                ConversationStatus  @default(open)
+  channel               ConversationChannel @default(web)
+  lastMessageAt         DateTime            @default(now()) @map("last_message_at") @db.Timestamptz(6)
+  closedAt              DateTime?           @map("closed_at") @db.Timestamptz(6)
+  createdAt             DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticket       Ticket?                   @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  customer     Customer?                 @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  participants ConversationParticipant[]
+  messages     ConversationMessage[]
+  readStates   ConversationReadState[]
+
+  @@index([organizationId, status, lastMessageAt])
+  @@index([customerId])
+  @@index([ticketId])
+  @@map("conversations")
+}
+
+/// Who may take part in a conversation. A participant is either a team member or a
+/// customer, never both on the same row; the two partial unique indexes that keep that
+/// true are written in the migration, because Prisma cannot express a partial index.
+model ConversationParticipant {
+  id              String                      @id @default(uuid()) @db.Uuid
+  organizationId  String                      @map("organization_id") @db.Uuid
+  conversationId  String                      @map("conversation_id") @db.Uuid
+  participantType ConversationParticipantType @map("participant_type")
+  membershipId    String?                     @map("membership_id") @db.Uuid
+  customerId      String?                     @map("customer_id") @db.Uuid
+  joinedAt        DateTime                    @default(now()) @map("joined_at") @db.Timestamptz(6)
+  leftAt          DateTime?                   @map("left_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, conversationId])
+  @@index([membershipId])
+  @@index([customerId])
+  @@map("conversation_participants")
+}
+
+/// `clientMessageId` is the sender's own id for a message. The unique index on
+/// (conversation_id, client_message_id) is what makes a reconnect or a retry store the
+/// message once instead of twice.
+model ConversationMessage {
+  id                  String                        @id @default(uuid()) @db.Uuid
+  organizationId      String                        @map("organization_id") @db.Uuid
+  conversationId      String                        @map("conversation_id") @db.Uuid
+  senderType          ConversationMessageSenderType @map("sender_type")
+  senderMembershipId  String?                       @map("sender_membership_id") @db.Uuid
+  senderCustomerId    String?                       @map("sender_customer_id") @db.Uuid
+  body                String
+  messageType         ConversationMessageType       @default(text) @map("message_type")
+  clientMessageId     String?                       @map("client_message_id")
+  editedAt            DateTime?                     @map("edited_at") @db.Timestamptz(6)
+  deletedAt           DateTime?                     @map("deleted_at") @db.Timestamptz(6)
+  createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, clientMessageId])
+  @@index([conversationId, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("conversation_messages")
+}
+
+model ConversationReadState {
+  id                String   @id @default(uuid()) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  conversationId    String   @map("conversation_id") @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  lastReadMessageId String?  @map("last_read_message_id") @db.Uuid
+  unreadCount       Int      @default(0) @map("unread_count")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, unreadCount])
+  @@map("conversation_read_states")
 }
