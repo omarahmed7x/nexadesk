@@ -1,0 +1,17 @@
+{
+  "name": "nexadesk",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm --filter @nexadesk/shared build && pnpm --filter @nexadesk/api build && pnpm --filter @nexadesk/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @nexadesk/api prisma:generate",
+    "db:migrate": "pnpm --filter @nexadesk/api prisma:migrate",
+    "db:seed": "pnpm --filter @nexadesk/api prisma:seed"
+  }
+}
