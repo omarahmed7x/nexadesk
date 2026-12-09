@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
-import { checkTransition, type TicketStatus } from './domain/ticket-state.machine';
+import { checkTransition, transitionsFrom, type TicketStatus } from './domain/ticket-state.machine';
 
 export interface TicketRow {
   id: string;
@@ -31,6 +31,12 @@ export interface CreateTicketInput {
   customerId: string;
   departmentId?: string | null;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
+}
+
+export interface AllowedTransition {
+  to: TicketStatus;
+  requiresReason: boolean;
+  requiresPublicReply: boolean;
 }
 
 export interface TicketMessageRow {
@@ -180,7 +186,10 @@ export class TicketsService {
     };
   }
 
-  async get(tenant: TenantContext, id: string): Promise<TicketRow & { description: string; firstResponseAt: Date | null }> {
+  async get(
+    tenant: TenantContext,
+    id: string
+  ): Promise<TicketRow & { description: string; firstResponseAt: Date | null; allowedTransitions: AllowedTransition[] }> {
     const row = await this.prisma.scoped.ticket.findFirst({
       where: { id, organizationId: tenant.organizationId, deletedAt: null },
       include: {
@@ -189,11 +198,22 @@ export class TicketsService {
       }
     });
     if (!row) throw new NotFoundException({ code: 'TICKET_NOT_FOUND', message: 'Ticket not found' });
+    // The screen offers exactly the moves the server would accept: same table, filtered by
+    // the caller's permissions. A button that is missing here is refused there too.
+    const allowedTransitions = transitionsFrom(row.status as TicketStatus)
+      .filter((rule) => tenant.permissions.has(rule.permission))
+      .map((rule) => ({
+        to: rule.to,
+        requiresReason: Boolean(rule.requiresReason),
+        requiresPublicReply: Boolean(rule.requiresPublicReply)
+      }));
+
     return {
       id: row.id,
       ticketNumber: row.ticketNumber,
       subject: row.subject,
       description: row.description,
+      allowedTransitions,
       firstResponseAt: row.firstResponseAt,
       status: row.status,
       priority: row.priority,

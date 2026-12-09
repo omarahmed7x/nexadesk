@@ -68,7 +68,7 @@
   },
   "preview": {
     "title": "Phase 3 preview",
-    "body": "Sign-in, roles, tenant isolation, customers and departments really work as of Phase 3. Tickets and the screens after them come with their phases."
+    "body": "Sign-in, roles, tenant isolation, customers, departments and tickets really work as of Phase 3. Conversations and the screens after them come with their phases."
   },
   "breadcrumb": {
     "home": "Home"

@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from '@/layouts/app-layout';
 import { DashboardPage } from '@/features/dashboard/dashboard-page';
 import { TicketsPage } from '@/features/tickets/tickets-page';
+import { TicketDetailPage } from '@/features/tickets/ticket-detail-page';
 import { CustomersPage } from '@/features/customers/customers-page';
 import { DepartmentsPage } from '@/features/departments/departments-page';
 import { SettingsPage } from '@/features/settings/settings-page';
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'tickets', element: <TicketsPage /> },
+      { path: 'tickets/:id', element: <TicketDetailPage /> },
       { path: 'customers', element: <CustomersPage /> },
       { path: 'users', element: <UsersPage /> },
       { path: 'roles', element: <RolesPage /> },

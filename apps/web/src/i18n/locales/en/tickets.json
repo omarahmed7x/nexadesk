@@ -1,8 +1,94 @@
 {
   "title": "Tickets",
-  "subtitle": "Ticket list and routing rules",
+  "subtitle": "Every customer request, who owns it and where it stands",
+  "loading": "Loading tickets…",
+  "backToList": "Back to tickets",
+  "list": {
+    "title": "Ticket list",
+    "count": "{{count}} tickets",
+    "search": "Search",
+    "searchPlaceholder": "Subject or ticket number",
+    "status": "Status",
+    "assignedToMe": "Assigned to me"
+  },
+  "columns": {
+    "ticket": "Ticket",
+    "customer": "Customer",
+    "status": "Status",
+    "priority": "Priority",
+    "messages": "Messages",
+    "activity": "Last activity"
+  },
+  "status": {
+    "all": "All statuses",
+    "open": "Open",
+    "in_progress": "In progress",
+    "pending": "Waiting on customer",
+    "resolved": "Resolved",
+    "closed": "Closed",
+    "reopened": "Reopened"
+  },
+  "priority": {
+    "low": "Low",
+    "normal": "Normal",
+    "high": "High",
+    "urgent": "Urgent"
+  },
+  "actions": {
+    "open": "Open",
+    "in_progress": "Start work",
+    "pending": "Wait on customer",
+    "resolved": "Resolve",
+    "closed": "Close",
+    "reopened": "Reopen",
+    "confirm": "Confirm"
+  },
   "empty": {
     "title": "No tickets yet",
-    "body": "The ticket list is built in Phase 3, the first screen that needs real data."
+    "body": "Open the first ticket to start tracking a customer request.",
+    "filtered": "No ticket matches these filters."
+  },
+  "create": {
+    "title": "Open a ticket",
+    "body": "The ticket number is issued when the ticket is created.",
+    "customer": "Customer",
+    "pickCustomer": "Pick a customer",
+    "department": "Department",
+    "noDepartment": "No department",
+    "priority": "Priority",
+    "subject": "Subject",
+    "description": "Description",
+    "submit": "Open ticket"
+  },
+  "detail": {
+    "actions": "What can happen next",
+    "actionsBody": "Only the moves this ticket allows, for your role, appear here.",
+    "noTransitions": "This ticket has no available moves for your role.",
+    "assignToMe": "Assign to me",
+    "reason": "Reason",
+    "description": "Description",
+    "conversation": "Conversation",
+    "conversationBody": "Internal notes stay inside the team and never reach the customer.",
+    "noMessages": "No messages on this ticket yet.",
+    "reply": "Reply",
+    "replyPlaceholder": "Write the reply or the internal note",
+    "internalToggle": "Internal note (not visible to the customer)",
+    "internal": "Internal",
+    "system": "System",
+    "send": "Send"
+  },
+  "notices": {
+    "created": "Ticket {{number}} was opened.",
+    "statusChanged": "Status updated.",
+    "assigned": "Ticket assigned to you."
+  },
+  "errors": {
+    "customerRequired": "Pick a customer first.",
+    "publicReply": "A ticket needs a public reply before it can be resolved.",
+    "reason": "Waiting on someone needs a reason.",
+    "conflict": "This ticket changed since you loaded it. Reload and try again.",
+    "transition": "That move is not allowed from the current status.",
+    "notFound": "This ticket does not exist, or it belongs to another organization.",
+    "unexpected": "Something went wrong. Try again."
   }
 }
