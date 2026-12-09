@@ -1,4 +1,72 @@
 {
   "title": "Conversations",
-  "subtitle": "Unified conversation inbox"
+  "subtitle": "One inbox for every customer thread",
+  "loading": "Loading conversations…",
+  "list": {
+    "title": "Inbox",
+    "count": "{{count}} conversations",
+    "search": "Search",
+    "searchPlaceholder": "Customer, subject or message",
+    "status": "Status",
+    "unreadOnly": "Unread only",
+    "empty": "No conversations yet.",
+    "emptyFiltered": "No conversation matches these filters.",
+    "untitled": "Conversation without a subject",
+    "noMessages": "No messages yet"
+  },
+  "status": {
+    "all": "All statuses",
+    "open": "Open",
+    "closed": "Closed",
+    "archived": "Archived"
+  },
+  "channel": {
+    "web": "Web",
+    "email": "Email",
+    "chat": "Chat",
+    "whatsapp": "WhatsApp",
+    "api": "API"
+  },
+  "thread": {
+    "pick": "Pick a conversation from the inbox to read it.",
+    "back": "Back to the inbox",
+    "closed": "This conversation is closed, so it cannot take new messages.",
+    "placeholder": "Write a reply",
+    "send": "Send",
+    "you": "You",
+    "readState": "Read state is kept per member on the server."
+  },
+  "details": {
+    "title": "Details",
+    "customer": "Customer",
+    "noCustomer": "No customer attached",
+    "ticket": "Linked ticket",
+    "noTicket": "Not linked to a ticket",
+    "agent": "Assigned agent",
+    "noAgent": "Nobody yet",
+    "channel": "Channel",
+    "messages": "Messages",
+    "created": "Started",
+    "participants": "Participants"
+  },
+  "actions": {
+    "assignToMe": "Assign to me",
+    "close": "Close conversation",
+    "new": "New conversation",
+    "start": "Start",
+    "customer": "Customer",
+    "pickCustomer": "Pick a customer",
+    "subject": "Subject"
+  },
+  "notices": {
+    "assigned": "Conversation assigned to you.",
+    "closed": "Conversation closed.",
+    "created": "Conversation started."
+  },
+  "errors": {
+    "unexpected": "Something went wrong. Try again.",
+    "notFound": "This conversation does not exist, or it belongs to another organization.",
+    "closed": "This conversation is closed and cannot take new messages.",
+    "send": "The message was not sent."
+  }
 }

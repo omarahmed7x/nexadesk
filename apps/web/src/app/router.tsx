@@ -3,6 +3,7 @@ import { AppLayout } from '@/layouts/app-layout';
 import { DashboardPage } from '@/features/dashboard/dashboard-page';
 import { TicketsPage } from '@/features/tickets/tickets-page';
 import { TicketDetailPage } from '@/features/tickets/ticket-detail-page';
+import { ConversationsPage } from '@/features/conversations/conversations-page';
 import { CustomersPage } from '@/features/customers/customers-page';
 import { DepartmentsPage } from '@/features/departments/departments-page';
 import { SettingsPage } from '@/features/settings/settings-page';
@@ -41,7 +42,8 @@ export const router = createBrowserRouter([
       { path: 'sessions', element: <SessionsPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'departments', element: <DepartmentsPage /> },
-      { path: 'conversations', element: <PhasePlaceholderPage /> },
+      { path: 'conversations', element: <ConversationsPage /> },
+      { path: 'conversations/:id', element: <ConversationsPage /> },
       { path: 'knowledge-base', element: <PhasePlaceholderPage /> },
       { path: 'reports', element: <PhasePlaceholderPage /> },
       { path: 'billing', element: <PhasePlaceholderPage /> },

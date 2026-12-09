@@ -67,8 +67,8 @@
     "comingSoonBody": "The foundation is ready; the screen itself is not built yet. No placeholder data will stand in for it."
   },
   "preview": {
-    "title": "Phase 3 preview",
-    "body": "Sign-in, roles, tenant isolation, customers, departments and tickets really work as of Phase 3. Conversations and the screens after them come with their phases."
+    "title": "Phase 4 preview",
+    "body": "Sign-in, roles, tenant isolation, customers, departments, tickets, ticket tags and conversations really work. Messages are stored and read from the server; live delivery over the socket, notifications and the portal come next in Phase 4."
   },
   "breadcrumb": {
     "home": "Home"
