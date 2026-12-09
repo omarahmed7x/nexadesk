@@ -413,10 +413,9 @@ enum TicketPriority {
 }
 
 enum TicketStatus {
-  new
   open
+  in_progress
   pending
-  on_hold
   resolved
   closed
   reopened
@@ -485,7 +484,7 @@ model Ticket {
   assignedMembershipId  String?        @map("assigned_membership_id") @db.Uuid
   createdByMembershipId String?        @map("created_by_membership_id") @db.Uuid
   priority              TicketPriority @default(normal)
-  status                TicketStatus   @default(new)
+  status                TicketStatus   @default(open)
   source                TicketSource   @default(web)
   dueAt                 DateTime?      @map("due_at") @db.Timestamptz(6)
   firstResponseAt       DateTime?      @map("first_response_at") @db.Timestamptz(6)
