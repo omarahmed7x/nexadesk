@@ -14,6 +14,7 @@ import { PermissionsGuard } from './modules/auth/guards/permissions.guard';
 import { InvitationsModule } from './modules/invitations/invitations.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
+import { TicketsModule } from './modules/tickets/tickets.module';
 import { MailModule } from './modules/mail/mail.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
@@ -51,7 +52,8 @@ import { TenantContextInterceptor } from './common/interceptors/tenant-context.i
     RolesModule,
     InvitationsModule,
     CustomersModule,
-    DepartmentsModule
+    DepartmentsModule,
+    TicketsModule
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

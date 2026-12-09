@@ -1,0 +1,110 @@
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { CurrentTenant } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import type { TenantContext } from '../../database/tenant-context';
+import { TICKET_STATUSES } from './domain/ticket-state.machine';
+import { TicketsService, type TicketList, type TicketMessageRow, type TicketRow } from './tickets.service';
+
+const createSchema = z.object({
+  subject: z.string().trim().min(3).max(200),
+  description: z.string().trim().min(1).max(20000),
+  customerId: z.string().uuid(),
+  departmentId: z.string().uuid().nullish(),
+  priority: z.enum(['low', 'normal', 'high', 'urgent']).optional()
+});
+const listQuerySchema = z.object({
+  search: z.string().trim().max(120).optional(),
+  status: z.enum(TICKET_STATUSES).optional(),
+  assignedToMe: z.coerce.boolean().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).default(0)
+});
+const messageSchema = z.object({
+  body: z.string().trim().min(1).max(20000),
+  isInternal: z.boolean().default(false)
+});
+const statusSchema = z.object({
+  status: z.enum(TICKET_STATUSES),
+  reason: z.string().trim().max(500).nullish(),
+  version: z.number().int().min(0)
+});
+const assignSchema = z.object({ membershipId: z.string().uuid().nullable() });
+const idSchema = z.object({ id: z.string().uuid() });
+
+@ApiTags('tickets')
+@Controller('tickets')
+export class TicketsController {
+  constructor(private readonly tickets: TicketsService) {}
+
+  @Get()
+  @RequirePermissions('tickets.view')
+  @ApiOperation({ summary: 'Tickets of the current organization' })
+  list(
+    @CurrentTenant() tenant: TenantContext,
+    @Query(new ZodValidationPipe(listQuerySchema)) query: { search?: string; status?: (typeof TICKET_STATUSES)[number]; assignedToMe?: boolean; limit: number; offset: number }
+  ): Promise<TicketList> {
+    return this.tickets.list(tenant, query);
+  }
+
+  @Post()
+  @RequirePermissions('tickets.create')
+  @ApiOperation({ summary: 'Open a ticket' })
+  create(
+    @CurrentTenant() tenant: TenantContext,
+    @Body(new ZodValidationPipe(createSchema)) body: z.infer<typeof createSchema>
+  ): Promise<TicketRow> {
+    return this.tickets.create(tenant, body);
+  }
+
+  @Get(':id')
+  @RequirePermissions('tickets.view')
+  get(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(idSchema)) params: { id: string }
+  ): Promise<TicketRow & { description: string; firstResponseAt: Date | null }> {
+    return this.tickets.get(tenant, params.id);
+  }
+
+  @Get(':id/messages')
+  @RequirePermissions('tickets.view')
+  listMessages(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(idSchema)) params: { id: string }
+  ): Promise<TicketMessageRow[]> {
+    return this.tickets.listMessages(tenant, params.id, true);
+  }
+
+  @Post(':id/messages')
+  @HttpCode(201)
+  @RequirePermissions('tickets.view')
+  addMessage(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(idSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(messageSchema)) body: z.infer<typeof messageSchema>
+  ): Promise<TicketMessageRow> {
+    return this.tickets.addMessage(tenant, params.id, body);
+  }
+
+  @Patch(':id/status')
+  @RequirePermissions('tickets.view')
+  changeStatus(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(idSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(statusSchema)) body: z.infer<typeof statusSchema>
+  ): Promise<TicketRow & { description: string; firstResponseAt: Date | null }> {
+    return this.tickets.changeStatus(tenant, params.id, body);
+  }
+
+  @Patch(':id/assign')
+  @RequirePermissions('tickets.assign')
+  assign(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(idSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(assignSchema)) body: z.infer<typeof assignSchema>
+  ): Promise<TicketRow & { description: string; firstResponseAt: Date | null }> {
+    return this.tickets.assign(tenant, params.id, body.membershipId);
+  }
+}

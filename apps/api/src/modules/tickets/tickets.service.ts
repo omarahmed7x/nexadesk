@@ -1,0 +1,386 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+import type { TenantContext } from '../../database/tenant-context';
+import { checkTransition, type TicketStatus } from './domain/ticket-state.machine';
+
+export interface TicketRow {
+  id: string;
+  ticketNumber: string;
+  subject: string;
+  status: string;
+  priority: string;
+  customerId: string;
+  customerName: string;
+  departmentId: string | null;
+  assignedMembershipId: string | null;
+  lastActivityAt: Date;
+  createdAt: Date;
+  messageCount: number;
+  version: number;
+}
+
+export interface TicketList {
+  items: TicketRow[];
+  total: number;
+}
+
+export interface CreateTicketInput {
+  subject: string;
+  description: string;
+  customerId: string;
+  departmentId?: string | null;
+  priority?: 'low' | 'normal' | 'high' | 'urgent';
+}
+
+export interface TicketMessageRow {
+  id: string;
+  authorType: string;
+  authorName: string | null;
+  messageType: string;
+  body: string;
+  isInternal: boolean;
+  createdAt: Date;
+}
+
+@Injectable()
+export class TicketsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * The ticket number comes from a counter row locked inside the same transaction that
+   * inserts the ticket. Two agents creating a ticket at the same moment get consecutive
+   * numbers; MAX() + 1 would hand both of them the same one.
+   */
+  async create(tenant: TenantContext, input: CreateTicketInput): Promise<TicketRow> {
+    const customer = await this.prisma.scoped.customer.findFirst({
+      where: { id: input.customerId, organizationId: tenant.organizationId, deletedAt: null },
+      select: { id: true }
+    });
+    if (!customer) throw new NotFoundException({ code: 'CUSTOMER_NOT_FOUND', message: 'Customer not found' });
+
+    const organization = await this.prisma.scoped.organization.findUniqueOrThrow({
+      where: { id: tenant.organizationId },
+      select: { slug: true }
+    });
+
+    const created = await this.prisma.withTenantTransaction(tenant, async (tx) => {
+      // Lock the counter row for this organization, then take the next number. The lock is
+      // what makes two simultaneous creates consecutive instead of identical.
+      const counter = await tx.$queryRaw<Array<{ last_number: number }>>`
+        SELECT last_number FROM ticket_counters
+        WHERE organization_id = ${tenant.organizationId}::uuid
+        FOR UPDATE
+      `;
+      let number: number;
+      if (counter.length === 0) {
+        number = 1;
+        await tx.$executeRaw`
+          INSERT INTO ticket_counters (organization_id, last_number, updated_at)
+          VALUES (${tenant.organizationId}::uuid, ${number}, now())
+        `;
+      } else {
+        number = Number(counter[0]!.last_number) + 1;
+        await tx.$executeRaw`
+          UPDATE ticket_counters SET last_number = ${number}, updated_at = now()
+          WHERE organization_id = ${tenant.organizationId}::uuid
+        `;
+      }
+      const prefix = organization.slug.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'TICKET';
+
+      const ticket = await tx.ticket.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketNumber: `${prefix}-${number}`,
+          subject: input.subject,
+          description: input.description,
+          customerId: input.customerId,
+          departmentId: input.departmentId ?? null,
+          priority: input.priority ?? 'normal',
+          createdByMembershipId: tenant.membershipId || null
+        }
+      });
+      await tx.ticketActivity.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketId: ticket.id,
+          actorMembershipId: tenant.membershipId || null,
+          action: 'created',
+          toValue: 'open'
+        }
+      });
+      return ticket;
+    });
+
+    return this.get(tenant, created.id);
+  }
+
+  async list(
+    tenant: TenantContext,
+    query: { search?: string; status?: TicketStatus; assignedToMe?: boolean; limit: number; offset: number }
+  ): Promise<TicketList> {
+    const where: Prisma.TicketWhereInput = {
+      organizationId: tenant.organizationId,
+      deletedAt: null,
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.assignedToMe ? { assignedMembershipId: tenant.membershipId } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              { subject: { contains: query.search, mode: 'insensitive' as const } },
+              { ticketNumber: { contains: query.search, mode: 'insensitive' as const } }
+            ]
+          }
+        : {})
+    };
+
+    const [rows, total] = await Promise.all([
+      this.prisma.scoped.ticket.findMany({
+        where,
+        orderBy: { lastActivityAt: 'desc' },
+        take: query.limit,
+        skip: query.offset,
+        include: {
+          customer: { select: { fullName: true } },
+          _count: { select: { messages: true } }
+        }
+      }),
+      this.prisma.scoped.ticket.count({ where })
+    ]);
+
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        ticketNumber: row.ticketNumber,
+        subject: row.subject,
+        status: row.status,
+        priority: row.priority,
+        customerId: row.customerId,
+        customerName: row.customer.fullName,
+        departmentId: row.departmentId,
+        assignedMembershipId: row.assignedMembershipId,
+        lastActivityAt: row.lastActivityAt,
+        createdAt: row.createdAt,
+        messageCount: row._count.messages,
+        version: row.version
+      })),
+      total
+    };
+  }
+
+  async get(tenant: TenantContext, id: string): Promise<TicketRow & { description: string; firstResponseAt: Date | null }> {
+    const row = await this.prisma.scoped.ticket.findFirst({
+      where: { id, organizationId: tenant.organizationId, deletedAt: null },
+      include: {
+        customer: { select: { fullName: true } },
+        _count: { select: { messages: true } }
+      }
+    });
+    if (!row) throw new NotFoundException({ code: 'TICKET_NOT_FOUND', message: 'Ticket not found' });
+    return {
+      id: row.id,
+      ticketNumber: row.ticketNumber,
+      subject: row.subject,
+      description: row.description,
+      firstResponseAt: row.firstResponseAt,
+      status: row.status,
+      priority: row.priority,
+      customerId: row.customerId,
+      customerName: row.customer.fullName,
+      departmentId: row.departmentId,
+      assignedMembershipId: row.assignedMembershipId,
+      lastActivityAt: row.lastActivityAt,
+      createdAt: row.createdAt,
+      messageCount: row._count.messages,
+      version: row.version
+    };
+  }
+
+  /**
+   * Internal notes are filtered here, on the server, for every caller that does not hold
+   * tickets.note.internal. A customer-facing view must never receive them at all.
+   */
+  async listMessages(tenant: TenantContext, ticketId: string, includeInternal: boolean): Promise<TicketMessageRow[]> {
+    await this.get(tenant, ticketId);
+    const canSeeInternal = includeInternal && tenant.permissions.has('tickets.note.internal');
+    const rows = await this.prisma.scoped.ticketMessage.findMany({
+      where: {
+        ticketId,
+        organizationId: tenant.organizationId,
+        deletedAt: null,
+        ...(canSeeInternal ? {} : { isInternal: false })
+      },
+      orderBy: { createdAt: 'asc' }
+    });
+    const authorIds = [...new Set(rows.map((row) => row.authorMembershipId).filter((id): id is string => Boolean(id)))];
+    const authors =
+      authorIds.length === 0
+        ? []
+        : await this.prisma.scoped.membership.findMany({
+            where: { id: { in: authorIds }, organizationId: tenant.organizationId },
+            select: { id: true, user: { select: { fullName: true } } }
+          });
+    const names = new Map(authors.map((author) => [author.id, author.user.fullName]));
+    return rows.map((row) => ({
+      id: row.id,
+      authorType: row.authorType,
+      authorName: row.authorMembershipId ? names.get(row.authorMembershipId) ?? null : null,
+      messageType: row.messageType,
+      body: row.body,
+      isInternal: row.isInternal,
+      createdAt: row.createdAt
+    }));
+  }
+
+  async addMessage(
+    tenant: TenantContext,
+    ticketId: string,
+    input: { body: string; isInternal: boolean }
+  ): Promise<TicketMessageRow> {
+    const ticket = await this.get(tenant, ticketId);
+    if (input.isInternal && !tenant.permissions.has('tickets.note.internal')) {
+      throw new ForbiddenException({ code: 'PERMISSION_DENIED', message: 'Internal notes need tickets.note.internal' });
+    }
+    if (!input.isInternal && !tenant.permissions.has('tickets.reply')) {
+      throw new ForbiddenException({ code: 'PERMISSION_DENIED', message: 'Replies need tickets.reply' });
+    }
+    if (ticket.status === 'closed') {
+      throw new ConflictException({ code: 'TICKET_INVALID_TRANSITION', message: 'A closed ticket must be reopened first' });
+    }
+
+    const message = await this.prisma.withTenantTransaction(tenant, async (tx) => {
+      const row = await tx.ticketMessage.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketId,
+          authorType: 'membership',
+          authorMembershipId: tenant.membershipId || null,
+          messageType: input.isInternal ? 'note' : 'reply',
+          body: input.body,
+          isInternal: input.isInternal
+        }
+      });
+      // The first public reply from the team is what stops the first-response clock.
+      await tx.ticket.update({
+        where: { id: ticketId },
+        data: {
+          lastActivityAt: new Date(),
+          ...(input.isInternal || ticket.firstResponseAt ? {} : { firstResponseAt: new Date() })
+        }
+      });
+      return row;
+    });
+
+    return {
+      id: message.id,
+      authorType: message.authorType,
+      authorName: null,
+      messageType: message.messageType,
+      body: message.body,
+      isInternal: message.isInternal,
+      createdAt: message.createdAt
+    };
+  }
+
+  /**
+   * The state machine decides; this method only carries the decision out. `version` is the
+   * optimistic lock: two agents moving the same ticket at once, the second gets 409 instead
+   * of silently overwriting the first.
+   */
+  async changeStatus(
+    tenant: TenantContext,
+    ticketId: string,
+    input: { status: TicketStatus; reason?: string | null; version: number }
+  ): Promise<TicketRow & { description: string; firstResponseAt: Date | null }> {
+    const ticket = await this.get(tenant, ticketId);
+    const messages = await this.listMessages(tenant, ticketId, true);
+    const hasPublicReply = messages.some((message) => !message.isInternal && message.authorType === 'membership');
+
+    const decision = checkTransition(ticket.status as TicketStatus, input.status, {
+      permissions: [...tenant.permissions],
+      hasPublicReply,
+      reason: input.reason
+    });
+    if (!decision.ok) {
+      if (decision.code === 'FORBIDDEN') throw new ForbiddenException({ code: decision.code, message: decision.message });
+      if (decision.code === 'TICKET_INVALID_TRANSITION') {
+        throw new ConflictException({ code: decision.code, message: decision.message });
+      }
+      throw new BadRequestException({ code: decision.code, message: decision.message });
+    }
+
+    const now = new Date();
+    await this.prisma.withTenantTransaction(tenant, async (tx) => {
+      const updated = await tx.ticket.updateMany({
+        where: { id: ticketId, organizationId: tenant.organizationId, version: input.version },
+        data: {
+          status: input.status,
+          version: { increment: 1 },
+          lastActivityAt: now,
+          ...(input.status === 'resolved' ? { resolvedAt: now } : {}),
+          ...(input.status === 'closed' ? { closedAt: now } : {}),
+          ...(input.status === 'reopened'
+            ? { reopenCount: { increment: 1 }, resolvedAt: null, closedAt: null }
+            : {})
+        }
+      });
+      if (updated.count === 0) {
+        throw new ConflictException({
+          code: 'TICKET_CONFLICT',
+          message: 'This ticket changed since you loaded it'
+        });
+      }
+      await tx.ticketActivity.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketId,
+          actorMembershipId: tenant.membershipId || null,
+          action: 'status_changed',
+          field: 'status',
+          fromValue: ticket.status,
+          toValue: input.status,
+          ...(input.reason ? { metadata: { reason: input.reason } } : {})
+        }
+      });
+    });
+
+    return this.get(tenant, ticketId);
+  }
+
+  async assign(
+    tenant: TenantContext,
+    ticketId: string,
+    membershipId: string | null
+  ): Promise<TicketRow & { description: string; firstResponseAt: Date | null }> {
+    const ticket = await this.get(tenant, ticketId);
+    if (membershipId) {
+      const member = await this.prisma.scoped.membership.findFirst({
+        where: { id: membershipId, organizationId: tenant.organizationId, deletedAt: null },
+        select: { id: true }
+      });
+      if (!member) throw new NotFoundException({ code: 'MEMBER_NOT_FOUND', message: 'Member not found' });
+    }
+    await this.prisma.withTenantTransaction(tenant, async (tx) => {
+      await tx.ticket.update({
+        where: { id: ticketId },
+        data: {
+          assignedMembershipId: membershipId,
+          lastActivityAt: new Date(),
+          ...(ticket.status === 'open' && membershipId ? { status: 'in_progress' as const } : {})
+        }
+      });
+      await tx.ticketActivity.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketId,
+          actorMembershipId: tenant.membershipId || null,
+          action: membershipId ? 'assigned' : 'unassigned',
+          field: 'assigned_membership_id',
+          fromValue: ticket.assignedMembershipId,
+          toValue: membershipId
+        }
+      });
+    });
+    return this.get(tenant, ticketId);
+  }
+}
