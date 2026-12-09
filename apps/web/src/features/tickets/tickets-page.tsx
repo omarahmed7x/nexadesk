@@ -12,6 +12,39 @@ import { formatDate } from '@/lib/format';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
 
+export interface TicketTagRef {
+  id: string;
+  name: string;
+  color: string | null;
+}
+
+export interface TicketTagOption extends TicketTagRef {
+  ticketCount: number;
+}
+
+export function TagChips({ tags }: { tags: TicketTagRef[] }): React.ReactElement | null {
+  if (tags.length === 0) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {tags.map((tag) => (
+        <span
+          key={tag.id}
+          className="inline-flex items-center gap-1 rounded-full border border-subtle bg-surface-2 px-2 py-0.5 text-xs text-ink-2"
+        >
+          {tag.color && (
+            <span
+              className="size-2 shrink-0 rounded-full"
+              style={{ backgroundColor: tag.color }}
+              aria-hidden="true"
+            />
+          )}
+          <span className="truncate">{tag.name}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export interface TicketRow {
   id: string;
   ticketNumber: string;
@@ -26,6 +59,7 @@ export interface TicketRow {
   createdAt: string;
   messageCount: number;
   version: number;
+  tags: TicketTagRef[];
 }
 
 interface TicketList {
@@ -74,6 +108,7 @@ export function TicketsPage(): React.ReactElement {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [assignedToMe, setAssignedToMe] = useState(false);
+  const [tagId, setTagId] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,8 +118,9 @@ export function TicketsPage(): React.ReactElement {
     if (search.trim()) params.set('search', search.trim());
     if (status) params.set('status', status);
     if (assignedToMe) params.set('assignedToMe', 'true');
+    if (tagId) params.set('tagId', tagId);
     return params.toString();
-  }, [search, status, assignedToMe]);
+  }, [search, status, assignedToMe, tagId]);
 
   const tickets = useQuery({
     queryKey: ['tickets', query],
@@ -94,6 +130,11 @@ export function TicketsPage(): React.ReactElement {
     queryKey: ['customers', 'options'],
     queryFn: () => apiGet<{ items: CustomerOption[] }>('/customers?limit=100'),
     enabled: can('tickets.create')
+  });
+  const tags = useQuery({
+    queryKey: ['ticket-tags'],
+    queryFn: () => apiGet<TicketTagOption[]>('/tickets/tags'),
+    enabled: can('tickets.view')
   });
   const departments = useQuery({
     queryKey: ['departments'],
@@ -173,6 +214,17 @@ export function TicketsPage(): React.ReactElement {
                 ))}
               </select>
             </label>
+            <label>
+              <span className="mb-1 block text-xs font-medium text-ink-2">{t('list.tag')}</span>
+              <select className={selectClass} value={tagId} onChange={(event) => setTagId(event.target.value)}>
+                <option value="">{t('list.allTags')}</option>
+                {(tags.data ?? []).map((tag) => (
+                  <option key={tag.id} value={tag.id}>
+                    {tag.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="flex h-8 items-center gap-2 text-sm text-ink-2">
               <input type="checkbox" checked={assignedToMe} onChange={(event) => setAssignedToMe(event.target.checked)} />
               {t('list.assignedToMe')}
@@ -185,7 +237,7 @@ export function TicketsPage(): React.ReactElement {
             <EmptyState
               icon={<TicketIcon className="size-5" aria-hidden="true" />}
               title={t('empty.title')}
-              body={search || status || assignedToMe ? t('empty.filtered') : t('empty.body')}
+              body={search || status || assignedToMe || tagId ? t('empty.filtered') : t('empty.body')}
             />
           ) : (
             <>
@@ -194,6 +246,7 @@ export function TicketsPage(): React.ReactElement {
                   <thead className="bg-surface-2 text-xs uppercase tracking-wide text-ink-muted">
                     <tr>
                       <th className="px-4 py-2 text-start font-medium">{t('columns.ticket')}</th>
+                      <th className="px-4 py-2 text-start font-medium">{t('columns.tags')}</th>
                       <th className="px-4 py-2 text-start font-medium">{t('columns.customer')}</th>
                       <th className="px-4 py-2 text-start font-medium">{t('columns.status')}</th>
                       <th className="px-4 py-2 text-start font-medium">{t('columns.priority')}</th>
@@ -211,6 +264,13 @@ export function TicketsPage(): React.ReactElement {
                           <p className="text-xs text-ink-muted" dir="ltr">
                             {row.ticketNumber}
                           </p>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {row.tags.length === 0 ? (
+                            <span className="text-xs text-ink-muted">{t('tags.none')}</span>
+                          ) : (
+                            <TagChips tags={row.tags} />
+                          )}
                         </td>
                         <td className="px-4 py-2.5 text-ink-2">{row.customerName}</td>
                         <td className="px-4 py-2.5">
@@ -239,6 +299,11 @@ export function TicketsPage(): React.ReactElement {
                         {row.ticketNumber}
                       </p>
                       <p className="mt-1 truncate text-sm text-ink-2">{row.customerName}</p>
+                      {row.tags.length > 0 && (
+                        <div className="mt-1">
+                          <TagChips tags={row.tags} />
+                        </div>
+                      )}
                       <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
                         <span>{t(`priority.${row.priority}`)}</span>
                         <span aria-hidden="true">·</span>

@@ -9,7 +9,9 @@
     "search": "Search",
     "searchPlaceholder": "Subject or ticket number",
     "status": "Status",
-    "assignedToMe": "Assigned to me"
+    "assignedToMe": "Assigned to me",
+    "tag": "Tag",
+    "allTags": "All tags"
   },
   "columns": {
     "ticket": "Ticket",
@@ -17,7 +19,8 @@
     "status": "Status",
     "priority": "Priority",
     "messages": "Messages",
-    "activity": "Last activity"
+    "activity": "Last activity",
+    "tags": "Tags"
   },
   "status": {
     "all": "All statuses",
@@ -99,13 +102,31 @@
     "transition": "That move is not allowed from the current status.",
     "notFound": "This ticket does not exist, or it belongs to another organization.",
     "unexpected": "Something went wrong. Try again.",
-    "upload": "The file could not be uploaded."
+    "upload": "The file could not be uploaded.",
+    "tagExists": "A tag with this name already exists in this organization.",
+    "tagName": "Write a name for the tag first."
   },
   "activity": {
     "created": "opened the ticket",
     "status_changed": "changed the status to",
     "assigned": "assigned the ticket",
     "unassigned": "removed the assignment",
-    "attachment_added": "attached a file"
+    "attachment_added": "attached a file",
+    "tags_changed": "changed the tags"
+  },
+  "tags": {
+    "title": "Tags",
+    "body": "Tags group tickets across departments. A tag belongs to the whole organization, and anyone who can edit a ticket can change its tags.",
+    "filter": "Tag",
+    "none": "No tags on this ticket yet.",
+    "add": "Add a tag",
+    "namePlaceholder": "Tag name",
+    "create": "Create tag",
+    "manage": "Tags on this ticket",
+    "manageBody": "Pick the tags that describe this ticket. The change is stored on the server and recorded in the activity feed.",
+    "count": "{{count}} tickets",
+    "assigned": "Tags updated.",
+    "created": "Tag created and added to this ticket.",
+    "empty": "No tags exist in this organization yet."
   }
 }

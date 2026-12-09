@@ -10,7 +10,7 @@ import { apiGet, apiRequest, ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
-import { priorityTone, statusTone } from './tickets-page';
+import { priorityTone, statusTone, type TicketTagOption, type TicketTagRef } from './tickets-page';
 
 interface AllowedTransition {
   to: string;
@@ -32,6 +32,7 @@ interface TicketDetail {
   lastActivityAt: string;
   version: number;
   allowedTransitions: AllowedTransition[];
+  tags: TicketTagRef[];
 }
 
 interface TicketAttachment {
@@ -75,6 +76,7 @@ export function TicketDetailPage(): React.ReactElement {
   const [isInternal, setIsInternal] = useState(false);
   const [reason, setReason] = useState('');
   const [pendingStatus, setPendingStatus] = useState<AllowedTransition | null>(null);
+  const [newTag, setNewTag] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,6 +93,11 @@ export function TicketDetailPage(): React.ReactElement {
     queryKey: ['ticket-activity', id],
     queryFn: () => apiGet<TicketActivity[]>(`/tickets/${id}/activity`)
   });
+  const tagOptions = useQuery({
+    queryKey: ['ticket-tags'],
+    queryFn: () => apiGet<TicketTagOption[]>('/tickets/tags'),
+    enabled: can('tickets.view')
+  });
 
   const describe = (caught: unknown): string => {
     if (caught instanceof ApiError) {
@@ -98,6 +105,7 @@ export function TicketDetailPage(): React.ReactElement {
       if (caught.code === 'TICKET_REASON_REQUIRED') return t('errors.reason');
       if (caught.code === 'TICKET_CONFLICT') return t('errors.conflict');
       if (caught.code === 'TICKET_INVALID_TRANSITION') return t('errors.transition');
+      if (caught.code === 'TAG_EXISTS') return t('errors.tagExists');
       return caught.message;
     }
     return t('errors.unexpected');
@@ -109,6 +117,7 @@ export function TicketDetailPage(): React.ReactElement {
     void queryClient.invalidateQueries({ queryKey: ['ticket-attachments', id] });
     void queryClient.invalidateQueries({ queryKey: ['ticket-activity', id] });
     void queryClient.invalidateQueries({ queryKey: ['tickets'] });
+    void queryClient.invalidateQueries({ queryKey: ['ticket-tags'] });
   };
 
   const send = useMutation({
@@ -166,6 +175,45 @@ export function TicketDetailPage(): React.ReactElement {
     onError: (caught) => {
       setNotice(null);
       setError(caught instanceof ApiError ? caught.message : t('errors.unexpected'));
+    }
+  });
+
+  const saveTags = useMutation({
+    mutationFn: (tagIds: string[]) =>
+      apiRequest<TicketTagRef[]>(`/tickets/${id}/tags`, { method: 'PATCH', body: { tagIds } }),
+    onSuccess: () => {
+      setError(null);
+      setNotice(t('tags.assigned'));
+      refresh();
+    },
+    onError: (caught) => {
+      setNotice(null);
+      setError(describe(caught));
+    }
+  });
+
+  const createTag = useMutation({
+    mutationFn: async () => {
+      const created = await apiRequest<TicketTagRef>('/tickets/tags', {
+        method: 'POST',
+        body: { name: newTag.trim() }
+      });
+      const current = (ticket.data?.tags ?? []).map((tag) => tag.id);
+      await apiRequest<TicketTagRef[]>(`/tickets/${id}/tags`, {
+        method: 'PATCH',
+        body: { tagIds: [...current, created.id] }
+      });
+      return created;
+    },
+    onSuccess: () => {
+      setError(null);
+      setNewTag('');
+      setNotice(t('tags.created'));
+      refresh();
+    },
+    onError: (caught) => {
+      setNotice(null);
+      setError(describe(caught));
     }
   });
 
@@ -301,6 +349,82 @@ export function TicketDetailPage(): React.ReactElement {
               </label>
               <Button type="submit" variant="primary" size="sm" disabled={!reason.trim() || changeStatus.isPending}>
                 {t('actions.confirm')}
+              </Button>
+            </form>
+          )}
+        </CardBody>
+      </Card>
+
+
+      <Card>
+        <CardHeader title={t('tags.manage')} description={t('tags.manageBody')} />
+        <CardBody className="space-y-3">
+          {tagOptions.isLoading ? (
+            <p className="text-sm text-ink-muted">{t('loading')}</p>
+          ) : (tagOptions.data ?? []).length === 0 ? (
+            <p className="text-sm text-ink-muted">{t('tags.empty')}</p>
+          ) : (
+            <ul className="flex flex-wrap gap-1.5">
+              {(tagOptions.data ?? []).map((tag) => {
+                const selected = row.tags.some((item) => item.id === tag.id);
+                const disabled = !can('tickets.update') || saveTags.isPending;
+                return (
+                  <li key={tag.id}>
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={disabled}
+                      onClick={() => {
+                        const current = row.tags.map((item) => item.id);
+                        const next = selected ? current.filter((value) => value !== tag.id) : [...current, tag.id];
+                        saveTags.mutate(next);
+                      }}
+                      className={
+                        selected
+                          ? 'inline-flex items-center gap-1.5 rounded-full border border-primary-400 bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700 disabled:opacity-60'
+                          : 'inline-flex items-center gap-1.5 rounded-full border border-subtle bg-surface-2 px-2.5 py-1 text-xs text-ink-2 hover:bg-surface disabled:opacity-60'
+                      }
+                    >
+                      {tag.color && (
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: tag.color }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {tag.name}
+                      <span className="text-ink-muted" dir="ltr">
+                        {tag.ticketCount}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {row.tags.length === 0 && <p className="text-xs text-ink-muted">{t('tags.none')}</p>}
+
+          {can('tickets.update') && (
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (newTag.trim()) createTag.mutate();
+              }}
+            >
+              <label className="min-w-[180px] flex-1">
+                <span className="mb-1 block text-xs font-medium text-ink-2">{t('tags.add')}</span>
+                <input
+                  className="h-8 w-full rounded-md border border-strong bg-surface-2 px-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-primary-400 focus:bg-surface focus:outline-none"
+                  value={newTag}
+                  maxLength={40}
+                  placeholder={t('tags.namePlaceholder')}
+                  onChange={(event) => setNewTag(event.target.value)}
+                />
+              </label>
+              <Button type="submit" variant="secondary" size="sm" disabled={createTag.isPending || !newTag.trim()}>
+                {t('tags.create')}
               </Button>
             </form>
           )}
