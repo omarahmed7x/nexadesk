@@ -1,8 +1,65 @@
 {
   "title": "Customers",
-  "subtitle": "Customer record and contact details",
+  "subtitle": "Customer record, contact details and internal notes",
+  "loading": "Loading customers…",
+  "list": {
+    "title": "Customer record",
+    "count": "{{count}} customers",
+    "search": "Search",
+    "searchPlaceholder": "Name, email, company or phone",
+    "status": "Status"
+  },
+  "columns": {
+    "name": "Customer",
+    "company": "Company",
+    "phone": "Phone",
+    "notes": "Notes",
+    "status": "Status",
+    "created": "Created",
+    "actions": "Actions"
+  },
+  "status": {
+    "all": "All statuses",
+    "active": "Active",
+    "inactive": "Inactive",
+    "blocked": "Blocked"
+  },
+  "type": {
+    "individual": "Individual",
+    "company": "Company"
+  },
   "empty": {
     "title": "No customers yet",
-    "body": "The customer record ships in Phase 3 with tickets."
+    "body": "Add the first customer to start recording their requests.",
+    "filtered": "No customer matches this search."
+  },
+  "actions": {
+    "notes": "Notes",
+    "deactivate": "Deactivate"
+  },
+  "notes": {
+    "title": "Internal notes",
+    "empty": "No notes on this customer yet.",
+    "add": "New note",
+    "placeholder": "What the team should know",
+    "submit": "Add note"
+  },
+  "create": {
+    "title": "Add customer",
+    "body": "The customer is stored in this organization only.",
+    "fullName": "Full name",
+    "email": "Email",
+    "phone": "Phone",
+    "company": "Company",
+    "type": "Type",
+    "submit": "Add"
+  },
+  "notices": {
+    "created": "Customer {{name}} was added.",
+    "deactivated": "Customer deactivated."
+  },
+  "errors": {
+    "exists": "A customer with this email already exists.",
+    "unexpected": "Something went wrong. Try again."
   }
 }

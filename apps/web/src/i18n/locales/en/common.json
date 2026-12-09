@@ -67,8 +67,8 @@
     "comingSoonBody": "The foundation is ready; the screen itself is not built yet. No placeholder data will stand in for it."
   },
   "preview": {
-    "title": "Foundation preview",
-    "body": "Authentication, roles and tenant isolation really work as of Phase 2. The remaining screens come with their phases."
+    "title": "Phase 3 preview",
+    "body": "Sign-in, roles, tenant isolation, customers and departments really work as of Phase 3. Tickets and the screens after them come with their phases."
   },
   "breadcrumb": {
     "home": "Home"

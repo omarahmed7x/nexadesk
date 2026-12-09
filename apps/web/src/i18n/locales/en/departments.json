@@ -1,4 +1,41 @@
 {
   "title": "Departments",
-  "subtitle": "Department and team structure"
+  "subtitle": "Department and team structure",
+  "loading": "Loading departments…",
+  "list": {
+    "title": "Departments",
+    "count": "{{count}} departments"
+  },
+  "columns": {
+    "name": "Department",
+    "description": "Description",
+    "created": "Created",
+    "actions": "Actions"
+  },
+  "status": {
+    "active": "Active",
+    "archived": "Archived"
+  },
+  "empty": {
+    "title": "No departments yet",
+    "body": "Create the first department so tickets can be routed to it."
+  },
+  "actions": {
+    "archive": "Archive"
+  },
+  "create": {
+    "title": "Add department",
+    "body": "A department groups the team that handles a kind of request.",
+    "name": "Name",
+    "description": "Description",
+    "submit": "Add"
+  },
+  "notices": {
+    "created": "Department {{name}} was added.",
+    "archived": "Department archived."
+  },
+  "errors": {
+    "exists": "A department with this name already exists.",
+    "unexpected": "Something went wrong. Try again."
+  }
 }
