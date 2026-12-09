@@ -20,7 +20,7 @@
 
 ---
 
-## ٢. الجداول المطبّق عليها RLS دلوقتي (Phase 2)
+## ٢. الجداول المطبّق عليها RLS دلوقتي (المراحل ٢ و٣)
 
 | الجدول | السياسة | القاعدة | الاختبارات اللي بتغطيها |
 |--------|---------|---------|--------------------------|
@@ -32,6 +32,12 @@
 | `customers` | `customers_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tenant-tables.e2e-spec.ts` → «a customer written by one organization is invisible to the other» |
 | `customer_notes` | `customer_notes_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tenant-tables.e2e-spec.ts` → «a customer note cannot be read from another organization» |
 | `stored_files` | `stored_files_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tenant-tables.e2e-spec.ts` → «a stored file row is tenant isolated too» |
+| `tickets` | `tickets_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tenant-tables.e2e-spec.ts`، و`tickets.e2e-spec.ts` → «never shows another organization’s ticket» |
+| `ticket_messages` | `ticket_messages_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → «keeps an internal note out of a list that asks for public messages only» + اختبار العزل |
+| `ticket_activities` | `ticket_activities_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → «stores an attachment, returns the same bytes, and keeps the activity trail» |
+| `ticket_categories` | `ticket_categories_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tenant-tables.e2e-spec.ts` |
+| `ticket_counters` | `ticket_counters_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → «gives two tickets opened one after the other consecutive numbers» |
+| `ticket_attachments` | `ticket_attachments_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → تحميل مرفق من مؤسسة أخرى يرجّع 404 |
 
 ### دوال `SECURITY DEFINER` (بابين ضيقين، وكل واحد له سبب مكتوب)
 
