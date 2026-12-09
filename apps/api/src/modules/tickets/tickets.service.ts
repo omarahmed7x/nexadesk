@@ -59,6 +59,18 @@ export class TicketsService {
     });
     if (!customer) throw new NotFoundException({ code: 'CUSTOMER_NOT_FOUND', message: 'Customer not found' });
 
+    // A department id from another organization is refused here, not left to the foreign key,
+    // which would happily accept it because the row exists somewhere in the database.
+    if (input.departmentId) {
+      const department = await this.prisma.scoped.department.findFirst({
+        where: { id: input.departmentId, organizationId: tenant.organizationId, deletedAt: null },
+        select: { id: true }
+      });
+      if (!department) {
+        throw new NotFoundException({ code: 'DEPARTMENT_NOT_FOUND', message: 'Department not found' });
+      }
+    }
+
     const organization = await this.prisma.scoped.organization.findUniqueOrThrow({
       where: { id: tenant.organizationId },
       select: { slug: true }
