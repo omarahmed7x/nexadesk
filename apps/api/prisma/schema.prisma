@@ -33,60 +33,71 @@ enum MembershipStatus {
   suspended
 }
 
+enum InvitationStatus {
+  pending
+  accepted
+  revoked
+  expired
+}
+
 model PlatformSettings {
-  id               String   @id @default(uuid()) @db.Uuid
-  singleton        Boolean  @unique @default(true)
-  defaultLocale    String   @default("ar") @map("default_locale")
-  defaultTheme     String   @default("system") @map("default_theme")
-  maintenanceMode  Boolean  @default(false) @map("maintenance_mode")
-  maintenanceNote  String?  @map("maintenance_note")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String   @id @default(uuid()) @db.Uuid
+  singleton       Boolean  @unique @default(true)
+  defaultLocale   String   @default("ar") @map("default_locale")
+  defaultTheme    String   @default("system") @map("default_theme")
+  maintenanceMode Boolean  @default(false) @map("maintenance_mode")
+  maintenanceNote String?  @map("maintenance_note")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("platform_settings")
 }
 
 model Organization {
-  id             String             @id @default(uuid()) @db.Uuid
-  name           String
-  slug           String             @unique
-  status         OrganizationStatus @default(active)
-  ownerUserId    String?            @map("owner_user_id") @db.Uuid
-  suspendedAt    DateTime?          @map("suspended_at") @db.Timestamptz(6)
-  suspendedReason String?           @map("suspended_reason")
-  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt      DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  id              String             @id @default(uuid()) @db.Uuid
+  name            String
+  slug            String             @unique
+  status          OrganizationStatus @default(active)
+  ownerUserId     String?            @map("owner_user_id") @db.Uuid
+  suspendedAt     DateTime?          @map("suspended_at") @db.Timestamptz(6)
+  suspendedReason String?            @map("suspended_reason")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?          @map("deleted_at") @db.Timestamptz(6)
 
-  memberships    Membership[]
-  roles          Role[]
-  sessions       UserSession[]
+  memberships Membership[]
+  roles       Role[]
+  sessions    UserSession[]
+  invitations Invitation[]
 
   @@index([status])
   @@map("organizations")
 }
 
 model User {
-  id                String     @id @default(uuid()) @db.Uuid
-  email             String     @unique
-  emailVerifiedAt   DateTime?  @map("email_verified_at") @db.Timestamptz(6)
-  passwordHash      String     @map("password_hash")
-  fullName          String     @map("full_name")
-  phone             String?
-  locale            String?
-  theme             String?
-  timezone          String?
-  status            UserStatus @default(invited)
-  isPlatformAdmin   Boolean    @default(false) @map("is_platform_admin")
-  lastLoginAt       DateTime?  @map("last_login_at") @db.Timestamptz(6)
-  failedLoginCount  Int        @default(0) @map("failed_login_count")
-  lockedUntil       DateTime?  @map("locked_until") @db.Timestamptz(6)
-  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt         DateTime?  @map("deleted_at") @db.Timestamptz(6)
+  id               String     @id @default(uuid()) @db.Uuid
+  email            String     @unique
+  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  passwordHash     String     @map("password_hash")
+  fullName         String     @map("full_name")
+  phone            String?
+  locale           String?
+  theme            String?
+  timezone         String?
+  status           UserStatus @default(invited)
+  isPlatformAdmin  Boolean    @default(false) @map("is_platform_admin")
+  lastLoginAt      DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  failedLoginCount Int        @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?  @map("locked_until") @db.Timestamptz(6)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(6)
 
-  memberships       Membership[]
-  sessions          UserSession[]
+  memberships        Membership[]
+  sessions           UserSession[]
+  sentInvitations    Invitation[]             @relation("InvitationInviter")
+  passwordResets     PasswordResetToken[]     @relation("PasswordResetTokens")
+  emailVerifications EmailVerificationToken[] @relation("EmailVerificationTokens")
 
   @@index([status])
   @@index([isPlatformAdmin])
@@ -104,9 +115,10 @@ model Role {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization   Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  memberships    Membership[]
+  organization    Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  memberships     Membership[]
   rolePermissions RolePermission[]
+  invitations     Invitation[]
 
   @@unique([organizationId, key])
   @@index([organizationId])
@@ -114,12 +126,12 @@ model Role {
 }
 
 model Permission {
-  id          String           @id @default(uuid()) @db.Uuid
-  key         String           @unique
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
   resource    String
   action      String
   description String?
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   rolePermissions RolePermission[]
 
@@ -141,16 +153,16 @@ model RolePermission {
 }
 
 model Membership {
-  id             String           @id @default(uuid()) @db.Uuid
-  organizationId String           @map("organization_id") @db.Uuid
-  userId         String           @map("user_id") @db.Uuid
-  roleId         String           @map("role_id") @db.Uuid
-  status         MembershipStatus @default(invited)
-  joinedAt       DateTime?        @map("joined_at") @db.Timestamptz(6)
-  invitedByUserId String?         @map("invited_by_user_id") @db.Uuid
-  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt      DateTime?        @map("deleted_at") @db.Timestamptz(6)
+  id              String           @id @default(uuid()) @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  roleId          String           @map("role_id") @db.Uuid
+  status          MembershipStatus @default(invited)
+  joinedAt        DateTime?        @map("joined_at") @db.Timestamptz(6)
+  invitedByUserId String?          @map("invited_by_user_id") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id])
   user         User         @relation(fields: [userId], references: [id])
@@ -184,4 +196,58 @@ model UserSession {
   @@index([familyId])
   @@index([expiresAt])
   @@map("user_sessions")
+}
+
+/// Pending invitation of an email address into one organization with one role.
+model Invitation {
+  id              String           @id @default(uuid()) @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  email           String
+  roleId          String           @map("role_id") @db.Uuid
+  tokenHash       String           @unique @map("token_hash")
+  invitedByUserId String           @map("invited_by_user_id") @db.Uuid
+  status          InvitationStatus @default(pending)
+  expiresAt       DateTime         @map("expires_at") @db.Timestamptz(6)
+  acceptedAt      DateTime?        @map("accepted_at") @db.Timestamptz(6)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id])
+  invitedBy    User         @relation("InvitationInviter", fields: [invitedByUserId], references: [id])
+
+  @@index([organizationId, status])
+  @@index([email])
+  @@map("invitations")
+}
+
+/// Single-use password reset token. Only the hash is stored.
+model PasswordResetToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(6)
+  requestedIp String?   @map("requested_ip")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation("PasswordResetTokens", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Single-use email verification token. Only the hash is stored.
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation("EmailVerificationTokens", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
 }

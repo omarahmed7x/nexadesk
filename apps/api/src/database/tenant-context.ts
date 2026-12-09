@@ -1,0 +1,38 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+export interface TenantContext {
+  organizationId: string;
+  userId: string;
+  membershipId: string;
+  roleKey: string;
+  permissions: ReadonlySet<string>;
+  requestId?: string;
+}
+
+export class TenantContextMissingError extends Error {
+  constructor(
+    readonly model: string,
+    readonly operation: string
+  ) {
+    super(
+      `Tenant context is required for ${model}.${operation}. Refusing to run an unscoped query on a tenant table.`
+    );
+    this.name = 'TenantContextMissingError';
+  }
+}
+
+const storage = new AsyncLocalStorage<TenantContext>();
+
+export function runWithTenant<T>(context: TenantContext, callback: () => T): T {
+  return storage.run(context, callback);
+}
+
+export function getTenantContext(): TenantContext | undefined {
+  return storage.getStore();
+}
+
+export function requireTenantContext(model = 'unknown', operation = 'unknown'): TenantContext {
+  const context = storage.getStore();
+  if (!context) throw new TenantContextMissingError(model, operation);
+  return context;
+}

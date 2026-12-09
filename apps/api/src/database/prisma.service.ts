@@ -1,19 +1,52 @@
-import { INestApplication, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { tenantExtension } from './prisma-tenant.extension';
+import type { TenantContext } from './tenant-context';
 
+export class TimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TimeoutError';
+  }
+}
+
+export function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new TimeoutError(message)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error as Error);
+      }
+    );
+  });
+}
+
+/**
+ * Database access.
+ *
+ * - `prisma.scoped` is the client application code must use: it refuses to touch a
+ *   tenant table without a tenant context and rewrites every query to the request's
+ *   organization (docs/04-security.md §3.2).
+ * - `prisma.unscoped` is the raw client. It exists for two things only: authentication
+ *   before a tenant is known, and platform administration. Every use is commented.
+ */
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
-  private connected = false;
+  private scopedClient?: ReturnType<PrismaService['buildScopedClient']>;
 
   async onModuleInit(): Promise<void> {
     try {
       await this.$connect();
-      this.connected = true;
+      this.logger.log('Database connected');
     } catch (error) {
-      // The API must still boot so /health/live can report the truth instead of
-      // the container crash-looping. /health/ready stays 503 until the DB is up.
-      this.connected = false;
+      // The API must still boot so /health can report the database as down instead of
+      // the process dying with no diagnosis.
       this.logger.error(`Database connection failed at boot: ${(error as Error).message}`);
     }
   }
@@ -22,32 +55,37 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     await this.$disconnect().catch(() => undefined);
   }
 
+  private buildScopedClient() {
+    return this.$extends(tenantExtension);
+  }
+
+  get scoped(): ReturnType<PrismaService['buildScopedClient']> {
+    this.scopedClient ??= this.buildScopedClient();
+    return this.scopedClient;
+  }
+
+  /** Raw client. Authentication before tenancy and platform admin only. */
+  get unscoped(): PrismaClient {
+    return this;
+  }
+
   async ping(timeoutMs: number): Promise<void> {
     await withTimeout(this.$queryRaw`SELECT 1`, timeoutMs, 'database ping timed out');
-    this.connected = true;
   }
 
-  isConnected(): boolean {
-    return this.connected;
-  }
-
-  async enableShutdownHooks(app: INestApplication): Promise<void> {
-    process.on('beforeExit', () => {
-      void app.close();
+  /**
+   * Runs a callback inside a transaction whose session variables carry the tenant.
+   * SET LOCAL is transaction-scoped, so a pooled connection can never hand one
+   * organization's context to another request (proved by the pool-bleed test).
+   */
+  async withTenantTransaction<T>(
+    context: Pick<TenantContext, 'organizationId' | 'userId'>,
+    callback: (tx: Prisma.TransactionClient) => Promise<T>
+  ): Promise<T> {
+    return this.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.organization_id', ${context.organizationId}, true)`;
+      await tx.$executeRaw`SELECT set_config('app.user_id', ${context.userId}, true)`;
+      return callback(tx);
     });
-  }
-}
-
-export async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(message)), timeoutMs);
-      })
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
   }
 }
