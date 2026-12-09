@@ -40,6 +40,10 @@
 | `ticket_attachments` | `ticket_attachments_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → تحميل مرفق من مؤسسة أخرى يرجّع 404 |
 | `ticket_tags` | `ticket_tags_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → «creates a tag once…»، و«never lets one organization tag a ticket with another organization’s tag» |
 | `ticket_tag_links` | `ticket_tag_links_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `tickets.e2e-spec.ts` → «assigns tags to a ticket, records the change, and filters the list by tag» + اختبار الوسم من مؤسسة تانية (404 `TAG_NOT_FOUND`) |
+| `conversations` | `conversations_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | `conversations.e2e-spec.ts` → «never shows another organization’s conversation or lets it be written to» |
+| `conversation_participants` | `conversation_participants_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس الاختبار: إنشاء محادثة بمشاركين في شركة A لا يُقرأ من شركة B |
+| `conversation_messages` | `conversation_messages_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس الاختبار: محاولة كتابة رسالة في محادثة شركة A من شركة B ترجع 404 |
+| `conversation_read_states` | `conversation_read_states_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس الاختبار: تعليم كمقروء من شركة B على محادثة شركة A يرجع 404 |
 
 ### دوال `SECURITY DEFINER` (بابين ضيقين، وكل واحد له سبب مكتوب)
 
@@ -98,3 +102,4 @@ pnpm --filter @nexadesk/api test:e2e    # عزل وصلاحيات وRLS
 | ٩ ديسمبر ٢٠٢٦ | `20261209172030_tickets_support` | `tickets`, `ticket_messages`, `ticket_activities`, `ticket_categories`, `ticket_counters` بنفس القاعدة |
 | ٩ ديسمبر ٢٠٢٦ | `20261209193656_ticket_attachments` | `ticket_attachments` بنفس القاعدة |
 | ٩ ديسمبر ٢٠٢٦ | `20261209195230_ticket_tags` | `ticket_tags` و`ticket_tag_links` بنفس القاعدة: الوسم مشترك داخل المؤسسة، ورابط الوسم بيتقرا ويكتب في نطاق شركته بس |
+| ٩ ديسمبر ٢٠٢٦ | `20261209200050_conversations` | `conversations`, `conversation_participants`, `conversation_messages`, `conversation_read_states` بنفس القاعدة، ومعاهم فهرسين فريدين جزئيين للمشاركين (عضو واحد لكل محادثة، وعميل واحد) |

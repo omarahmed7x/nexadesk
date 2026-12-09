@@ -16,7 +16,7 @@ listed at the bottom of this file.
 | 1 | Monorepo, Docker, design tokens, Arabic and English with RTL/LTR, themes, app shell, `/health` | Done |
 | 2 | Identity and multi-tenancy: registration, sign-in, refresh, email verification, password reset, sessions, invitations, roles, permissions, tenant isolation proven by tests | Done |
 | 3 | Support foundation: customers, departments, tickets, ticket messages, internal notes, attachments, activity feed, row-level security on every ticket table | Done |
-| 4 | Conversations: real-time messaging, notifications | Next |
+| 4 | Conversations: threads, messages, unread state, assignment, closing. Live delivery and notifications are next | In progress |
 | 5 | SLA engine, business hours, knowledge base, CSAT | Planned |
 | 6 | Analytics: dashboard, reports, exports | Planned |
 | 7 | Business management: subscriptions, billing, platform administration, settings, audit | Planned |
@@ -165,6 +165,14 @@ number comes from a per-organization counter row locked inside the creating tran
 
 Internal notes never leave the team: they are filtered on the server for any caller without
 `tickets.note.internal`, not hidden by the screen.
+
+Conversations are the second inbox next to tickets: `conversations`, `conversation_participants`,
+`conversation_messages` and `conversation_read_states` all carry their row-level security policy
+from the migration that created them. `clientMessageId` is unique per conversation, so a retry or
+a reconnect stores a message once. Unread counts are kept per member in a read-state row and
+cleared by `POST /conversations/:id/read`; a closed conversation refuses new messages with
+`CONVERSATION_CLOSED`. There is no live socket delivery yet, so the screens read the server on
+open rather than receiving pushes.
 
 Tags are organization-wide: `ticket_tags` holds the name and colour, `ticket_tag_links` joins a
 tag to a ticket, and both carry their row-level security policy from the migration that created
