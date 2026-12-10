@@ -105,9 +105,10 @@ export class PortalService {
       orderBy: { createdAt: 'desc' }
     });
 
-    // A live invite outranks the account state: the customer has not set a password yet, so the
-    // team should see "invited", not a suspended account left over from an earlier revoke.
-    const status = token ? ('invited' as const) : user ? user.status : ('none' as const);
+    // An account that already works wins: a stray unused link must not make an active customer
+    // look unaccepted. Otherwise a live invite outranks the account state, so a fresh invite to a
+    // suspended account reads as invited rather than as the earlier revoke.
+    const status = user?.status === 'active' ? ('active' as const) : token ? ('invited' as const) : user ? user.status : ('none' as const);
 
     return {
       linked: Boolean(user),
@@ -181,7 +182,12 @@ export class PortalService {
     // Accepting happens before a session exists, but the row-level policy still needs the
     // organization, and the token row carries it: the write runs in that one tenant's context.
     await this.prisma.withTenantTransaction({ organizationId: row.organizationId, userId: row.userId }, async (tx) => {
-      await tx.customerAccountToken.update({ where: { id: row.id }, data: { usedAt: new Date() } });
+      // Every other unused link for this customer is retired at the same moment: the first link to
+      // be used is the one that sets the password, and an older link must not stay live beside it.
+      await tx.customerAccountToken.updateMany({
+        where: { customerId: row.customerId, usedAt: null },
+        data: { usedAt: new Date() }
+      });
     });
 
     return { email: user.email };
