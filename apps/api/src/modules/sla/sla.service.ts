@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { addWorkingMinutes, alwaysOnCalendar } from './business-calendar';
+import { evaluateSla } from './sla-state';
 import { isUniqueViolation } from './unique-violation';
 
 export interface TicketSla {
@@ -11,7 +12,21 @@ export interface TicketSla {
   resolutionDueAt: Date;
   firstResponseAt: Date | null;
   resolvedAt: Date | null;
+  pausedAt: Date | null;
+  totalPausedSeconds: number;
   state: string;
+}
+
+export interface SlaBreachRow {
+  id: string;
+  ticketId: string;
+  ticketNumber: string;
+  subject: string;
+  breachType: string;
+  dueAt: Date;
+  breachedAt: Date;
+  minutesOver: number;
+  detectedBy: string;
 }
 
 /** Business hours are not configured yet, so the calendar counts every minute for now. */
@@ -113,6 +128,67 @@ export class SlaService {
   }
 
   /**
+   * Waiting on the customer freezes the clocks when the policy asks for it (docs/06 §2,
+   * SLA-T04/T05). While paused the sweep leaves the row alone, so nothing can breach in the
+   * background for time the team was not working.
+   */
+  async pause(tenant: TenantContext, ticketId: string): Promise<void> {
+    const row = await this.prisma.scoped.slaTracking.findFirst({
+      where: { ticketId, organizationId: tenant.organizationId },
+      select: { id: true, pausedAt: true, resolvedAt: true, policy: { select: { pauseOnPending: true } } }
+    });
+    if (!row || row.pausedAt || row.resolvedAt || !row.policy.pauseOnPending) return;
+
+    await this.prisma.scoped.slaTracking.update({
+      where: { id: row.id },
+      data: { pausedAt: new Date(), nextCheckAt: null }
+    });
+  }
+
+  /**
+   * Resuming adds the paused time to both deadlines, exactly as SLA-T04 requires: the target
+   * moves forward by however long the ticket was waiting, and the total is kept for reports.
+   */
+  async resume(tenant: TenantContext, ticketId: string): Promise<void> {
+    const row = await this.prisma.scoped.slaTracking.findFirst({
+      where: { ticketId, organizationId: tenant.organizationId },
+      select: {
+        id: true,
+        pausedAt: true,
+        totalPausedSeconds: true,
+        firstResponseAt: true,
+        firstResponseDueAt: true,
+        resolutionDueAt: true,
+        resolvedAt: true
+      }
+    });
+    if (!row || !row.pausedAt) return;
+
+    const now = new Date();
+    const pausedSeconds = Math.max(0, Math.floor((now.getTime() - row.pausedAt.getTime()) / 1000));
+    const shift = pausedSeconds * 1000;
+    const firstResponseDueAt = new Date(row.firstResponseDueAt.getTime() + shift);
+    const resolutionDueAt = new Date(row.resolutionDueAt.getTime() + shift);
+    const state = evaluateSla(
+      { firstResponseDueAt, resolutionDueAt, firstResponseAt: row.firstResponseAt, resolvedAt: row.resolvedAt },
+      now
+    );
+
+    await this.prisma.scoped.slaTracking.update({
+      where: { id: row.id },
+      data: {
+        pausedAt: null,
+        totalPausedSeconds: row.totalPausedSeconds + pausedSeconds,
+        firstResponseDueAt,
+        resolutionDueAt,
+        // The state is re-read on resume; a breach this uncovers is written by the next sweep.
+        state: state.state,
+        nextCheckAt: state.nextCheckAt
+      }
+    });
+  }
+
+  /**
    * Resolving or closing a ticket finishes both clocks; reopening clears the finish so the
    * next sweep evaluates the deadlines again. Deadlines themselves are never moved.
    */
@@ -145,7 +221,44 @@ export class SlaService {
       resolutionDueAt: row.resolutionDueAt,
       firstResponseAt: row.firstResponseAt,
       resolvedAt: row.resolvedAt,
+      pausedAt: row.pausedAt,
+      totalPausedSeconds: row.totalPausedSeconds,
       state: row.state
     };
+  }
+
+  /** The breach log a report reads: newest first, optionally inside one date range. */
+  async listBreaches(
+    tenant: TenantContext,
+    filter: { from?: Date; to?: Date; limit: number }
+  ): Promise<SlaBreachRow[]> {
+    const rows = await this.prisma.scoped.slaBreach.findMany({
+      where: {
+        organizationId: tenant.organizationId,
+        ...(filter.from || filter.to
+          ? {
+              breachedAt: {
+                ...(filter.from ? { gte: filter.from } : {}),
+                ...(filter.to ? { lte: filter.to } : {})
+              }
+            }
+          : {})
+      },
+      orderBy: { breachedAt: 'desc' },
+      take: filter.limit,
+      include: { ticket: { select: { ticketNumber: true, subject: true } } }
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      ticketId: row.ticketId,
+      ticketNumber: row.ticket.ticketNumber,
+      subject: row.ticket.subject,
+      breachType: row.breachType,
+      dueAt: row.dueAt,
+      breachedAt: row.breachedAt,
+      minutesOver: row.minutesOver,
+      detectedBy: row.detectedBy
+    }));
   }
 }

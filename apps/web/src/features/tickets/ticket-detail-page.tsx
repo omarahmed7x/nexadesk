@@ -39,6 +39,8 @@ interface TicketDetail {
     resolutionDueAt: string;
     firstResponseAt: string | null;
     resolvedAt: string | null;
+    pausedAt: string | null;
+    totalPausedSeconds: number;
     state: string;
   } | null;
 }
@@ -304,12 +306,26 @@ export function TicketDetailPage(): React.ReactElement {
               <div>
                 <dt className="text-xs text-ink-muted">{t('sla.state')}</dt>
                 <dd className="mt-0.5">
-                  <Badge tone={row.sla.state === 'breached' ? 'danger' : row.sla.state === 'at_risk' ? 'warning' : 'success'}>
-                    {t(`sla.states.${row.sla.state}`)}
-                  </Badge>
+                  {row.sla.pausedAt ? (
+                    <Badge tone="warning">{t('sla.paused')}</Badge>
+                  ) : (
+                    <Badge tone={row.sla.state === 'breached' ? 'danger' : row.sla.state === 'at_risk' ? 'warning' : 'success'}>
+                      {t(`sla.states.${row.sla.state}`)}
+                    </Badge>
+                  )}
                 </dd>
               </div>
             </dl>
+            {row.sla.pausedAt && (
+              <p className="mt-2 text-xs text-ink-muted">
+                {row.sla.totalPausedSeconds > 0
+                  ? t('sla.pausedSince', {
+                      time: formatDateTime(row.sla.pausedAt, locale),
+                      minutes: Math.round(row.sla.totalPausedSeconds / 60)
+                    })
+                  : t('sla.pausedNow', { time: formatDateTime(row.sla.pausedAt, locale) })}
+              </p>
+            )}
             <p className="mt-2 text-xs text-ink-muted">{t('sla.honest')}</p>
           </CardBody>
         </Card>

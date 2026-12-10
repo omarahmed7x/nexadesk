@@ -622,11 +622,16 @@ export class TicketsService {
           ...(input.reason ? { metadata: { reason: input.reason } } : {})
         }
       });
-      // The SLA clocks follow the ticket: resolved and closed finish them, reopening restarts.
+      // The SLA clocks follow the ticket: resolved and closed finish them, reopening restarts,
+      // and waiting on the customer pauses them when the policy asks for that.
       if (input.status === 'resolved' || input.status === 'closed') {
         await this.sla.syncResolution(tenant, ticketId, now);
       } else if (input.status === 'reopened') {
         await this.sla.syncResolution(tenant, ticketId, null);
+      } else if (input.status === 'pending') {
+        await this.sla.pause(tenant, ticketId);
+      } else {
+        await this.sla.resume(tenant, ticketId);
       }
     });
 

@@ -206,7 +206,8 @@
 | GET/PUT | `/sla/policies/:id/business-hours` | `sla.manage` | تقويم العمل |
 | GET/POST | `/sla/policies/:id/holidays` | `sla.manage` | الإجازات |
 | DELETE | `/sla/policies/:id/holidays/:holidayId` | `sla.manage` | حذف إجازة |
-| GET | `/sla/breaches` | `sla.view` | التجاوزات |
+| GET | `/sla/breaches` | `sla.view` | التجاوزات ✅ منفذ |
+| POST | `/sla/sweep` | `tickets.update` | تشغيل المسح فورًا (نفس اللي الـWorker هيعمله) ✅ منفذ |
 | GET | `/knowledge/articles` | `knowledge.view` | المقالات |
 | POST | `/knowledge/articles` | `knowledge.create` | إنشاء |
 | GET | `/knowledge/articles/:id` | `knowledge.view` | تفاصيل + ترجمات |
@@ -354,7 +355,16 @@ Headers: X-Signature: t=<ts>,v1=<hmac_sha256(ts + "." + rawBody, secret)>
 - `message:send` بيمر على نفس خدمة المحادثات، فإعادة الإرسال بنفس `clientMessageId` بعد إعادة الاتصال بترجع الرسالة المحفوظة وما بتبثش حدث جديد.
 - `typing` بيحمل اسم العضو (`userName`) عشان المؤشر يعرض اسم حقيقي.
 
-**غير منفذ بعد:** `ticket:updated` و`sla:warning` (بيحتاجوا محرّك SLA في مرحلة لاحقة).
+**منفذ (١٠ ديسمبر ٢٠٢٦):** `ticket:updated` و`sla:warning` بقوا بينبعتوا من محرّك SLA
+(`apps/api/src/modules/sla/sla-sweep.service.ts`) لغرفة المؤسسة لما حالة الاستحقاق تتغير.
+المحرّك نفسه بيشتغل من `POST /sla/sweep` دلوقتي؛ الـWorker الدوري لسه مش متوصل.
+
+**محرّك SLA (١٠ ديسمبر ٢٠٢٦):** الحالة بتتحسب في `sla-state.ts` (دالة نقية: ok / at_risk /
+breached / met، و`at_risk` في آخر ٦٠ دقيقة)، والمسح بيكتب صف التجاوز مرة واحدة لكل نوع
+(`unique(ticket_id, breach_type)`) فالمسح التاني ما بيكتبش حاجة. الاستحقاق بيتبع التذكرة:
+أول رد عمومي بيوقف عدّاد أول رد، الحل/الإغلاق بيخليها `met`، إعادة الفتح بترجّعها للتقييم،
+و`pending` بيوقف العدّاد لو `pause_on_pending` مفعّل والوقت الموقوف بيتضاف على الاستحقاقين عند
+الاستئناف (SLA-T04/T05). ساعات العمل لسه بتعد كل دقيقة، والـWorker الدوري لسه مش متوصل.
 
 **تعدد النسخ (١٠ ديسمبر ٢٠٢٦):** الغرف والحضور بقت مشتركة عبر Redis بـ`@socket.io/redis-adapter`،
 وحضور العضو بقى مجموعة `socketId` في Redis (`nexadesk:presence:user:{org}:{user}`) ومجموعة أعضاء

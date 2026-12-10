@@ -10,6 +10,7 @@ export interface SweepResult {
   breached: number;
   atRisk: number;
   met: number;
+  paused: number;
 }
 
 /**
@@ -34,9 +35,15 @@ export class SlaSweepService {
       take: 500
     });
 
-    const result: SweepResult = { checked: rows.length, breached: 0, atRisk: 0, met: 0 };
+    const result: SweepResult = { checked: rows.length, breached: 0, atRisk: 0, met: 0, paused: 0 };
 
     for (const row of rows) {
+      // A paused ticket is waiting on the customer; its clock is frozen, not running out.
+      if (row.pausedAt) {
+        result.paused += 1;
+        continue;
+      }
+
       const evaluation = evaluateSla(
         {
           firstResponseDueAt: row.firstResponseDueAt,
@@ -102,7 +109,7 @@ export class SlaSweepService {
   /** Every organization in turn. The job runs without a caller, so it opens a context per tenant. */
   async sweepAll(now: Date = new Date()): Promise<{ organizations: number } & SweepResult> {
     const organizations = await this.prisma.unscoped.organization.findMany({ select: { id: true }, take: 500 });
-    const total: SweepResult = { checked: 0, breached: 0, atRisk: 0, met: 0 };
+    const total: SweepResult = { checked: 0, breached: 0, atRisk: 0, met: 0, paused: 0 };
 
     for (const organization of organizations) {
       // A job has no user, so the context carries the organization only; row-level security
@@ -121,6 +128,7 @@ export class SlaSweepService {
         total.breached += result.breached;
         total.atRisk += result.atRisk;
         total.met += result.met;
+        total.paused += result.paused;
       } catch (caught) {
         this.logger.warn(`SLA sweep failed for organization ${organization.id}: ${(caught as Error).message}`);
       }

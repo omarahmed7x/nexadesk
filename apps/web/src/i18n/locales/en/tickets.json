@@ -141,6 +141,9 @@
       "breached": "Breached",
       "met": "Met"
     },
-    "honest": "Business hours are not configurable yet, so the target counts every minute around the clock."
+    "honest": "Business hours are not configurable yet, so the target counts every minute around the clock.",
+    "paused": "Paused",
+    "pausedSince": "The clock has been paused since {{time}}; {{minutes}} paused minutes are added back to the targets when the ticket returns.",
+    "pausedNow": "The clock is paused from {{time}}; the time the ticket waits is added back to the targets when it returns."
   }
 }

@@ -20,6 +20,7 @@ interface SweepResult {
   breached: number;
   atRisk: number;
   met: number;
+  paused: number;
 }
 
 /**
@@ -272,6 +273,120 @@ describe('SLA sweep (e2e)', () => {
     expect(finalSweep.checked).toBeGreaterThanOrEqual(0);
     expect((await trackingOf(ownerA, ticket.id))?.state).toBe('met');
     expect(await breachesOf(ownerA, ticket.id)).toHaveLength(1);
+  });
+
+  it('freezes the clock while the ticket waits on the customer and adds the paused time back on resume', async () => {
+    const ticket = await createTicket(ownerA, 'Waiting on customer logs', customerId);
+    await moveDeadlines(ownerA, ticket.id, {
+      firstResponseDueAt: new Date(Date.now() + 30 * MINUTE),
+      resolutionDueAt: new Date(Date.now() + 600 * MINUTE)
+    });
+    const before = await trackingOf(ownerA, ticket.id);
+
+    const detail = await request(server())
+      .get(`/api/v1/tickets/${ticket.id}`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    await request(server())
+      .patch(`/api/v1/tickets/${ticket.id}/status`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ status: 'pending', reason: 'Waiting for the customer to send the logs', version: detail.body.version })
+      .expect(200);
+
+    const paused = await trackingOf(ownerA, ticket.id);
+    expect(paused?.pausedAt).not.toBeNull();
+    expect(paused?.nextCheckAt).toBeNull();
+
+    // A paused ticket is not checked, so it cannot breach in the background.
+    const whilePaused = await sweep(ownerA);
+    expect(whilePaused.paused).toBeGreaterThanOrEqual(1);
+    expect(await breachesOf(ownerA, ticket.id)).toHaveLength(0);
+
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    const pausedDetail = await request(server())
+      .get(`/api/v1/tickets/${ticket.id}`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    await request(server())
+      .patch(`/api/v1/tickets/${ticket.id}/status`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ status: 'in_progress', version: pausedDetail.body.version })
+      .expect(200);
+
+    const resumed = await trackingOf(ownerA, ticket.id);
+    expect(resumed?.pausedAt).toBeNull();
+    expect(resumed?.totalPausedSeconds).toBeGreaterThanOrEqual(1);
+    const shift = (resumed as { firstResponseDueAt: Date }).firstResponseDueAt.getTime() - (before as { firstResponseDueAt: Date }).firstResponseDueAt.getTime();
+    expect(shift).toBeGreaterThanOrEqual(1000);
+    expect(resumed?.nextCheckAt?.getTime()).toBe(resumed?.firstResponseDueAt.getTime());
+  });
+
+  it('keeps the clock running when the policy does not pause on pending', async () => {
+    await runWithTenant(tenantOf(ownerA), async () =>
+      prisma.scoped.slaPolicy.create({
+        data: {
+          organizationId: ownerA.organization.id,
+          name: 'High without pause',
+          priority: 'high',
+          firstResponseMinutes: 60,
+          resolutionMinutes: 480,
+          pauseOnPending: false
+        }
+      })
+    );
+
+    const created = await request(server())
+      .post('/api/v1/tickets')
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({
+        subject: 'High priority, clock keeps running',
+        description: 'The customer reports a production outage.',
+        customerId,
+        priority: 'high'
+      })
+      .expect(201);
+
+    const detail = await request(server())
+      .get(`/api/v1/tickets/${created.body.id}`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    await request(server())
+      .patch(`/api/v1/tickets/${created.body.id}/status`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ status: 'pending', reason: 'Waiting for the vendor', version: detail.body.version })
+      .expect(200);
+
+    const tracking = await trackingOf(ownerA, created.body.id);
+    expect(tracking?.pausedAt).toBeNull();
+    expect(tracking?.nextCheckAt).not.toBeNull();
+  });
+
+  it('lists the breaches of this organization with their tickets', async () => {
+    const mine = await request(server())
+      .get('/api/v1/sla/breaches?limit=10')
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    expect(Array.isArray(mine.body)).toBe(true);
+    expect(mine.body.length).toBeGreaterThanOrEqual(2);
+    const first = mine.body[0] as { ticketNumber: string; breachType: string; minutesOver: number; detectedBy: string };
+    expect(first.ticketNumber).toMatch(/^[A-Z0-9]+-\d+$/);
+    expect(['first_response', 'resolution']).toContain(first.breachType);
+    expect(first.minutesOver).toBeGreaterThan(0);
+    // Newest first.
+    const times = (mine.body as { breachedAt: string }[]).map((row) => new Date(row.breachedAt).getTime());
+    expect([...times].sort((a, b) => b - a)).toEqual(times);
+
+    const theirs = await request(server())
+      .get('/api/v1/sla/breaches')
+      .set('Authorization', `Bearer ${ownerB.accessToken}`)
+      .expect(200);
+    expect(theirs.body).toEqual([]);
+
+    const future = await request(server())
+      .get('/api/v1/sla/breaches?from=2999-01-01T00:00:00.000Z')
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .expect(200);
+    expect(future.body).toEqual([]);
   });
 
   it('never reads another organization\'s deadlines', async () => {
