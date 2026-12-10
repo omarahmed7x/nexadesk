@@ -174,7 +174,11 @@ cleared by `POST /conversations/:id/read`; a closed conversation refuses new mes
 `CONVERSATION_CLOSED`.
 
 Files on a message live in `message_attachments`, which carries the same row-level security as
-the conversation tables. `POST /conversations/:id/attachments` stores the bytes and returns a file
+the conversation tables. The composer uploads with the paperclip, holds the file ids until the
+message is sent, and each bubble renders its files as a chip that downloads them. One note about
+this environment: the local development database here received that migration by hand and the row
+was recorded in `_prisma_migrations`, so it differs from a clean deploy only in how the SQL arrived;
+`prisma migrate deploy` applies the same file on a fresh database. `POST /conversations/:id/attachments` stores the bytes and returns a file
 id, `POST /conversations/:id/messages` links those ids to the message, and the download route serves
 them back only after the tenant check. A file uploaded in one conversation cannot be linked to a
 message in another: the send answers `ATTACHMENT_NOT_FOUND`.

@@ -34,7 +34,12 @@
     "placeholder": "اكتب الرد",
     "send": "إرسال",
     "you": "أنت",
-    "readState": "حالة القراءة محفوظة لكل عضو على السيرفر."
+    "readState": "حالة القراءة محفوظة لكل عضو على السيرفر.",
+    "attach": "إرفاق ملف",
+    "uploading": "جارٍ رفع {{name}}…",
+    "removeAttachment": "إزالة {{name}}",
+    "attachment": "مرفق",
+    "download": "تنزيل {{name}}"
   },
   "details": {
     "title": "التفاصيل",

@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, MessagesSquare, Send, UserPlus } from 'lucide-react';
+import { ArrowLeft, MessagesSquare, Paperclip, Send, UserPlus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { apiGet, apiRequest, ApiError } from '@/lib/api';
+import { apiGet, apiRequest, apiUpload, ApiError } from '@/lib/api';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import { acquireRealtime, type RealtimeStatus } from '@/lib/realtime';
 import { useUiStore } from '@/stores/ui.store';
@@ -41,6 +41,14 @@ interface ConversationList {
   unreadTotal: number;
 }
 
+interface MessageAttachment {
+  id: string;
+  fileId: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
 interface ConversationMessage {
   id: string;
   senderType: string;
@@ -51,6 +59,7 @@ interface ConversationMessage {
   clientMessageId: string | null;
   createdAt: string;
   editedAt: string | null;
+  attachments?: MessageAttachment[];
 }
 
 interface CustomerOption {
@@ -138,15 +147,35 @@ export function ConversationsPage(): React.ReactElement {
     }
   });
 
+  const [pendingFiles, setPendingFiles] = useState<MessageAttachment[]>([]);
+  const [uploadingName, setUploadingName] = useState<string | null>(null);
+
+  const upload = useMutation({
+    mutationFn: (file: File) =>
+      apiUpload<MessageAttachment & { fileId: string }>(`/conversations/${id}/attachments`, file),
+    onMutate: (file) => setUploadingName(file.name),
+    onSuccess: (file) => {
+      setPendingFiles((current) => [...current, file]);
+      setError(null);
+    },
+    onError: (caught) => setError(describe(caught)),
+    onSettled: () => setUploadingName(null)
+  });
+
   const send = useMutation({
     mutationFn: () =>
       apiRequest<{ message: ConversationMessage; duplicate: boolean }>(`/conversations/${id}/messages`, {
         method: 'POST',
-        body: { body, clientMessageId: `${user?.membership.id ?? 'member'}-${Date.now()}` }
+        body: {
+          body,
+          clientMessageId: `${user?.membership.id ?? 'member'}-${Date.now()}`,
+          ...(pendingFiles.length ? { fileIds: pendingFiles.map((file) => file.fileId) } : {})
+        }
       }),
     onSuccess: () => {
       setError(null);
       setBody('');
+      setPendingFiles([]);
       void queryClient.invalidateQueries({ queryKey: ['conversation-messages', id] });
       void queryClient.invalidateQueries({ queryKey: ['conversation', id] });
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
@@ -468,6 +497,26 @@ export function ConversationsPage(): React.ReactElement {
                               <span>{formatDateTime(message.createdAt, locale)}</span>
                             </div>
                             <p className="mt-1 whitespace-pre-line">{message.body}</p>
+                            {(message.attachments?.length ?? 0) > 0 && (
+                              <ul className="mt-1.5 space-y-1">
+                                {message.attachments?.map((file) => (
+                                  <li key={file.id}>
+                                    <a
+                                      href={`/api/v1/conversations/${id}/attachments/${file.id}/download`}
+                                      className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-subtle bg-surface px-2 py-1 text-xs text-primary-700 hover:border-primary-300 dark:text-primary-200"
+                                      download={file.originalName}
+                                      aria-label={t('thread.download', { name: file.originalName })}
+                                    >
+                                      <Paperclip className="size-3.5 shrink-0" aria-hidden="true" />
+                                      <span className="truncate">{file.originalName}</span>
+                                      <span className="shrink-0 text-ink-muted" dir="ltr">
+                                        {Math.max(1, Math.round(file.sizeBytes / 1024))} KB
+                                      </span>
+                                    </a>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
                           </div>
                         </div>
                       );
@@ -498,8 +547,48 @@ export function ConversationsPage(): React.ReactElement {
                       }}
                       disabled={!can('conversations.create')}
                     />
-                    <div className="flex justify-end">
-                      <Button type="submit" variant="primary" size="sm" className="gap-1.5" disabled={send.isPending || !body.trim()}>
+                    {(pendingFiles.length > 0 || uploadingName) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {pendingFiles.map((file) => (
+                          <span
+                            key={file.id}
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-subtle bg-surface-2 px-2 py-1 text-xs text-ink-2"
+                          >
+                            <Paperclip className="size-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{file.originalName}</span>
+                            <button
+                              type="button"
+                              className="rounded p-0.5 text-ink-muted hover:text-ink"
+                              aria-label={t('thread.removeAttachment', { name: file.originalName })}
+                              onClick={() => setPendingFiles((current) => current.filter((item) => item.id !== file.id))}
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          </span>
+                        ))}
+                        {uploadingName && <span className="text-xs text-ink-muted">{t('thread.uploading', { name: uploadingName })}</span>}
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-ink-2 hover:bg-surface-2"
+                        aria-label={t('thread.attach')}
+                        title={t('thread.attach')}
+                      >
+                        <Paperclip className="size-4" aria-hidden="true" />
+                        <input
+                          type="file"
+                          className="hidden"
+                          multiple
+                          onChange={(event) => {
+                            const files = [...(event.target.files ?? [])];
+                            files.forEach((file) => upload.mutate(file));
+                            event.target.value = '';
+                          }}
+                          disabled={!can('conversations.create')}
+                        />
+                      </label>
+                      <Button type="submit" variant="primary" size="sm" className="gap-1.5" disabled={send.isPending || !body.trim() || Boolean(uploadingName)}>
                         <Send className="size-4" />
                         {t('thread.send')}
                       </Button>

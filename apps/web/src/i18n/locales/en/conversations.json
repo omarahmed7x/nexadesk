@@ -34,7 +34,12 @@
     "placeholder": "Write a reply",
     "send": "Send",
     "you": "You",
-    "readState": "Read state is kept per member on the server."
+    "readState": "Read state is kept per member on the server.",
+    "attach": "Attach a file",
+    "uploading": "Uploading {{name}}…",
+    "removeAttachment": "Remove {{name}}",
+    "attachment": "Attachment",
+    "download": "Download {{name}}"
   },
   "details": {
     "title": "Details",

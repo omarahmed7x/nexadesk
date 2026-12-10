@@ -96,6 +96,22 @@ export function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   return apiRequest<T>(path, { signal });
 }
 
+/** Uploads one file as multipart. The browser sets the boundary, so no content type here. */
+export async function apiUpload<T>(path: string, file: File): Promise<T> {
+  const form = new FormData();
+  form.append('file', file);
+  const send = (): Promise<Response> =>
+    fetch(`${BASE_URL}${path}`, { method: 'POST', credentials: 'include', body: form, headers: { Accept: 'application/json' } });
+  let response = await send();
+  if (response.status === 401 && (await refreshSession())) response = await send();
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const { code, message } = readError(body);
+    throw new ApiError(message ?? `Upload failed with ${response.status}`, response.status, code);
+  }
+  return body as T;
+}
+
 /**
  * Health is special: a 503 still carries the full report, and that report is the
  * answer (which dependency is down). Treating it as a transport failure would hide it.
