@@ -19,7 +19,8 @@
   "nav": {
     "tickets": "My tickets",
     "profile": "My details",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "help": "Help"
   },
   "tickets": {
     "title": "My tickets",
@@ -81,5 +82,22 @@
     "mismatch": "The two passwords do not match.",
     "used": "This link was already used. Request a new one.",
     "expired": "This link has expired. Request a new one."
+  },
+  "help": {
+    "title": "Help",
+    "subtitle": "Published articles from the support team, in the language you use.",
+    "tableTitle": "Articles",
+    "tableDescription": "Articles still in draft do not appear here.",
+    "empty": "No published articles yet",
+    "emptyHint": "If you need help, open a ticket and the team will pick it up.",
+    "noCategory": "General",
+    "notFound": "That article does not exist or is not published yet.",
+    "back": "Back to help",
+    "feedbackTitle": "Did this article help?",
+    "feedbackDescription": "Your answer helps us improve the content.",
+    "helpful": "It helped",
+    "notHelpful": "It did not",
+    "thanksHelpful": "Thanks, glad it helped.",
+    "thanksNotHelpful": "Thanks, we will work on improving it."
   }
 }

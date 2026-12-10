@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Req, Res, Query } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -12,6 +12,7 @@ import { PORTAL_ACCESS_COOKIE } from '../auth/guards/jwt-auth.guard';
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 import { PortalAuthService, type PortalSession } from './portal-auth.service';
 import { PortalTicketsService, type PortalTicketDetail, type PortalTicketRow } from './portal-tickets.service';
+import { PortalKnowledgeService, type PortalArticleDetail, type PortalArticleRow } from './portal-knowledge.service';
 import { PortalService, type PortalInviteResult } from './portal.service';
 import { RateLimitService } from '../../common/rate-limit.service';
 
@@ -26,6 +27,10 @@ const createTicketSchema = z.object({
   description: z.string().min(1).max(5000)
 });
 const replySchema = z.object({ body: z.string().min(1).max(5000) });
+const feedbackSchema = z.object({
+  isHelpful: z.boolean(),
+  comment: z.string().trim().max(2000).nullish()
+});
 const ticketParamsSchema = z.object({ id: z.string().uuid() });
 const resetRequestSchema = z.object({ email: z.string().email().max(200) });
 const loginSchema = z.object({
@@ -40,6 +45,7 @@ export class PortalController {
     private readonly portal: PortalService,
     private readonly auth: PortalAuthService,
     private readonly tickets: PortalTicketsService,
+    private readonly knowledge: PortalKnowledgeService,
     private readonly rateLimit: RateLimitService
   ) {}
 
@@ -191,6 +197,40 @@ export class PortalController {
     @Body(new ZodValidationPipe(replySchema)) body: { body: string }
   ): Promise<{ id: string; createdAt: Date }> {
     return this.tickets.reply(tenant, params.id, body.body);
+  }
+
+  @PortalScope()
+  @RequirePermissions('portal.knowledge.view')
+  @Get('portal/knowledge')
+  knowledgeArticles(
+    @CurrentTenant() tenant: TenantContext,
+    @Query('locale') locale?: string
+  ): Promise<PortalArticleRow[]> {
+    return this.knowledge.list(tenant, locale ?? 'ar');
+  }
+
+  @PortalScope()
+  @RequirePermissions('portal.knowledge.view')
+  @Get('portal/knowledge/:slug')
+  knowledgeArticle(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('slug') slug: string,
+    @Query('locale') locale?: string
+  ): Promise<PortalArticleDetail> {
+    return this.knowledge.get(tenant, slug, locale ?? 'ar');
+  }
+
+  @PortalScope()
+  @RequirePermissions('portal.knowledge.view')
+  @Post('portal/knowledge/:slug/feedback')
+  @HttpCode(201)
+  knowledgeFeedback(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('slug') slug: string,
+    @Query('locale') locale: string | undefined,
+    @Body(new ZodValidationPipe(feedbackSchema)) body: { isHelpful: boolean; comment?: string | null }
+  ): Promise<{ id: string }> {
+    return this.knowledge.feedback(tenant, slug, locale ?? 'ar', body);
   }
 
   @PortalScope()

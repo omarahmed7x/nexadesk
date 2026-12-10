@@ -35,6 +35,9 @@ export function PortalLayout(): React.ReactElement {
               <NavLink to="/portal" end className={linkClass}>
                 {t('nav.tickets')}
               </NavLink>
+              <NavLink to="/portal/help" className={linkClass}>
+                {t('nav.help')}
+              </NavLink>
               <NavLink to="/portal/profile" className={linkClass}>
                 {t('nav.profile')}
               </NavLink>
@@ -57,6 +60,9 @@ export function PortalLayout(): React.ReactElement {
         <div className="mx-auto flex max-w-5xl items-center gap-2 border-t border-subtle px-4 py-2 sm:hidden">
           <NavLink to="/portal" end className={linkClass}>
             {t('nav.tickets')}
+          </NavLink>
+          <NavLink to="/portal/help" className={linkClass}>
+            {t('nav.help')}
           </NavLink>
           <NavLink to="/portal/profile" className={linkClass}>
             {t('nav.profile')}

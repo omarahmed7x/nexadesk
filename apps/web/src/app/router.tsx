@@ -31,6 +31,7 @@ import { PortalResetPage } from '@/features/portal/portal-reset-page';
 import { PortalTicketsPage } from '@/features/portal/portal-tickets-page';
 import { PortalTicketPage } from '@/features/portal/portal-ticket-page';
 import { PortalProfilePage } from '@/features/portal/portal-profile-page';
+import { PortalHelpArticlePage, PortalHelpPage } from '@/features/portal/portal-help-pages';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -50,6 +51,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <PortalTicketsPage /> },
       { path: 'tickets/:id', element: <PortalTicketPage /> },
+      { path: 'help', element: <PortalHelpPage /> },
+      { path: 'help/:slug', element: <PortalHelpArticlePage /> },
       { path: 'profile', element: <PortalProfilePage /> }
     ]
   },
