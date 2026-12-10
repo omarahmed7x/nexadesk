@@ -68,5 +68,11 @@
     "notFound": "This conversation does not exist, or it belongs to another organization.",
     "closed": "This conversation is closed and cannot take new messages.",
     "send": "The message was not sent."
+  },
+  "realtime": {
+    "online": "Live",
+    "connecting": "Connecting…",
+    "offline": "Connection lost. Reconnecting…",
+    "typing": "{{name}} is typing…"
   }
 }

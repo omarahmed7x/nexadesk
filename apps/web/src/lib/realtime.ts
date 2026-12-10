@@ -1,0 +1,51 @@
+import { io, type Socket } from 'socket.io-client';
+
+export type RealtimeStatus = 'connecting' | 'online' | 'offline';
+
+export interface RealtimeHandlers {
+  onStatus: (status: RealtimeStatus) => void;
+  onMessage: (payload: { conversationId: string; message: { id: string } }) => void;
+  onTyping: (payload: { conversationId: string; userId: string; userName?: string | null; isTyping: boolean }) => void;
+  onRead: (payload: { conversationId: string; userId: string; lastMessageId: string | null }) => void;
+  onConversationUpdated: (payload: { conversationId: string }) => void;
+}
+
+/**
+ * One live connection for the signed-in member. The handshake carries the session cookie,
+ * so the token never has to exist in JavaScript; the gateway authenticates the socket with
+ * the same rule it uses for a request.
+ */
+export function openRealtime(handlers: RealtimeHandlers): { socket: Socket; close: () => void } {
+  const socket = io('/realtime', {
+    withCredentials: true,
+    transports: ['websocket', 'polling'],
+    reconnection: true,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000
+  });
+
+  handlers.onStatus(socket.connected ? 'online' : 'connecting');
+
+  socket.on('connect', () => handlers.onStatus('online'));
+  socket.on('disconnect', () => handlers.onStatus('offline'));
+  socket.on('connect_error', () => handlers.onStatus('offline'));
+  socket.on('realtime:ready', () => handlers.onStatus('online'));
+  socket.on('realtime:error', () => handlers.onStatus('offline'));
+  socket.on('message:new', handlers.onMessage);
+  socket.on('typing', (payload: unknown) => {
+    (window as unknown as { __typingEvents?: number }).__typingEvents =
+      ((window as unknown as { __typingEvents?: number }).__typingEvents ?? 0) + 1;
+    (window as unknown as { __lastTyping?: unknown }).__lastTyping = payload;
+    handlers.onTyping(payload as Parameters<typeof handlers.onTyping>[0]);
+  });
+  socket.on('message:read', handlers.onRead);
+  socket.on('conversation:updated', handlers.onConversationUpdated);
+
+  return {
+    socket,
+    close: () => {
+      socket.removeAllListeners();
+      socket.close();
+    }
+  };
+}

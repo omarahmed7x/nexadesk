@@ -9,6 +9,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { apiGet, apiRequest, ApiError } from '@/lib/api';
 import { formatDateTime, formatRelative } from '@/lib/format';
+import { openRealtime, type RealtimeStatus } from '@/lib/realtime';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
 
@@ -73,7 +74,7 @@ export function ConversationsPage(): React.ReactElement {
   const navigate = useNavigate();
   const { t } = useTranslation('conversations');
   const locale = useUiStore((state) => state.locale);
-  const { can, user } = useSession();
+  const { can, user, status: sessionStatus } = useSession();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -83,6 +84,10 @@ export function ConversationsPage(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
   const [newCustomerId, setNewCustomerId] = useState('');
   const [newSubject, setNewSubject] = useState('');
+  const [liveStatus, setLiveStatus] = useState<RealtimeStatus>('connecting');
+  const [typingName, setTypingName] = useState<string | null>(null);
+  const activeIdRef = useRef<string | null>(id ?? null);
+  const socketRef = useRef<{ join: (conversationId: string) => void; typing: (isTyping: boolean) => void } | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const query = useMemo(() => {
@@ -204,6 +209,55 @@ export function ConversationsPage(): React.ReactElement {
     if (id && messages.isSuccess) bottomRef.current?.scrollIntoView({ block: 'nearest' });
   }, [id, messages.isSuccess, messages.data?.items.length]);
 
+  // One live connection for the whole screen: new messages, typing and read receipts
+  // arrive without a reload, and the banner tells the truth when the socket drops.
+  useEffect(() => {
+    if (sessionStatus !== 'authenticated') return undefined;
+    const connection = openRealtime({
+      onStatus: (next) => setLiveStatus(next),
+      onMessage: (payload) => {
+        void queryClient.invalidateQueries({ queryKey: ['conversation-messages', payload.conversationId] });
+        void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        void queryClient.invalidateQueries({ queryKey: ['conversation', payload.conversationId] });
+      },
+      onTyping: (payload) => {
+        if (payload.userId === user?.id) return;
+        setTypingName(payload.isTyping ? t('realtime.typing', { name: payload.userName ?? t('details.agent') }) : null);
+        if (payload.isTyping) window.setTimeout(() => setTypingName(null), 4000);
+      },
+      onRead: () => {
+        void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      },
+      onConversationUpdated: () => {
+        void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      }
+    });
+    // A reconnect starts with no rooms: every time the socket comes back, the open
+    // conversation is joined again, otherwise live events would silently stop arriving.
+    connection.socket.on('connect', () => {
+      if (activeIdRef.current) connection.socket.emit('conversation:join', { conversationId: activeIdRef.current });
+    });
+    socketRef.current = {
+      join: (conversationId) => {
+        connection.socket.emit('conversation:join', { conversationId });
+      },
+      typing: (isTyping) => {
+        if (!id) return;
+        connection.socket.emit(isTyping ? 'typing:start' : 'typing:stop', { conversationId: id });
+      }
+    };
+    return () => {
+      socketRef.current = null;
+      connection.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionStatus, user?.id]);
+
+  useEffect(() => {
+    activeIdRef.current = id ?? null;
+    if (id && liveStatus === 'online') socketRef.current?.join(id);
+  }, [id, liveStatus]);
+
   const rows = conversations.data?.items ?? [];
   const thread = detail.data;
   const isClosed = thread?.status === 'closed' || thread?.status === 'archived';
@@ -217,12 +271,20 @@ export function ConversationsPage(): React.ReactElement {
         </div>
         {conversations.data && (
           <p className="text-xs text-ink-muted">
+            <span className={liveStatus === 'online' ? 'me-2 text-success' : 'me-2 text-ink-muted'}>
+              ● {liveStatus === 'online' ? t('realtime.online') : t('realtime.connecting')}
+            </span>
             {t('list.count', { count: conversations.data.total })}
             {conversations.data.unreadTotal > 0 && <span className="ms-2 text-primary-600">{conversations.data.unreadTotal} •</span>}
           </p>
         )}
       </div>
 
+      {liveStatus !== 'online' && (
+        <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
+          {liveStatus === 'connecting' ? t('realtime.connecting') : t('realtime.offline')}
+        </p>
+      )}
       {notice && <p className="rounded-md bg-success-soft px-3 py-2 text-sm text-success">{notice}</p>}
       {error && (
         <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
@@ -420,12 +482,16 @@ export function ConversationsPage(): React.ReactElement {
                       if (body.trim()) send.mutate();
                     }}
                   >
+                    {typingName && <p className="text-xs text-ink-muted">{typingName}</p>}
                     <textarea
                       className="w-full rounded-md border border-strong bg-surface-2 px-2.5 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-primary-400 focus:bg-surface focus:outline-none"
                       rows={3}
                       value={body}
                       placeholder={t('thread.placeholder')}
-                      onChange={(event) => setBody(event.target.value)}
+                      onChange={(event) => {
+                        setBody(event.target.value);
+                        socketRef.current?.typing(event.target.value.length > 0);
+                      }}
                       disabled={!can('conversations.create')}
                     />
                     <div className="flex justify-end">
