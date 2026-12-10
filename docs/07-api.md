@@ -338,3 +338,20 @@ Headers: X-Signature: t=<ts>,v1=<hmac_sha256(ts + "." + rawBody, secret)>
 | APIQ-02 | Pagination رقم صفحات ولا Cursor للرسائل | صفحات للقوائم، Cursor للرسائل | ❌ |
 | APIQ-03 | إتاحة API عامة (Public API للعملاء) | لاحقًا، خارج النسخة الأولى | ✅ |
 | APIQ-04 | إصدار v2 عند تغيير كاسر | نعم، مع دعم v1 لـ٦ أشهر | ❌ |
+
+---
+
+## 5. حالة التنفيذ (٩–١٠ ديسمبر ٢٠٢٦)
+
+الجزء الأول من عقد الـWebSocket منفذ في `apps/api/src/gateways/realtime.gateway.ts`:
+`conversation:join`, `conversation:leave`, `message:send`, `message:read`, `typing:start`,
+`typing:stop`, `presence:ping`، والأحداث `message:new`, `message:read`, `typing`, `presence`
+و`conversation:updated`.
+
+قواعد التنفيذ اللي اتبنت واتغطت باختبارات في `test/realtime.e2e-spec.ts`:
+- السوكت بيتحقق بنفس مسار الطلب (`AccessContextService`): جلسة حية، عضوية نشطة، مؤسسة نشطة، وصلاحيات مقروءة من نفس الجداول.
+- كل handler بيشتغل جوه سياق الشركة بتاع السوكت، فمحادثة مؤسسة تانية بترجع `CONVERSATION_NOT_FOUND` عند الانضمام.
+- `message:send` بيمر على نفس خدمة المحادثات، فإعادة الإرسال بنفس `clientMessageId` بعد إعادة الاتصال بترجع الرسالة المحفوظة وما بتبثش حدث جديد.
+- `typing` بيحمل اسم العضو (`userName`) عشان المؤشر يعرض اسم حقيقي.
+
+**غير منفذ بعد:** `ticket:updated`, `notification:new`, `sla:warning` (بيحتاجوا محرّك SLA والإشعارات في المراحل التالية)، وRedis adapter لتعدد النسخ.

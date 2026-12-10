@@ -171,8 +171,21 @@ Conversations are the second inbox next to tickets: `conversations`, `conversati
 from the migration that created them. `clientMessageId` is unique per conversation, so a retry or
 a reconnect stores a message once. Unread counts are kept per member in a read-state row and
 cleared by `POST /conversations/:id/read`; a closed conversation refuses new messages with
-`CONVERSATION_CLOSED`. There is no live socket delivery yet, so the screens read the server on
-open rather than receiving pushes.
+`CONVERSATION_CLOSED`.
+
+Live delivery runs over Socket.IO on the `/realtime` namespace (`apps/api/src/gateways/`). A socket
+authenticates with the same access token a request uses, either from the handshake token or the
+session cookie, and every handler runs inside that socket's tenant context, so a socket cannot read
+a conversation its organization cannot read: joining another organization's thread answers
+`CONVERSATION_NOT_FOUND`. `message:send` stores through the same service as the REST endpoint, so a
+resend with the same `clientMessageId` after a reconnect returns the stored message and broadcasts
+nothing. The screen re-joins the open thread on every reconnect, which is what keeps events flowing
+after a dropped connection.
+
+Known limits, stated rather than implied: presence and the socket rooms live in this process, so a
+second API instance would not see the first one's sockets until a Redis adapter is added; the typing
+indicator and read receipts are sent and covered by the end-to-end tests, but the typing indicator
+has not been confirmed visually in the browser yet.
 
 Tags are organization-wide: `ticket_tags` holds the name and colour, `ticket_tag_links` joins a
 tag to a ticket, and both carry their row-level security policy from the migration that created
