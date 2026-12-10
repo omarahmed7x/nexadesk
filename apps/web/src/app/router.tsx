@@ -6,6 +6,8 @@ import { TicketDetailPage } from '@/features/tickets/ticket-detail-page';
 import { ConversationsPage } from '@/features/conversations/conversations-page';
 import { CustomersPage } from '@/features/customers/customers-page';
 import { DepartmentsPage } from '@/features/departments/departments-page';
+import { KnowledgeBasePage } from '@/features/knowledge-base/knowledge-base-page';
+import { KnowledgeArticlePage } from '@/features/knowledge-base/knowledge-article-page';
 import { SlaPoliciesPage } from '@/features/sla/sla-policies-page';
 import { SlaPolicyPage } from '@/features/sla/sla-policy-page';
 import { SlaBreachesPage } from '@/features/sla/sla-breaches-page';
@@ -97,7 +99,8 @@ export const router = createBrowserRouter([
       { path: 'sla/:id', element: <SlaPolicyPage /> },
       { path: 'conversations', element: <ConversationsPage /> },
       { path: 'conversations/:id', element: <ConversationsPage /> },
-      { path: 'knowledge-base', element: <PhasePlaceholderPage /> },
+      { path: 'knowledge-base', element: <KnowledgeBasePage /> },
+      { path: 'knowledge-base/:id', element: <KnowledgeArticlePage /> },
       { path: 'reports', element: <PhasePlaceholderPage /> },
       { path: 'billing', element: <PhasePlaceholderPage /> },
       { path: '*', element: <NotFoundPage /> }

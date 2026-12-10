@@ -1,4 +1,52 @@
 {
-  "title": "Knowledge base",
-  "subtitle": "Articles and categories"
+  "list": {
+    "title": "Knowledge base",
+    "subtitle": "Articles written once and read many times, in two languages with an independent publish state each.",
+    "newArticle": "New article",
+    "newArticlePlaceholder": "Article title",
+    "newArticleBody": "Write the article content here.",
+    "create": "Create",
+    "tableTitle": "Articles",
+    "tableDescription": "Each language shows its own state, so \"translated\" is never mistaken for \"published\".",
+    "searchPlaceholder": "Search article titles",
+    "article": "Article",
+    "category": "Category",
+    "languages": "Languages",
+    "updated": "Last updated",
+    "noCategory": "No category",
+    "articlesCount": "articles",
+    "empty": "No articles yet",
+    "emptyHint": "Start with one article and add the other language later."
+  },
+  "editor": {
+    "back": "Back to the knowledge base",
+    "categoryTitle": "Category",
+    "categoryDescription": "The category decides where the article sits in the tree.",
+    "saveCategory": "Save category",
+    "categorySaved": "Category saved.",
+    "languagesTitle": "Languages",
+    "languagesDescription": "Every language keeps its own text and its own publish state.",
+    "title": "Title",
+    "summary": "Summary",
+    "content": "Content",
+    "save": "Save language",
+    "saved": "Language saved.",
+    "publish": "Publish language",
+    "published": "Language published.",
+    "notWritten": "Not written"
+  },
+  "status": {
+    "draft": "Draft",
+    "published": "Published",
+    "archived": "Archived"
+  },
+  "locales": {
+    "ar": "Arabic",
+    "en": "English"
+  },
+  "errors": {
+    "unexpected": "Something went wrong.",
+    "notFound": "Article not found.",
+    "slugTaken": "That slug is taken in this language."
+  }
 }

@@ -1,4 +1,52 @@
 {
-  "title": "قاعدة المعرفة",
-  "subtitle": "المقالات والتصنيفات"
+  "list": {
+    "title": "قاعدة المعرفة",
+    "subtitle": "مقالات بتتكتب مرة وتُقرأ كل مرة، بلغتين وحالة نشر مستقلة لكل لغة.",
+    "newArticle": "مقال جديد",
+    "newArticlePlaceholder": "عنوان المقال",
+    "newArticleBody": "اكتب محتوى المقال هنا.",
+    "create": "إنشاء",
+    "tableTitle": "المقالات",
+    "tableDescription": "حالة كل لغة ظاهرة لوحدها، عشان ما يحصلش لبس بين \"مترجم\" و\"منشور\".",
+    "searchPlaceholder": "ابحث في عنوان المقال",
+    "article": "المقال",
+    "category": "التصنيف",
+    "languages": "اللغات",
+    "updated": "آخر تحديث",
+    "noCategory": "بدون تصنيف",
+    "articlesCount": "مقال",
+    "empty": "مفيش مقالات لسه",
+    "emptyHint": "ابدأ بمقال واحد، وأضف اللغة التانية بعدين."
+  },
+  "editor": {
+    "back": "رجوع لقاعدة المعرفة",
+    "categoryTitle": "التصنيف",
+    "categoryDescription": "تصنيف المقال بيحدد مكانه في الشجرة.",
+    "saveCategory": "حفظ التصنيف",
+    "categorySaved": "التصنيف اتحفظ.",
+    "languagesTitle": "اللغات",
+    "languagesDescription": "كل لغة ليها محتواها وحالة نشرها لوحدها.",
+    "title": "العنوان",
+    "summary": "الملخص",
+    "content": "المحتوى",
+    "save": "حفظ اللغة",
+    "saved": "اللغة اتحفظت.",
+    "publish": "نشر اللغة",
+    "published": "اللغة اتنشرت.",
+    "notWritten": "مش مكتوبة"
+  },
+  "status": {
+    "draft": "مسودة",
+    "published": "منشورة",
+    "archived": "مؤرشفة"
+  },
+  "locales": {
+    "ar": "العربية",
+    "en": "الإنجليزية"
+  },
+  "errors": {
+    "unexpected": "حصل خطأ غير متوقع.",
+    "notFound": "المقال مش موجود.",
+    "slugTaken": "الـslug مستخدم في اللغة دي."
+  }
 }
