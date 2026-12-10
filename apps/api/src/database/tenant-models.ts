@@ -23,7 +23,8 @@ export const TENANT_MODELS = [
   'Conversation',
   'ConversationParticipant',
   'ConversationMessage',
-  'ConversationReadState'
+  'ConversationReadState',
+  'Notification'
 ] as const;
 
 export type TenantModel = (typeof TENANT_MODELS)[number];

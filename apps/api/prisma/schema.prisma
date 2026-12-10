@@ -117,6 +117,7 @@ model Organization {
   ticketTags    TicketTag[]
   ticketTagLinks TicketTagLink[]
   conversations Conversation[]
+  notifications Notification[]
   conversationParticipants ConversationParticipant[]
   conversationMessages ConversationMessage[]
   conversationReadStates ConversationReadState[]
@@ -741,4 +742,35 @@ model ConversationReadState {
   @@unique([conversationId, userId])
   @@index([userId, unreadCount])
   @@map("conversation_read_states")
+}
+
+enum NotificationType {
+  conversation_message
+  conversation_assigned
+  ticket_assigned
+  ticket_status_changed
+  system
+}
+
+/// One row per thing a member should be told about. `title_key` and `body_params` hold an
+/// i18n key and its values, so the same row renders in Arabic or English on the client
+/// instead of storing one language in the database.
+model Notification {
+  id                String           @id @default(uuid()) @db.Uuid
+  organizationId    String           @map("organization_id") @db.Uuid
+  recipientUserId   String           @map("recipient_user_id") @db.Uuid
+  type              NotificationType
+  titleKey          String           @map("title_key")
+  bodyParams        Json             @default("{}") @map("body_params")
+  entityType        String?          @map("entity_type")
+  entityId          String?          @map("entity_id") @db.Uuid
+  readAt            DateTime?        @map("read_at") @db.Timestamptz(6)
+  expiresAt         DateTime?        @map("expires_at") @db.Timestamptz(6)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([recipientUserId, readAt, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("notifications")
 }
