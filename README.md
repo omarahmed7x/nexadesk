@@ -259,6 +259,19 @@ A ticket with no policy simply has no SLA instead of failing.
 Business hours are not configurable yet, so the calendar counts every minute in `Africa/Cairo`; that
 is the one place where the current behaviour is deliberately simpler than the rules document.
 
-What is not built yet, and is therefore not claimed: pausing on `pending`, recomputing after a
-priority change, the breach sweep that writes `sla_breaches`, and the `sla:warning` and
-`ticket:updated` socket events. No screen shows the deadlines yet either.
+The clock now moves on its own. `apps/api/src/modules/sla/sla-state.ts` turns the two deadlines
+into a state (`ok`, `at_risk` inside the last hour, `breached`, `met`) and
+`sla-sweep.service.ts` records a breach once per type, moves the state and emits `sla:warning`
+and `ticket:updated` to the organization. `SlaSchedulerService` runs that sweep inside the API
+process every `SLA_SWEEP_INTERVAL_SECONDS` (default 60, minimum 5); it skips paused rows and never
+stacks a second pass on top of a slow one. The sweep is idempotent, so two instances running it
+write the same breach row once, and `POST /sla/sweep` runs the same pass on demand.
+
+The deadline follows the ticket: the first public reply stops the first-response clock (and records
+a late one as a breach), `pending` pauses the clock when the policy's `pause_on_pending` is on and
+resuming adds the paused seconds back onto both targets, resolving or closing sets `met`, and
+reopening puts the ticket back under evaluation. `GET /sla/breaches` lists what was missed.
+
+What is not built yet, and is therefore not claimed: configurable business hours and holidays (the
+calendar counts every minute in `Africa/Cairo`), recomputing deadlines after a priority change, the
+SLA report screen, and a dedicated worker process for the sweep (it runs inside the API today).
