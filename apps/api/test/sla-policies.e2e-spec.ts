@@ -172,6 +172,47 @@ describe('SLA policies (e2e)', () => {
     expect(gapMinutes).toBe(60);
   });
 
+  it('keeps the breach history but drops a breach whose ticket was deleted', async () => {
+    const kept = await request(server())
+      .post('/api/v1/tickets')
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .send({ subject: 'Breach that stays', description: 'The ticket is still there.', customerId })
+      .expect(201);
+    const gone = await request(server())
+      .post('/api/v1/tickets')
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .send({ subject: 'Breach whose ticket goes', description: 'Deleted after the breach.', customerId })
+      .expect(201);
+
+    // A breach is written the way the sweep writes it, then one of the two tickets is soft-deleted.
+    await runWithTenant(tenantOf(owner.organization.id), async () => {
+      for (const ticketId of [kept.body.id as string, gone.body.id as string]) {
+        const tracking = await prisma.scoped.slaTracking.findFirst({ where: { ticketId } });
+        await prisma.scoped.slaBreach.create({
+          data: {
+            organizationId: owner.organization.id,
+            ticketId,
+            slaTrackingId: tracking?.id as string,
+            breachType: 'first_response',
+            dueAt: new Date(Date.now() - 60 * 60_000),
+            breachedAt: new Date(Date.now() - 30 * 60_000),
+            minutesOver: 30,
+            detectedBy: 'sweep'
+          }
+        });
+      }
+      await prisma.scoped.ticket.update({ where: { id: gone.body.id as string }, data: { deletedAt: new Date() } });
+    });
+
+    const response = await request(server())
+      .get('/api/v1/sla/breaches')
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .expect(200);
+    const rows = response.body as Array<{ ticketId: string | null; subject: string }>;
+    expect(rows.some((row) => row.ticketId === kept.body.id)).toBe(true);
+    expect(rows.some((row) => row.subject === 'Breach whose ticket goes')).toBe(false);
+  });
+
   it('refuses an empty change and a target outside the allowed range', async () => {
     await request(server())
       .patch(`/api/v1/sla/policies/${policyId}`)

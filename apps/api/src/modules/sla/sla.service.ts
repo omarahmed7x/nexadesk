@@ -19,7 +19,8 @@ export interface TicketSla {
 
 export interface SlaBreachRow {
   id: string;
-  ticketId: string;
+  /** Null when the ticket behind the breach was deleted: the history stays, the link does not. */
+  ticketId: string | null;
   ticketNumber: string;
   subject: string;
   breachType: string;
@@ -517,10 +518,14 @@ export class SlaService {
       },
       orderBy: { breachedAt: 'desc' },
       take: filter.limit,
-      include: { ticket: { select: { ticketNumber: true, subject: true } } }
+      include: { ticket: { select: { ticketNumber: true, subject: true, deletedAt: true } } }
     });
 
-    return rows.map((row) => ({
+    // A breach whose ticket was deleted stays in the table (the breach happened) but drops out of
+    // the operational views, so a link never points at a ticket the reader cannot open.
+    return rows
+      .filter((row) => row.ticket.deletedAt === null)
+      .map((row) => ({
       id: row.id,
       ticketId: row.ticketId,
       ticketNumber: row.ticket.ticketNumber,
@@ -530,7 +535,7 @@ export class SlaService {
       breachedAt: row.breachedAt,
       minutesOver: row.minutesOver,
       detectedBy: row.detectedBy
-    }));
+      }));
   }
 }
 
