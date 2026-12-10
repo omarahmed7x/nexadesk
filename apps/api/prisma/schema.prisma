@@ -107,6 +107,7 @@ model Organization {
   departments   Department[]
   customers     Customer[]
   customerNotes CustomerNote[]
+  customerAccountTokens CustomerAccountToken[]
   storedFiles   StoredFile[]
   tickets       Ticket[]
   ticketMessages TicketMessage[]
@@ -153,6 +154,7 @@ model User {
   sessions           UserSession[]
   sentInvitations    Invitation[]             @relation("InvitationInviter")
   passwordResets     PasswordResetToken[]     @relation("PasswordResetTokens")
+  customerAccountTokens CustomerAccountToken[]
   emailVerifications EmailVerificationToken[] @relation("EmailVerificationTokens")
   customersPortal    Customer[]          @relation("CustomerPortalUser")
   storedFilesOwned   StoredFile[]          @relation("StoredFileOwner")
@@ -342,6 +344,33 @@ model Department {
   @@map("departments")
 }
 
+enum CustomerAccountTokenPurpose {
+  invite
+  password_reset
+}
+
+/// The invite and password-reset link for a customer's portal account (D-10). Only the hash is
+/// stored, the token is used once, and the row expires.
+model CustomerAccountToken {
+  id             String                        @id @default(uuid()) @db.Uuid
+  organizationId String                        @map("organization_id") @db.Uuid
+  customerId     String                        @map("customer_id") @db.Uuid
+  userId         String                        @map("user_id") @db.Uuid
+  tokenHash      String                        @unique @map("token_hash")
+  purpose        CustomerAccountTokenPurpose   @default(invite)
+  expiresAt      DateTime                      @map("expires_at") @db.Timestamptz(6)
+  usedAt         DateTime?                     @map("used_at") @db.Timestamptz(6)
+  createdAt      DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, purpose])
+  @@index([organizationId, expiresAt])
+  @@map("customer_account_tokens")
+}
+
 model Customer {
   id                    String         @id @default(uuid()) @db.Uuid
   organizationId        String         @map("organization_id") @db.Uuid
@@ -363,6 +392,7 @@ model Customer {
   createdByMembership Membership? @relation("CustomerCreatedBy", fields: [createdByMembershipId], references: [id], onDelete: SetNull)
   portalUser   User?          @relation("CustomerPortalUser", fields: [userId], references: [id], onDelete: SetNull)
   notes         CustomerNote[]
+  accountTokens CustomerAccountToken[]
   tickets       Ticket[]
   conversations Conversation[]
 
