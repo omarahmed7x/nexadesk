@@ -1,0 +1,69 @@
+{
+  "login": {
+    "title": "Customer portal sign-in",
+    "subtitle": "Sign in with your email and the password you set from the invite link.",
+    "submit": "Sign in",
+    "noAccount": "If you do not have an account yet, ask the support team to invite you.",
+    "email": "Email",
+    "password": "Password"
+  },
+  "accept": {
+    "title": "Set your password",
+    "subtitle": "Choose a password for your portal account. The link works once.",
+    "submit": "Save and continue",
+    "missing": "The link is incomplete. Open it from the beginning, straight from the email.",
+    "done": "Your password is set. Sign in now.",
+    "expired": "This link has expired or was already used. Ask the support team for a new invite."
+  },
+  "nav": {
+    "tickets": "My tickets",
+    "profile": "My details",
+    "logout": "Sign out"
+  },
+  "tickets": {
+    "title": "My tickets",
+    "subtitle": "Every ticket you have with the support team.",
+    "empty": "No tickets yet.",
+    "open": "Open a ticket",
+    "newTitle": "New ticket",
+    "subject": "Subject",
+    "description": "Describe the problem",
+    "send": "Send",
+    "cancel": "Cancel",
+    "number": "Ticket",
+    "lastActivity": "Last update",
+    "back": "Back to tickets",
+    "replyPlaceholder": "Write your reply…",
+    "reply": "Send reply",
+    "closed": "This ticket is closed. Open a new one and we will pick it up.",
+    "internalHidden": "The team's internal notes never appear here.",
+    "you": "You",
+    "team": "Team",
+    "created": "Ticket opened.",
+    "conversation": "Conversation"
+  },
+  "profile": {
+    "title": "My details",
+    "subtitle": "The account you use in the portal.",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "company": "Company",
+    "organization": "Organization",
+    "signOut": "Sign out"
+  },
+  "states": {
+    "open": "Open",
+    "in_progress": "In progress",
+    "pending": "Waiting on you",
+    "resolved": "Resolved",
+    "closed": "Closed",
+    "reopened": "Reopened"
+  },
+  "errors": {
+    "invalidCredentials": "Email or password is not correct.",
+    "locked": "Too many attempts. Try again shortly.",
+    "notPortal": "This account is not a portal account. Ask the support team.",
+    "unexpected": "Something went wrong. Try again."
+  }
+}

@@ -18,6 +18,13 @@ import { SessionsPage } from '@/features/auth/sessions-page';
 import { RequireAuth } from '@/features/auth/session';
 import { PhasePlaceholderPage } from '@/pages/phase-placeholder-page';
 import { NotFoundPage } from '@/pages/not-found-page';
+import { PortalSessionProvider, RequirePortalAuth } from '@/features/portal/portal-session';
+import { PortalLayout } from '@/features/portal/portal-layout';
+import { PortalLoginPage } from '@/features/portal/portal-login-page';
+import { PortalAcceptPage } from '@/features/portal/portal-accept-page';
+import { PortalTicketsPage } from '@/features/portal/portal-tickets-page';
+import { PortalTicketPage } from '@/features/portal/portal-ticket-page';
+import { PortalProfilePage } from '@/features/portal/portal-profile-page';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -25,6 +32,37 @@ export const router = createBrowserRouter([
   { path: '/reset-password', element: <ResetPasswordPage /> },
   { path: '/accept-invitation', element: <AcceptInvitationPage /> },
   { path: '/verify-email', element: <VerifyEmailPage /> },
+  {
+    path: '/portal',
+    element: (
+      <PortalSessionProvider>
+        <RequirePortalAuth>
+          <PortalLayout />
+        </RequirePortalAuth>
+      </PortalSessionProvider>
+    ),
+    children: [
+      { index: true, element: <PortalTicketsPage /> },
+      { path: 'tickets/:id', element: <PortalTicketPage /> },
+      { path: 'profile', element: <PortalProfilePage /> }
+    ]
+  },
+  {
+    path: '/portal/login',
+    element: (
+      <PortalSessionProvider>
+        <PortalLoginPage />
+      </PortalSessionProvider>
+    )
+  },
+  {
+    path: '/portal/accept',
+    element: (
+      <PortalSessionProvider>
+        <PortalAcceptPage />
+      </PortalSessionProvider>
+    )
+  },
   {
     path: '/',
     element: (
