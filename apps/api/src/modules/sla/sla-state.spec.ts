@@ -48,13 +48,24 @@ describe('SLA state', () => {
     expect(result.nextCheckAt).toBeNull();
   });
 
-  it('is met when resolved, even after both deadlines passed', () => {
+  it('is met when resolved inside the resolution deadline, whatever the first-response one did', () => {
     const result = evaluateSla(
-      targets({ firstResponseAt: at('2026-12-11T09:00:00Z'), resolvedAt: at('2026-12-12T09:00:00Z') }),
+      targets({ firstResponseAt: at('2026-12-11T09:00:00Z'), resolvedAt: at('2026-12-11T09:30:00Z') }),
       at('2026-12-13T09:00:00Z')
     );
     expect(result.state).toBe('met');
     expect(result.breach).toBeNull();
+    expect(result.nextCheckAt).toBeNull();
+  });
+
+  it('is a resolution breach when the ticket is closed after the resolution deadline', () => {
+    const result = evaluateSla(
+      targets({ firstResponseAt: at('2026-12-11T09:00:00Z'), resolvedAt: at('2026-12-12T09:00:00Z') }),
+      at('2026-12-13T09:00:00Z')
+    );
+    expect(result.state).toBe('breached');
+    expect(result.breach).toBe('resolution');
+    expect(result.minutesOver).toBeGreaterThan(0);
     expect(result.nextCheckAt).toBeNull();
   });
 });

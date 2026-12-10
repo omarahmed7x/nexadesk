@@ -34,8 +34,19 @@ export function evaluateSla(targets: SlaTargets, now: Date, atRiskMinutes = AT_R
   const firstResponseMet = targets.firstResponseAt !== null;
   const resolved = targets.resolvedAt !== null;
 
-  // A resolution closes both targets, whatever the clock says.
+  // A resolution closes both targets. Closing after the resolution deadline is still a breach:
+  // the work finished late, and the breach log has to say so (docs/06 §2, SLA-T08/T09).
   if (resolved) {
+    const lateBy = minutesBetween(targets.resolutionDueAt, targets.resolvedAt as Date);
+    if (lateBy > 0) {
+      return {
+        state: 'breached',
+        breach: 'resolution',
+        dueAt: targets.resolutionDueAt,
+        minutesOver: lateBy,
+        nextCheckAt: null
+      };
+    }
     return { state: 'met', breach: null, dueAt: null, minutesOver: 0, nextCheckAt: null };
   }
 

@@ -314,6 +314,47 @@ describe('SLA sweep (e2e)', () => {
     expect(resumed?.nextCheckAt?.getTime()).toBe(resumed?.firstResponseDueAt.getTime());
   });
 
+  it('records a resolution breach when the ticket is closed after its resolution deadline', async () => {
+    const created = await request(server())
+      .post('/api/v1/tickets')
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ subject: 'Closed too late', description: 'The resolution deadline passes before anyone closes it.', customerId })
+      .expect(201);
+    const ticketId = created.body.id as string;
+
+    // Pull the resolution deadline into the past so the close is late by construction; the
+    // breach itself must come from the engine, not from the patch.
+    await runWithTenant(tenantOf(ownerA), async () =>
+      prisma.scoped.slaTracking.update({
+        where: { ticketId },
+        data: { resolutionDueAt: new Date(Date.now() - 120 * 60_000), state: 'ok', nextCheckAt: new Date(Date.now() - 120 * 60_000) }
+      })
+    );
+
+    // A public reply moves the ticket to in_progress, which is the state a close starts from.
+    await request(server())
+      .post(`/api/v1/tickets/${ticketId}/messages`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ body: 'Closing this one out.', isInternal: false })
+      .expect(201);
+
+    const detail = await request(server()).get(`/api/v1/tickets/${ticketId}`).set('Authorization', `Bearer ${ownerA.accessToken}`).expect(200);
+    await request(server())
+      .patch(`/api/v1/tickets/${ticketId}/status`)
+      .set('Authorization', `Bearer ${ownerA.accessToken}`)
+      .send({ status: 'resolved', version: detail.body.version })
+      .expect(200);
+
+    const breaches = await request(server()).get('/api/v1/sla/breaches').set('Authorization', `Bearer ${ownerA.accessToken}`).expect(200);
+    const row = (breaches.body as Array<{ ticketId: string; breachType: string; detectedBy: string; minutesOver: number }>).find(
+      (item) => item.ticketId === ticketId
+    );
+    expect(row).toBeDefined();
+    expect(row?.breachType).toBe('resolution');
+    expect(row?.detectedBy).toBe('resolution');
+    expect(row?.minutesOver).toBeGreaterThan(0);
+  });
+
   it('keeps the clock running when the policy does not pause on pending', async () => {
     await runWithTenant(tenantOf(ownerA), async () =>
       prisma.scoped.slaPolicy.create({

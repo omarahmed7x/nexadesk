@@ -223,14 +223,36 @@ export class SlaService {
   async syncResolution(tenant: TenantContext, ticketId: string, resolvedAt: Date | null): Promise<void> {
     const row = await this.prisma.scoped.slaTracking.findFirst({
       where: { ticketId, organizationId: tenant.organizationId },
-      select: { id: true, firstResponseAt: true, firstResponseDueAt: true }
+      select: { id: true, firstResponseAt: true, firstResponseDueAt: true, resolutionDueAt: true }
     });
     if (!row) return;
+
+    // A ticket closed after its resolution deadline is a breach, and this is the only writer for
+    // it: the sweep only looks at unresolved rows, so nothing else would ever record it and the
+    // SLA report would quietly count a late resolution as met.
+    if (resolvedAt && resolvedAt > row.resolutionDueAt) {
+      try {
+        await this.prisma.scoped.slaBreach.create({
+          data: {
+            organizationId: tenant.organizationId,
+            ticketId,
+            slaTrackingId: row.id,
+            breachType: 'resolution',
+            dueAt: row.resolutionDueAt,
+            breachedAt: resolvedAt,
+            minutesOver: Math.floor((resolvedAt.getTime() - row.resolutionDueAt.getTime()) / 60000),
+            detectedBy: 'resolution'
+          }
+        });
+      } catch (caught) {
+        if (!isUniqueViolation(caught)) throw caught;
+      }
+    }
 
     await this.prisma.scoped.slaTracking.update({
       where: { id: row.id },
       data: resolvedAt
-        ? { resolvedAt, state: 'met', nextCheckAt: null }
+        ? { resolvedAt, state: resolvedAt > row.resolutionDueAt ? 'breached' : 'met', nextCheckAt: null }
         : { resolvedAt: null, state: 'ok', nextCheckAt: row.firstResponseAt ? null : row.firstResponseDueAt }
     });
   }
