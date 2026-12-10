@@ -16,7 +16,7 @@ listed at the bottom of this file.
 | 1 | Monorepo, Docker, design tokens, Arabic and English with RTL/LTR, themes, app shell, `/health` | Done |
 | 2 | Identity and multi-tenancy: registration, sign-in, refresh, email verification, password reset, sessions, invitations, roles, permissions, tenant isolation proven by tests | Done |
 | 3 | Support foundation: customers, departments, tickets, ticket messages, internal notes, attachments, activity feed, row-level security on every ticket table | Done |
-| 4 | Conversations: threads, messages, unread state, assignment, closing, live delivery, in-app notifications, customer portal chat | In progress |
+| 4 | Conversations: threads, messages, unread state, assignment, closing, live delivery, in-app notifications, files on messages, retry after a failed send, Redis across instances. The customer portal is the remaining piece | In progress |
 | 5 | SLA engine, business hours, knowledge base, CSAT | Planned |
 | 6 | Analytics: dashboard, reports, exports | Planned |
 | 7 | Business management: subscriptions, billing, platform administration, settings, audit | Planned |
