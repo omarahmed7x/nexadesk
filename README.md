@@ -17,7 +17,7 @@ listed at the bottom of this file.
 | 2 | Identity and multi-tenancy: registration, sign-in, refresh, email verification, password reset, sessions, invitations, roles, permissions, tenant isolation proven by tests | Done |
 | 3 | Support foundation: customers, departments, tickets, ticket messages, internal notes, attachments, activity feed, row-level security on every ticket table | Done |
 | 4 | Conversations: threads, messages, unread state, assignment, closing, live delivery, in-app notifications, files on messages, retry after a failed send, Redis across instances. The customer portal is the remaining piece | In progress |
-| 5 | SLA engine, business hours, knowledge base, CSAT | Planned |
+| 5 | SLA engine, business hours, knowledge base, CSAT | In progress (business-hours calculator) |
 | 6 | Analytics: dashboard, reports, exports | Planned |
 | 7 | Business management: subscriptions, billing, platform administration, settings, audit | Planned |
 | 8 | Quality and security hardening | Planned |
@@ -238,3 +238,15 @@ need `tickets.update`.
 In roadmap order: the SLA timer engine, conversations (Phase 4), notifications and
 queues (Phase 5), knowledge base (Phase 6), reports (Phase 8), billing (Phase 9), and the
 remaining tables that still need their row-level security policy.
+
+SLA work starts with the arithmetic, because that is where the rules live: `apps/api/src/modules/sla/business-calendar.ts`
+adds working minutes in the calendar's own timezone rather than a fixed offset, so a target that
+crosses a daylight-saving change still ends at the same local hour, and a target that spills past the
+end of a day continues into the next working day. Holidays and weekend days are skipped. Eight unit
+tests cover the cases written in `docs/06-business-rules.md` §2: after hours, end-of-day spill, a
+declared holiday, a weekend, the DST change in Africa/Cairo, and the always-on calendar.
+
+What is not built yet, and is therefore not claimed: the `sla_policies`, `sla_tracking` and
+`sla_breaches` tables, wiring the due dates to a ticket when it is created, pausing on `pending`,
+recomputing on a priority change, the breach sweep, and the `sla:warning` and `ticket:updated` socket
+events. Tickets do not carry an SLA today.
