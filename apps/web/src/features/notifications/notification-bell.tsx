@@ -74,6 +74,7 @@ export function NotificationBell(): React.ReactElement {
 
   return (
     <Dropdown
+      className="w-80 max-sm:fixed max-sm:inset-x-2 max-sm:top-[calc(var(--topbar-height)+6px)] max-sm:w-auto max-sm:min-w-0"
       trigger={({ toggle, id }) => (
         <Button
           variant="ghost"
@@ -132,7 +133,7 @@ export function NotificationBell(): React.ReactElement {
                     <span className="flex items-start gap-2">
                       {!item.readAt && <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary-500" aria-hidden="true" />}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{t(item.titleKey.replace(/^notifications\./, ''), item.bodyParams as Record<string, string>)}</span>
+                        <span className="block line-clamp-2">{t(item.titleKey.replace(/^notifications\./, ''), item.bodyParams as Record<string, string>)}</span>
                         {typeof item.bodyParams.preview === 'string' && (
                           <span className="mt-0.5 block truncate text-xs text-ink-muted">{item.bodyParams.preview}</span>
                         )}

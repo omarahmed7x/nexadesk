@@ -16,7 +16,7 @@ listed at the bottom of this file.
 | 1 | Monorepo, Docker, design tokens, Arabic and English with RTL/LTR, themes, app shell, `/health` | Done |
 | 2 | Identity and multi-tenancy: registration, sign-in, refresh, email verification, password reset, sessions, invitations, roles, permissions, tenant isolation proven by tests | Done |
 | 3 | Support foundation: customers, departments, tickets, ticket messages, internal notes, attachments, activity feed, row-level security on every ticket table | Done |
-| 4 | Conversations: threads, messages, unread state, assignment, closing. Live delivery and notifications are next | In progress |
+| 4 | Conversations: threads, messages, unread state, assignment, closing, live delivery, in-app notifications, customer portal chat | In progress |
 | 5 | SLA engine, business hours, knowledge base, CSAT | Planned |
 | 6 | Analytics: dashboard, reports, exports | Planned |
 | 7 | Business management: subscriptions, billing, platform administration, settings, audit | Planned |
@@ -195,10 +195,14 @@ i18n key and its values instead of a sentence, so the client renders it in Arabi
 `/notifications/unread-count`, `PATCH /notifications/:id/read`, `POST /notifications/read-all` and
 `DELETE /notifications/:id` are live.
 
+The bell in the top bar shows the unread count and the latest notifications, renders each row from
+its key and values, marks one read on open, and offers mark-all-read. The page shares a single socket
+between the bell and the open screen, so one tab counts as one connection for presence and rooms.
+
 Known limits, stated rather than implied: presence and the socket rooms live in this process, so a
-second API instance would not see the first one's sockets until a Redis adapter is added. There is no
-bell in the interface yet, so notifications are stored and pushed but not yet shown, and nothing is
-sent by email or to a customer.
+second API instance would not see the first one's sockets until a Redis adapter is added. A
+notification is raised only for a new conversation message, nothing is sent by email, and nothing
+reaches a customer until the portal chat exists.
 
 Tags are organization-wide: `ticket_tags` holds the name and colour, `ticket_tag_links` joins a
 tag to a ticket, and both carry their row-level security policy from the migration that created
