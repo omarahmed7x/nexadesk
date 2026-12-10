@@ -4,7 +4,9 @@ import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { PasswordService } from '../auth/password.service';
 import { TokenService } from '../auth/token.service';
+import { ConfigService } from '@nestjs/config';
 import { MailService } from '../mail/mail.service';
+import { absoluteLink } from '../mail/mail.provider';
 import { SessionService } from '../auth/session.service';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -32,7 +34,8 @@ export class PortalService {
     private readonly tokens: TokenService,
     private readonly passwords: PasswordService,
     private readonly mail: MailService,
-    private readonly sessions: SessionService
+    private readonly sessions: SessionService,
+    private readonly config: ConfigService
   ) {}
 
   async invite(tenant: TenantContext, customerId: string): Promise<PortalInviteResult> {
@@ -83,7 +86,7 @@ export class PortalService {
     const mail = await this.mail.send({
       to: email,
       subject: 'NexaDesk portal invitation',
-      text: `Open /portal/accept?token=${token} to set your password. The link can be used once and expires in 7 days.`,
+      text: `Open ${absoluteLink(this.config.get<string>('APP_URL') ?? '', `/portal/accept?token=${token}`)} to set your password. The link can be used once and expires in 7 days.`,
       template: 'portal_invite',
       dedupeKey: `portal-invite:${customer.id}:${expiresAt.getTime()}`,
       organizationId: tenant.organizationId

@@ -3,7 +3,9 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import type { Membership, Organization, Role, User } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
+import { ConfigService } from '@nestjs/config';
 import { MailService } from '../mail/mail.service';
+import { absoluteLink } from '../mail/mail.provider';
 import { PasswordService } from './password.service';
 import { SessionService, type SessionRequestMeta } from './session.service';
 import { TokenService } from './token.service';
@@ -38,7 +40,8 @@ export class AuthService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly tokens: TokenService,
-    private readonly mail: MailService
+    private readonly mail: MailService,
+    private readonly config: ConfigService
   ) {}
 
   /** Raw client: every call here happens before a tenant is known. */
@@ -292,7 +295,7 @@ export class AuthService {
     await this.mail.send({
       to: user.email,
       subject: 'NexaDesk password reset',
-      text: `Open /reset-password?token=${token} to choose a new password. The link expires in one hour.`,
+      text: `Open ${absoluteLink(this.config.get<string>('APP_URL') ?? '', `/reset-password?token=${token}`)} to choose a new password. The link expires in one hour.`,
       template: 'password_reset',
       dedupeKey: `password-reset:${record.id}`,
       organizationId: await this.organizationIdFor(user.id)
@@ -430,7 +433,7 @@ export class AuthService {
     await this.mail.send({
       to: user.email,
       subject: 'NexaDesk: confirm your email',
-      text: `Open /verify-email?token=${token} to confirm your address. The link is single use and expires in ${Math.round(
+      text: `Open ${absoluteLink(this.config.get<string>('APP_URL') ?? '', `/verify-email?token=${token}`)} to confirm your address. The link is single use and expires in ${Math.round(
         VERIFY_TTL_MS / 3_600_000
       )} hours.`,
       template: 'verify_email',

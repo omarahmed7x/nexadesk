@@ -2,7 +2,9 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
+import { ConfigService } from '@nestjs/config';
 import { MailService } from '../mail/mail.service';
+import { absoluteLink } from '../mail/mail.provider';
 import { PasswordService } from '../auth/password.service';
 import { TokenService } from '../auth/token.service';
 
@@ -14,7 +16,8 @@ export class InvitationsService {
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly passwords: PasswordService,
-    private readonly mail: MailService
+    private readonly mail: MailService,
+    private readonly config: ConfigService
   ) {}
 
   async invite(tenant: TenantContext, input: { email: string; roleId: string }) {
@@ -51,7 +54,7 @@ export class InvitationsService {
     await this.mail.send({
       to: input.email,
       subject: 'NexaDesk invitation',
-      text: `You were invited to join an organization. Open /accept-invitation?token=${token} to continue. The link expires in 7 days.`,
+      text: `You were invited to join an organization. Open ${absoluteLink(this.config.get<string>('APP_URL') ?? '', `/accept-invitation?token=${token}`)} to continue. The link expires in 7 days.`,
       template: 'org_invitation',
       dedupeKey: `org-invitation:${invitation.id}`,
       organizationId: tenant.organizationId
