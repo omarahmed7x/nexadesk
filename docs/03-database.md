@@ -296,6 +296,8 @@ erDiagram
 | `sla_tracking` | `organization_id`, `ticket_id`, `sla_policy_id`, `first_response_due_at`, `resolution_due_at`, `first_response_at`, `resolved_at`, `paused_at`, `total_paused_seconds`, `state`, `next_check_at`, `updated_at` | `unique(ticket_id)` | `(organization_id, state, next_check_at)`, `(organization_id, resolution_due_at)` | CASCADE من التذكرة، RESTRICT من السياسة | دائم |
 | `sla_breaches` | `organization_id`, `ticket_id`, `sla_tracking_id`, `breach_type`, `due_at`, `breached_at`, `minutes_over`, `detected_by` | `unique(ticket_id, breach_type)` | `(organization_id, breached_at desc)` | CASCADE من التذكرة | دائم |
 
+**السياسة الافتراضية بتتولد مع المؤسسة.** كل مؤسسة جديدة بتاخد سياسة `Default` على أولوية `normal` (أول رد ٢٤٠ دقيقة = ٤ ساعات عمل، حل ١٤٤٠ دقيقة = ٢٤ ساعة عمل، `pause_on_pending=true`) داخل نفس الترانزاكشن اللي بتتعمل فيه المؤسسة في `POST /auth/register`، فمفيش مؤسسة بدون سياسة أصلًا. المؤسسات القديمة اتغطت بترحيل `20261211020000_default_sla_policy_backfill` اللي بيدخل سياسة لأي مؤسسة ملهاش سياسة على `normal`، والترحيل idempotent (إعادة تشغيله بتدخل صفر صفوف).
+
 **ليه `sla_tracking` جدول منفصل؟** لأن حساب الوقت المتبقي بيتقرا في كل قائمة تذاكر وفي كل تقرير. لو حسبناه لحظيًا من السياسة والتقويم، كل صف في القائمة يحتاج حسابه وتقويمه. الأعمدة المحسوبة تُخزن وتتحدث عند تغيّر الحالة أو الأولوية، والـWorker بيحدثها دوريًا.
 
 ### 4.8 قاعدة المعرفة (Knowledge) — ٦ جداول

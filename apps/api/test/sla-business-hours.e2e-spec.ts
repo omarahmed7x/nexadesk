@@ -93,19 +93,12 @@ describe('SLA business hours and holidays (e2e)', () => {
     await request(server()).post('/api/v1/auth/verify-email').send({ token: tokenFrom(ownerEmail, '/verify-email') }).expect(200);
     owner = (await request(server()).post('/api/v1/auth/login').send({ email: ownerEmail, password: ownerPassword }).expect(200)).body as Session;
 
-    // Policies still have no API (docs/07-api.md), so the default is written the way the seed does.
-    const policy = await runWithTenant(tenantOf(), async () =>
-      prisma.scoped.slaPolicy.create({
-        data: {
-          organizationId: owner.organization.id,
-          name: 'Default',
-          priority: 'normal',
-          firstResponseMinutes: 60,
-          resolutionMinutes: 240,
-          isDefault: true
-        }
-      })
-    );
+    // Signup created the default policy; the test shortens its targets and works on that same row.
+    const policy = await runWithTenant(tenantOf(), async () => {
+      const seeded = await prisma.scoped.slaPolicy.findFirst({ where: { organizationId: owner.organization.id, priority: 'normal' } });
+      if (!seeded) throw new Error('signup did not create the default SLA policy');
+      return prisma.scoped.slaPolicy.update({ where: { id: seeded.id }, data: { firstResponseMinutes: 60, resolutionMinutes: 240 } });
+    });
     policyId = policy.id;
 
     const customer = await request(server())

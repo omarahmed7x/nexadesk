@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type { Membership, Organization, Role, User } from '@prisma/client';
+/** The policy a new organization starts on: 4 working hours to answer, 24 to resolve. */
+export const DEFAULT_FIRST_RESPONSE_MINUTES = 240;
+export const DEFAULT_RESOLUTION_MINUTES = 1440;
+
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { ConfigService } from '@nestjs/config';
@@ -79,6 +83,19 @@ export class AuthService {
       { organizationId, userId },
       async (tx) => {
       const organization = await tx.organization.create({ data: { id: organizationId, name: dto.organizationName, slug, status: 'active' } });
+      // The default SLA policy every ticket counts against. Without it a ticket gets no deadlines
+      // at all, so a brand new organization would silently have no SLA (docs/06 §2, SLA-T01).
+      await tx.slaPolicy.create({
+        data: {
+          organizationId: organization.id,
+          name: 'Default',
+          priority: 'normal',
+          firstResponseMinutes: DEFAULT_FIRST_RESPONSE_MINUTES,
+          resolutionMinutes: DEFAULT_RESOLUTION_MINUTES,
+          pauseOnPending: true,
+          isDefault: true
+        }
+      });
       const user = await tx.user.create({
         data: {
           id: userId,

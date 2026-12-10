@@ -49,12 +49,12 @@ describe('dashboard summary (e2e)', () => {
     accessToken = login.body.accessToken as string;
     organizationId = login.body.organization.id as string;
 
-    // Without a policy there is no SLA tracking row, and the first-response average has no source.
-    await runWithTenant({ organizationId, userId: '', membershipId: '', sessionId: '', roleKey: 'owner', permissions: new Set<string>() } as TenantContext, async () =>
-      prisma.scoped.slaPolicy.create({
-        data: { organizationId, name: 'Default', priority: 'normal', firstResponseMinutes: 60, resolutionMinutes: 240, isDefault: true }
-      })
-    );
+    // Signup created the default policy; the dashboard numbers only need short targets on it.
+    await runWithTenant({ organizationId, userId: '', membershipId: '', sessionId: '', roleKey: 'owner', permissions: new Set<string>() } as TenantContext, async () => {
+      const seeded = await prisma.scoped.slaPolicy.findFirst({ where: { organizationId, priority: 'normal' } });
+      if (!seeded) throw new Error('signup did not create the default SLA policy');
+      await prisma.scoped.slaPolicy.update({ where: { id: seeded.id }, data: { firstResponseMinutes: 60, resolutionMinutes: 240 } });
+    });
 
     const customer = await request(server())
       .post('/api/v1/customers')

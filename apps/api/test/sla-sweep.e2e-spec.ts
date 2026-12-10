@@ -122,20 +122,13 @@ describe('SLA sweep (e2e)', () => {
     ownerA = await register(`Sla A ${stamp}`, `sla-a-${stamp}@example.test`);
     ownerB = await register(`Sla B ${stamp}`, `sla-b-${stamp}@example.test`);
 
-    // Policies have no API yet (docs/07-api.md §5), so the organization's default is written
-    // the way the seed writes it: four hours to the first reply, one day to resolution.
-    await runWithTenant(tenantOf(ownerA), async () =>
-      prisma.scoped.slaPolicy.create({
-        data: {
-          organizationId: ownerA.organization.id,
-          name: 'Default',
-          priority: 'normal',
-          firstResponseMinutes: 240,
-          resolutionMinutes: 1440,
-          isDefault: true
-        }
-      })
-    );
+    // Signup creates the organization's default policy (4 working hours to the first reply, 24 to
+    // resolution). The test only checks it is there with the targets the docs promise.
+    await runWithTenant(tenantOf(ownerA), async () => {
+      const seeded = await prisma.scoped.slaPolicy.findFirst({ where: { organizationId: ownerA.organization.id, priority: 'normal' } });
+      if (!seeded) throw new Error('signup did not create the default SLA policy');
+      if (seeded.firstResponseMinutes !== 240 || seeded.resolutionMinutes !== 1440) throw new Error('default targets are not 4h/24h');
+    });
 
     const customer = await request(server())
       .post('/api/v1/customers')

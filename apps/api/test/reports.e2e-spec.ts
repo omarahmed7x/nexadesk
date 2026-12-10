@@ -64,19 +64,13 @@ describe('Reports (e2e)', () => {
 
     owner = await registerOwner('reports-owner');
     other = await registerOwner('reports-other');
-    // The default policy a new organization runs on; without it a ticket has no SLA row to report.
-    await runWithTenant(tenantOf(), async () =>
-      prisma.scoped.slaPolicy.create({
-        data: {
-          organizationId: owner.organization.id,
-          name: 'Default',
-          priority: 'normal',
-          firstResponseMinutes: 60,
-          resolutionMinutes: 240,
-          isDefault: true
-        }
-      })
-    );
+    // Signup already created the organization's default policy; the report only needs short
+    // targets, so the test tightens the existing policy instead of adding a second one.
+    await runWithTenant(tenantOf(), async () => {
+      const seeded = await prisma.scoped.slaPolicy.findFirst({ where: { organizationId: owner.organization.id, priority: 'normal' } });
+      if (!seeded) throw new Error('signup did not create the default SLA policy');
+      await prisma.scoped.slaPolicy.update({ where: { id: seeded.id }, data: { firstResponseMinutes: 60, resolutionMinutes: 240 } });
+    });
 
     const customer = await request(server())
       .post('/api/v1/customers')

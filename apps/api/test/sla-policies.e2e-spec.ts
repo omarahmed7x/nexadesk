@@ -69,19 +69,12 @@ describe('SLA policies (e2e)', () => {
 
     owner = await registerOwner('policies-owner');
 
-    // The default policy is written by onboarding; a fresh organization is created the same way the seed does it.
-    const policy = await runWithTenant(tenantOf(owner.organization.id), async () =>
-      prisma.scoped.slaPolicy.create({
-        data: {
-          organizationId: owner.organization.id,
-          name: 'Default',
-          priority: 'normal',
-          firstResponseMinutes: 60,
-          resolutionMinutes: 240,
-          isDefault: true
-        }
-      })
-    );
+    // Onboarding writes the default policy; the test tightens that row's targets and keeps its id.
+    const policy = await runWithTenant(tenantOf(owner.organization.id), async () => {
+      const seeded = await prisma.scoped.slaPolicy.findFirst({ where: { organizationId: owner.organization.id, priority: 'normal' } });
+      if (!seeded) throw new Error('signup did not create the default SLA policy');
+      return prisma.scoped.slaPolicy.update({ where: { id: seeded.id }, data: { firstResponseMinutes: 60, resolutionMinutes: 240 } });
+    });
     policyId = policy.id;
 
     const customer = await request(server())
