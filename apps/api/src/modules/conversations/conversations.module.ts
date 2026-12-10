@@ -6,6 +6,7 @@ import { ConversationsService } from './conversations.service';
 @Module({
   imports: [PrismaModule],
   controllers: [ConversationsController],
-  providers: [ConversationsService]
+  providers: [ConversationsService],
+  exports: [ConversationsService]
 })
 export class ConversationsModule {}

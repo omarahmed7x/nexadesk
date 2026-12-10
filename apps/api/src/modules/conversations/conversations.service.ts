@@ -403,6 +403,11 @@ export class ConversationsService {
     return conversation;
   }
 
+  /** Used by the realtime gateway to label a typing indicator with a real name. */
+  async memberName(membershipId: string): Promise<string | null> {
+    return this.membershipName(membershipId);
+  }
+
   private async membershipName(membershipId: string): Promise<string | null> {
     const membership = await this.prisma.scoped.membership.findFirst({
       where: { id: membershipId },
