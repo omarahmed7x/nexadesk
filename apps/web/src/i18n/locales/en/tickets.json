@@ -128,5 +128,19 @@
     "assigned": "Tags updated.",
     "created": "Tag created and added to this ticket.",
     "empty": "No tags exist in this organization yet."
+  },
+  "sla": {
+    "title": "Service level",
+    "policy": "Policy: {{name}}",
+    "firstResponse": "First response due",
+    "resolution": "Resolution due",
+    "state": "State",
+    "states": {
+      "ok": "On track",
+      "at_risk": "At risk",
+      "breached": "Breached",
+      "met": "Met"
+    },
+    "honest": "Business hours are not configurable yet, so the target counts every minute around the clock."
   }
 }

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { apiGet, apiRequest, ApiError } from '@/lib/api';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
 import { priorityTone, statusTone, type TicketTagOption, type TicketTagRef } from './tickets-page';
@@ -33,6 +33,14 @@ interface TicketDetail {
   version: number;
   allowedTransitions: AllowedTransition[];
   tags: TicketTagRef[];
+  sla: {
+    policyName: string;
+    firstResponseDueAt: string;
+    resolutionDueAt: string;
+    firstResponseAt: string | null;
+    resolvedAt: string | null;
+    state: string;
+  } | null;
 }
 
 interface TicketAttachment {
@@ -274,6 +282,37 @@ export function TicketDetailPage(): React.ReactElement {
         <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
           {error}
         </p>
+      )}
+
+      {row.sla && (
+        <Card>
+          <CardHeader title={t('sla.title')} description={t('sla.policy', { name: row.sla.policyName })} />
+          <CardBody>
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-xs text-ink-muted">{t('sla.firstResponse')}</dt>
+                <dd className="mt-0.5 text-ink" dir="ltr">
+                  {formatDateTime(row.sla.firstResponseDueAt, locale)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-muted">{t('sla.resolution')}</dt>
+                <dd className="mt-0.5 text-ink" dir="ltr">
+                  {formatDateTime(row.sla.resolutionDueAt, locale)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-muted">{t('sla.state')}</dt>
+                <dd className="mt-0.5">
+                  <Badge tone={row.sla.state === 'breached' ? 'danger' : row.sla.state === 'at_risk' ? 'warning' : 'success'}>
+                    {t(`sla.states.${row.sla.state}`)}
+                  </Badge>
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-xs text-ink-muted">{t('sla.honest')}</p>
+          </CardBody>
+        </Card>
       )}
 
       <Card>
