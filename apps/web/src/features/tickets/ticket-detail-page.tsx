@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { apiGet, apiRequest, ApiError } from '@/lib/api';
 import { formatDate, formatDateTime } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
 import { priorityTone, statusTone, type TicketTagOption, type TicketTagRef } from './tickets-page';
@@ -271,11 +272,11 @@ export function TicketDetailPage(): React.ReactElement {
           <Badge tone={priorityTone(row.priority)}>{t(`priority.${row.priority}`)}</Badge>
         </div>
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
-          <span dir="ltr">{row.ticketNumber}</span>
+          <Isolate>{row.ticketNumber}</Isolate>
           <span aria-hidden="true">·</span>
           <span dir="auto">{row.customerName}</span>
           <span aria-hidden="true">·</span>
-          <span>{formatDate(row.createdAt, locale)}</span>
+          <span><Isolate dir="auto">{formatDate(row.createdAt, locale)}</Isolate></span>
         </p>
       </div>
 
@@ -293,14 +294,14 @@ export function TicketDetailPage(): React.ReactElement {
             <dl className="grid gap-3 text-sm sm:grid-cols-3">
               <div>
                 <dt className="text-xs text-ink-muted">{t('sla.firstResponse')}</dt>
-                <dd className="mt-0.5 text-ink" dir="ltr">
-                  {formatDateTime(row.sla.firstResponseDueAt, locale)}
+                <dd className="mt-0.5 text-ink">
+                  <Isolate dir="auto">{formatDateTime(row.sla.firstResponseDueAt, locale)}</Isolate>
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-ink-muted">{t('sla.resolution')}</dt>
-                <dd className="mt-0.5 text-ink" dir="ltr">
-                  {formatDateTime(row.sla.resolutionDueAt, locale)}
+                <dd className="mt-0.5 text-ink">
+                  <Isolate dir="auto">{formatDateTime(row.sla.resolutionDueAt, locale)}</Isolate>
                 </dd>
               </div>
               <div>
@@ -515,7 +516,7 @@ export function TicketDetailPage(): React.ReactElement {
                   <span className="text-xs text-ink-muted" dir="ltr">
                     {Math.max(1, Math.round(attachment.sizeBytes / 1024))} KB
                   </span>
-                  <span className="text-xs text-ink-muted">{formatDate(attachment.createdAt, locale)}</span>
+                  <span className="text-xs text-ink-muted"><Isolate dir="auto">{formatDate(attachment.createdAt, locale)}</Isolate></span>
                 </li>
               ))}
             </ul>
@@ -560,7 +561,7 @@ export function TicketDetailPage(): React.ReactElement {
                   <span className="font-medium text-ink">{row.actorName ?? t('detail.system')}</span>
                   <span>{t(`activity.${row.action}`, { defaultValue: row.action })}</span>
                   {row.toValue && <span className="text-ink-muted">{t(`status.${row.toValue}`, { defaultValue: row.toValue })}</span>}
-                  <span className="text-xs text-ink-muted">{formatDate(row.createdAt, locale)}</span>
+                  <span className="text-xs text-ink-muted"><Isolate dir="auto">{formatDate(row.createdAt, locale)}</Isolate></span>
                 </li>
               ))}
             </ul>
@@ -594,7 +595,7 @@ export function TicketDetailPage(): React.ReactElement {
                         {t('detail.internal')}
                       </span>
                     )}
-                    <span>{formatDate(message.createdAt, locale)}</span>
+                    <span><Isolate dir="auto">{formatDate(message.createdAt, locale)}</Isolate></span>
                   </div>
                   <p className="mt-1 whitespace-pre-line text-sm text-ink">{message.body}</p>
                 </li>

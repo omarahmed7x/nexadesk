@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { apiGet, apiRequest, ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
 
@@ -56,7 +57,7 @@ export function CustomerNotes({ customerId }: { customerId: string }): React.Rea
             <li key={note.id} className="rounded-md bg-surface px-3 py-2 text-sm">
               <p className="text-ink">{note.body}</p>
               <p className="mt-0.5 text-xs text-ink-muted">
-                {note.authorName ?? '—'} · {formatDate(note.createdAt, locale)}
+                {note.authorName ?? '—'} · <Isolate dir="auto">{formatDate(note.createdAt, locale)}</Isolate>
               </p>
             </li>
           ))}

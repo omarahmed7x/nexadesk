@@ -8,6 +8,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { apiGet, apiRequest, ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
 
@@ -206,7 +207,7 @@ export function UsersPage(): React.ReactElement {
                         </Badge>
                       </td>
                       <td className="px-4 py-2.5 text-ink-muted">
-                        {member.joinedAt ? formatDate(member.joinedAt, locale) : '—'}
+                        {member.joinedAt ? <Isolate dir="auto">{formatDate(member.joinedAt, locale)}</Isolate> : '—'}
                       </td>
                       <td className="px-4 py-2.5">
                         {can('users.deactivate') && !isSelf && (
@@ -293,7 +294,7 @@ export function UsersPage(): React.ReactElement {
                       <Mail className="size-4 text-ink-muted" aria-hidden="true" />
                       <span className="flex-1 text-sm text-ink">{invitation.email}</span>
                       <Badge tone="neutral">{invitation.roleKey}</Badge>
-                      <span className="text-xs text-ink-muted">{formatDate(invitation.expiresAt, locale)}</span>
+                      <span className="text-xs text-ink-muted"><Isolate dir="auto">{formatDate(invitation.expiresAt, locale)}</Isolate></span>
                       <Button variant="ghost" size="sm" onClick={() => revoke.mutate(invitation.id)} disabled={revoke.isPending}>
                         {t('invite.revoke')}
                       </Button>

@@ -9,6 +9,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { apiGet, apiRequest, ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
 
@@ -262,7 +263,7 @@ export function TicketsPage(): React.ReactElement {
                             {row.subject}
                           </Link>
                           <p className="text-xs text-ink-muted" dir="ltr">
-                            {row.ticketNumber}
+                            <Isolate>{row.ticketNumber}</Isolate>
                           </p>
                         </td>
                         <td className="px-4 py-2.5">
@@ -280,7 +281,7 @@ export function TicketsPage(): React.ReactElement {
                           <Badge tone={priorityTone(row.priority)}>{t(`priority.${row.priority}`)}</Badge>
                         </td>
                         <td className="px-4 py-2.5 text-ink-muted">{row.messageCount}</td>
-                        <td className="px-4 py-2.5 text-ink-muted">{formatDate(row.lastActivityAt, locale)}</td>
+                        <td className="px-4 py-2.5 text-ink-muted"><Isolate dir="auto">{formatDate(row.lastActivityAt, locale)}</Isolate></td>
                       </tr>
                     ))}
                   </tbody>
@@ -296,7 +297,7 @@ export function TicketsPage(): React.ReactElement {
                         <Badge tone={statusTone(row.status)}>{t(`status.${row.status}`)}</Badge>
                       </div>
                       <p className="mt-0.5 truncate text-xs text-ink-muted" dir="ltr">
-                        {row.ticketNumber}
+                        <Isolate>{row.ticketNumber}</Isolate>
                       </p>
                       <p className="mt-1 truncate text-sm text-ink-2">{row.customerName}</p>
                       {row.tags.length > 0 && (
@@ -307,7 +308,7 @@ export function TicketsPage(): React.ReactElement {
                       <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
                         <span>{t(`priority.${row.priority}`)}</span>
                         <span aria-hidden="true">·</span>
-                        <span>{formatDate(row.lastActivityAt, locale)}</span>
+                        <span><Isolate dir="auto">{formatDate(row.lastActivityAt, locale)}</Isolate></span>
                       </p>
                     </Link>
                   </li>

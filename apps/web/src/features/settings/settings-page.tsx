@@ -3,6 +3,7 @@ import { Monitor, Moon, Sun } from 'lucide-react';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore, type ThemeMode } from '@/stores/ui.store';
 
 const THEMES: Array<{ mode: ThemeMode; icon: typeof Sun; key: string }> = [
@@ -107,7 +108,7 @@ export function SettingsPage(): React.ReactElement {
           </label>
         </CardBody>
         <CardBody className="border-t border-subtle text-sm text-ink-muted" dir="auto">
-          {formatDateTime(new Date(), locale, timeZone)}
+          <Isolate dir="auto">{formatDateTime(new Date(), locale, timeZone)}</Isolate>
         </CardBody>
       </Card>
 

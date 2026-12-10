@@ -8,6 +8,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { apiGet, apiRequest, ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
 
@@ -123,7 +124,7 @@ export function DepartmentsPage(): React.ReactElement {
                       <Badge tone={row.status === 'active' ? 'success' : 'neutral'}>{t(`status.${row.status}`)}</Badge>
                     </td>
                     <td className="px-4 py-2.5 text-ink-2">{row.description ?? '—'}</td>
-                    <td className="px-4 py-2.5 text-ink-muted">{formatDate(row.createdAt, locale)}</td>
+                    <td className="px-4 py-2.5 text-ink-muted"><Isolate dir="auto">{formatDate(row.createdAt, locale)}</Isolate></td>
                     <td className="px-4 py-2.5">
                       {can('departments.delete') && (
                         <Button variant="secondary" size="sm" disabled={archive.isPending} onClick={() => archive.mutate(row.id)}>
@@ -145,7 +146,7 @@ export function DepartmentsPage(): React.ReactElement {
                   <Badge tone={row.status === 'active' ? 'success' : 'neutral'}>{t(`status.${row.status}`)}</Badge>
                 </div>
                 <p className="mt-0.5 break-words text-sm text-ink-2">{row.description ?? '—'}</p>
-                <p className="mt-1 text-xs text-ink-muted">{formatDate(row.createdAt, locale)}</p>
+                <p className="mt-1 text-xs text-ink-muted"><Isolate dir="auto">{formatDate(row.createdAt, locale)}</Isolate></p>
                 {can('departments.delete') && (
                   <Button
                     variant="secondary"

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { apiGet, apiRequest, ApiError } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 
 interface PortalTicketDetail {
@@ -62,7 +63,12 @@ export function PortalTicketPage(): React.ReactElement {
       <Card>
         <CardHeader
           title={ticket.subject}
-          description={`${ticket.ticketNumber} · ${formatDateTime(ticket.createdAt, locale)}`}
+          description={
+            <>
+              <Isolate>{ticket.ticketNumber}</Isolate> ·{' '}
+              <Isolate dir="auto">{formatDateTime(ticket.createdAt, locale)}</Isolate>
+            </>
+          }
           action={<Badge tone={ticket.status === 'resolved' || ticket.status === 'closed' ? 'success' : ticket.status === 'pending' ? 'warning' : 'neutral'}>{t(`states.${ticket.status}`)}</Badge>}
         />
         <CardBody>
@@ -79,7 +85,8 @@ export function PortalTicketPage(): React.ReactElement {
               <li key={message.id} className={message.authorType === 'customer' ? 'text-end' : ''}>
                 <div className={`inline-block max-w-[85%] rounded-lg px-3 py-2 text-sm ${message.authorType === 'customer' ? 'bg-primary-50 text-ink dark:bg-primary-900/40' : 'bg-surface-muted text-ink'}`}>
                   <p className="mb-0.5 text-[11px] text-ink-muted">
-                    {message.authorType === 'customer' ? t('tickets.you') : t('tickets.team')} · {formatDateTime(message.createdAt, locale)}
+                    {message.authorType === 'customer' ? t('tickets.you') : t('tickets.team')} ·{' '}
+                    <Isolate dir="auto">{formatDateTime(message.createdAt, locale)}</Isolate>
                   </p>
                   <p className="whitespace-pre-wrap">{message.body}</p>
                 </div>

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { apiGet, apiRequest } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 
 interface SessionRow {
@@ -54,10 +55,10 @@ export function SessionsPage(): React.ReactElement {
                   <p className="truncate text-sm font-medium text-ink">{session.userAgent ?? t('sessions.unknownDevice')}</p>
                   <p className="mt-0.5 text-xs text-ink-muted">
                     {session.ip ?? '—'} · {t('sessions.lastUsed')}{' '}
-                    {session.lastUsedAt ? formatDateTime(session.lastUsedAt, locale, timeZone) : t('sessions.neverUsed')}
+                    {session.lastUsedAt ? <Isolate dir="auto">{formatDateTime(session.lastUsedAt, locale, timeZone)}</Isolate> : t('sessions.neverUsed')}
                   </p>
                 </div>
-                <Badge tone="neutral">{formatDateTime(session.createdAt, locale, timeZone)}</Badge>
+                <Badge tone="neutral"><Isolate dir="auto">{formatDateTime(session.createdAt, locale, timeZone)}</Isolate></Badge>
                 <Button variant="secondary" size="sm" onClick={() => revoke.mutate(session.id)} disabled={revoke.isPending}>
                   {t('sessions.revoke')}
                 </Button>

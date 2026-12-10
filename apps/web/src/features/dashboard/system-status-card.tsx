@@ -7,6 +7,7 @@ import { StatusDot } from '@/components/ui/status-dot';
 import { Button } from '@/components/ui/button';
 import { fetchHealth, type HealthReport } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 
 type CheckState = 'up' | 'down' | 'checking' | 'unknown';
@@ -85,7 +86,7 @@ export function SystemStatusCard(): React.ReactElement {
         </div>
         {query.data && (
           <p className="text-xs text-ink-muted" dir="auto">
-            {formatDateTime(query.data.timestamp, locale)}
+            <Isolate dir="auto">{formatDateTime(query.data.timestamp, locale)}</Isolate>
           </p>
         )}
       </CardBody>

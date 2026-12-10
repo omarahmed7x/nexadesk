@@ -9,6 +9,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { apiGet, apiRequest, apiUpload, ApiError } from '@/lib/api';
 import { formatDateTime, formatRelative } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { acquireRealtime, type RealtimeStatus } from '@/lib/realtime';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
@@ -531,7 +532,7 @@ export function ConversationsPage(): React.ReactElement {
                               <span className="font-medium text-ink-2">
                                 {mine ? t('thread.you') : (message.senderName ?? t('details.customer'))}
                               </span>
-                              <span>{formatDateTime(message.createdAt, locale)}</span>
+                              <span><Isolate dir="auto">{formatDateTime(message.createdAt, locale)}</Isolate></span>
                             </div>
                             <p className="mt-1 whitespace-pre-line">{message.body}</p>
                             {(message.attachments?.length ?? 0) > 0 && (
@@ -707,7 +708,7 @@ export function ConversationsPage(): React.ReactElement {
                 </div>
                 <div>
                   <dt className="text-xs text-ink-muted">{t('details.created')}</dt>
-                  <dd className="text-ink">{formatDateTime(thread.createdAt, locale)}</dd>
+                  <dd className="text-ink"><Isolate dir="auto">{formatDateTime(thread.createdAt, locale)}</Isolate></dd>
                 </div>
                 <div>
                   <dt className="text-xs text-ink-muted">{t('details.participants')}</dt>

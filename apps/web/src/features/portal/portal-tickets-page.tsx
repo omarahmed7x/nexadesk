@@ -7,6 +7,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { apiGet, apiRequest } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 
 interface PortalTicket {
@@ -110,8 +111,9 @@ export function PortalTicketsPage(): React.ReactElement {
                   <Link to={`/portal/tickets/${ticket.id}`} className="flex flex-wrap items-center justify-between gap-2 py-3 hover:bg-surface-muted">
                     <div>
                       <p className="text-sm font-medium text-ink">{ticket.subject}</p>
-                      <p className="mt-0.5 text-xs text-ink-muted" dir="ltr">
-                        {ticket.ticketNumber} · {formatDateTime(ticket.lastActivityAt, locale)}
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        <Isolate>{ticket.ticketNumber}</Isolate> ·{' '}
+                        <Isolate dir="auto">{formatDateTime(ticket.lastActivityAt, locale)}</Isolate>
                       </p>
                     </div>
                     <Badge tone={tone(ticket.status)}>{t(`states.${ticket.status}`)}</Badge>

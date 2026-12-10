@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Inbox, ShieldCheck, Sparkles, Timer, Users } from 'lucide-react';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { formatDate } from '@/lib/format';
+import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 import { SystemStatusCard } from './system-status-card';
 
@@ -23,7 +24,7 @@ export function DashboardPage(): React.ReactElement {
           <h1 className="text-2xl font-semibold text-ink">{t('title')}</h1>
           <p className="text-sm text-ink-muted">{t('subtitle')}</p>
         </div>
-        <p className="text-sm text-ink-muted">{formatDate(new Date(), locale)}</p>
+        <p className="text-sm text-ink-muted"><Isolate dir="auto">{formatDate(new Date(), locale)}</Isolate></p>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
