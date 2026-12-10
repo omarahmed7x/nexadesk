@@ -173,6 +173,12 @@ a reconnect stores a message once. Unread counts are kept per member in a read-s
 cleared by `POST /conversations/:id/read`; a closed conversation refuses new messages with
 `CONVERSATION_CLOSED`.
 
+Files on a message live in `message_attachments`, which carries the same row-level security as
+the conversation tables. `POST /conversations/:id/attachments` stores the bytes and returns a file
+id, `POST /conversations/:id/messages` links those ids to the message, and the download route serves
+them back only after the tenant check. A file uploaded in one conversation cannot be linked to a
+message in another: the send answers `ATTACHMENT_NOT_FOUND`.
+
 Live delivery runs over Socket.IO on the `/realtime` namespace (`apps/api/src/gateways/`). A socket
 authenticates with the same access token a request uses, either from the handshake token or the
 session cookie, and every handler runs inside that socket's tenant context, so a socket cannot read

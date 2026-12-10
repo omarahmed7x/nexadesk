@@ -24,6 +24,7 @@ export const TENANT_MODELS = [
   'ConversationParticipant',
   'ConversationMessage',
   'ConversationReadState',
+  'MessageAttachment',
   'Notification'
 ] as const;
 

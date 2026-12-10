@@ -114,6 +114,7 @@ model Organization {
   ticketActivities TicketActivity[]
   ticketCounter TicketCounter?
   ticketAttachments TicketAttachment[]
+  messageAttachments MessageAttachment[]
   ticketTags    TicketTag[]
   ticketTagLinks TicketTagLink[]
   conversations Conversation[]
@@ -409,6 +410,7 @@ model StoredFile {
   ownerUser    User?        @relation("StoredFileOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
   customerAvatars Customer[] @relation("CustomerAvatar")
   ticketAttachments TicketAttachment[]
+  messageAttachments MessageAttachment[]
 
   @@index([organizationId, createdAt])
   @@index([entityType, entityId])
@@ -718,8 +720,9 @@ model ConversationMessage {
   deletedAt           DateTime?                     @map("deleted_at") @db.Timestamptz(6)
   createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  attachments  MessageAttachment[]
 
   @@unique([conversationId, clientMessageId])
   @@index([conversationId, createdAt])
@@ -773,4 +776,20 @@ model Notification {
   @@index([recipientUserId, readAt, createdAt])
   @@index([organizationId, createdAt])
   @@map("notifications")
+}
+
+model MessageAttachment {
+  id                    String   @id @default(uuid()) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  conversationMessageId String   @map("conversation_message_id") @db.Uuid
+  fileId                String   @map("file_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  message      ConversationMessage @relation(fields: [conversationMessageId], references: [id], onDelete: Cascade)
+  file         StoredFile         @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@unique([conversationMessageId, fileId])
+  @@index([fileId])
+  @@map("message_attachments")
 }

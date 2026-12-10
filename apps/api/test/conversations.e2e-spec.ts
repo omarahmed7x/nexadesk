@@ -204,6 +204,48 @@ describe('conversations (e2e)', () => {
     expect(cleared.unreadCount).toBe(0);
   });
 
+  it('attaches a file to a message, serves it back, and refuses a file from another thread', async () => {
+    const conversation = await createConversation(ownerA.accessToken);
+    const other = await createConversation(ownerA.accessToken);
+
+    const upload = await request(server())
+      .post(`/api/v1/conversations/${conversation.id}/attachments`)
+      .set(bearer(ownerA.accessToken))
+      .attach('file', Buffer.from('attachment body'), 'notes.txt')
+      .expect(201);
+    expect(upload.body.fileId).toBeTruthy();
+
+    const sent = await request(server())
+      .post(`/api/v1/conversations/${conversation.id}/messages`)
+      .set(bearer(ownerA.accessToken))
+      .send({ body: 'With a file', fileIds: [upload.body.fileId] })
+      .expect(201);
+    expect(sent.body.message.attachments).toHaveLength(1);
+    expect(sent.body.message.attachments[0].originalName).toBe('notes.txt');
+
+    const listed = await request(server())
+      .get(`/api/v1/conversations/${conversation.id}/messages`)
+      .set(bearer(ownerA.accessToken))
+      .expect(200);
+    const row = (listed.body.items as Array<{ id: string; attachments: { id: string }[] }>).find(
+      (item) => item.id === sent.body.message.id
+    );
+    expect(row?.attachments).toHaveLength(1);
+
+    const attachmentId = row?.attachments[0]?.id as string;
+    const download = await request(server())
+      .get(`/api/v1/conversations/${conversation.id}/attachments/${attachmentId}/download`)
+      .set(bearer(ownerA.accessToken))
+      .expect(200);
+    expect(download.text).toBe('attachment body');
+
+    await request(server())
+      .post(`/api/v1/conversations/${other.id}/messages`)
+      .set(bearer(ownerA.accessToken))
+      .send({ body: 'Borrowed file', fileIds: [upload.body.fileId] })
+      .expect(404);
+  });
+
   it('links a conversation to a ticket and refuses a customer that does not match it', async () => {
     const linked = await createConversation(ownerA.accessToken, { ticketId });
     const detail = await request(server())

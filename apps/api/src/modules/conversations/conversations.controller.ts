@@ -1,4 +1,19 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentTenant } from '../../common/decorators/current-user.decorator';
@@ -9,7 +24,8 @@ import {
   ConversationsService,
   type ConversationDetail,
   type ConversationList,
-  type ConversationMessageRow
+  type ConversationMessageRow,
+  type MessageAttachmentRow
 } from './conversations.service';
 
 const listQuerySchema = z.object({
@@ -32,11 +48,13 @@ const messageQuerySchema = z.object({
 const sendSchema = z.object({
   body: z.string().trim().min(1).max(20000),
   clientMessageId: z.string().trim().min(1).max(80).nullish(),
-  messageType: z.enum(['text', 'system']).optional()
+  messageType: z.enum(['text', 'system']).optional(),
+  fileIds: z.array(z.string().uuid()).max(10).optional()
 });
 const readSchema = z.object({ lastMessageId: z.string().uuid().nullish() });
 const assignSchema = z.object({ membershipId: z.string().uuid().nullable() });
 const idSchema = z.object({ id: z.string().uuid() });
+const attachmentParamsSchema = z.object({ id: z.string().uuid(), attachmentId: z.string().uuid() });
 
 @ApiTags('conversations')
 @Controller('conversations')
@@ -80,6 +98,40 @@ export class ConversationsController {
     @Query(new ZodValidationPipe(messageQuerySchema)) query: { limit: number; before?: string }
   ): Promise<{ items: ConversationMessageRow[]; hasMore: boolean }> {
     return this.conversations.messages(tenant, params.id, query);
+  }
+
+  @Post(':id/attachments')
+  @HttpCode(201)
+  @RequirePermissions('conversations.create')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15 * 1024 * 1024 } }))
+  uploadAttachment(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(idSchema)) params: { id: string },
+    @UploadedFile() file: { originalname: string; mimetype: string; buffer: Buffer } | undefined
+  ): Promise<MessageAttachmentRow & { fileId: string }> {
+    if (!file) {
+      throw new BadRequestException({ code: 'FILE_REQUIRED', message: 'Attach a file under the field named file' });
+    }
+    return this.conversations.uploadAttachment(tenant, params.id, {
+      originalName: file.originalname,
+      mimeType: file.mimetype || 'application/octet-stream',
+      body: file.buffer
+    });
+  }
+
+  @Get(':id/attachments/:attachmentId/download')
+  @RequirePermissions('conversations.view')
+  async downloadAttachment(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(attachmentParamsSchema)) params: { id: string; attachmentId: string },
+    @Res({ passthrough: true }) response: Response
+  ): Promise<StreamableFile> {
+    const file = await this.conversations.readAttachment(tenant, params.id, params.attachmentId);
+    response.set({
+      'content-type': file.mimeType,
+      'content-disposition': `attachment; filename="${encodeURIComponent(file.name)}"`
+    });
+    return new StreamableFile(file.body);
   }
 
   @Post(':id/messages')

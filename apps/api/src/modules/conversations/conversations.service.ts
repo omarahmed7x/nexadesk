@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { RealtimePublisher } from '../../gateways/realtime-publisher';
+import { StorageService } from '../storage/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
 export interface ConversationRow {
@@ -29,6 +30,14 @@ export interface ConversationList {
   unreadTotal: number;
 }
 
+export interface MessageAttachmentRow {
+  id: string;
+  fileId: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
 export interface ConversationMessageRow {
   id: string;
   senderType: string;
@@ -39,6 +48,7 @@ export interface ConversationMessageRow {
   clientMessageId: string | null;
   createdAt: Date;
   editedAt: Date | null;
+  attachments: MessageAttachmentRow[];
 }
 
 export interface ConversationDetail extends ConversationRow {
@@ -56,6 +66,8 @@ export interface SendMessageInput {
   body: string;
   clientMessageId?: string | null;
   messageType?: 'text' | 'system';
+  /** Files uploaded through `uploadAttachment` in the same conversation. */
+  fileIds?: string[];
 }
 
 const preview = (body: string): string => (body.length > 120 ? `${body.slice(0, 117)}…` : body);
@@ -65,8 +77,50 @@ export class ConversationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
-    private readonly publisher: RealtimePublisher
+    private readonly publisher: RealtimePublisher,
+    private readonly storage: StorageService
   ) {}
+
+  /**
+   * Files are stored first and linked to a message afterwards, so a failed send leaves the
+   * bytes in storage but never a half-attached message. Only a file uploaded against this
+   * conversation can be linked, which is what stops a file id from another thread being used.
+   */
+  async uploadAttachment(
+    tenant: TenantContext,
+    conversationId: string,
+    file: { originalName: string; mimeType: string; body: Buffer }
+  ): Promise<MessageAttachmentRow & { fileId: string }> {
+    await this.assertConversation(tenant, conversationId);
+    const extension = /\.([A-Za-z0-9]{1,8})$/.exec(file.originalName)?.[0] ?? '';
+    const stored = await this.storage.put(tenant.organizationId, file.body, extension);
+    const storedFile = await this.prisma.withTenantTransaction(tenant, (tx) =>
+      tx.storedFile.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ownerUserId: tenant.userId || null,
+          storageDriver: stored.driver,
+          storageKey: stored.key,
+          originalName: file.originalName,
+          mimeType: file.mimeType,
+          sizeBytes: BigInt(stored.sizeBytes),
+          checksumSha256: stored.checksumSha256,
+          visibility: 'organization',
+          scanStatus: 'skipped',
+          status: 'stored',
+          entityType: 'conversation',
+          entityId: conversationId
+        }
+      })
+    );
+    return {
+      id: storedFile.id,
+      fileId: storedFile.id,
+      originalName: storedFile.originalName,
+      mimeType: storedFile.mimeType,
+      sizeBytes: Number(storedFile.sizeBytes)
+    };
+  }
 
   /**
    * The list carries the current user's unread count, which lives on their own read-state
@@ -278,8 +332,30 @@ export class ConversationsService {
     });
     const hasMore = rows.length > query.limit;
     const page = rows.slice(0, query.limit).reverse();
-    const items = await Promise.all(page.map((row) => this.toMessageRow(row)));
+    const attachments = await this.attachmentsFor(page.map((row) => row.id));
+    const items = await Promise.all(page.map((row) => this.toMessageRow(row, attachments.get(row.id) ?? [])));
     return { items, hasMore };
+  }
+
+  /** The bytes are read only after the tenant check and only for a file linked to this thread. */
+  async readAttachment(
+    tenant: TenantContext,
+    conversationId: string,
+    attachmentId: string
+  ): Promise<{ name: string; mimeType: string; body: Buffer }> {
+    await this.assertConversation(tenant, conversationId);
+    const row = await this.prisma.scoped.messageAttachment.findFirst({
+      where: { id: attachmentId, organizationId: tenant.organizationId, message: { conversationId } },
+      include: { file: true }
+    });
+    if (!row || row.file.deletedAt) {
+      throw new NotFoundException({ code: 'ATTACHMENT_NOT_FOUND', message: 'Attachment not found' });
+    }
+    return {
+      name: row.file.originalName,
+      mimeType: row.file.mimeType,
+      body: await this.storage.get(row.file.storageKey)
+    };
   }
 
   /**
@@ -318,6 +394,29 @@ export class ConversationsService {
       }
     });
 
+    if (input.fileIds?.length) {
+      const files = await this.prisma.scoped.storedFile.findMany({
+        where: {
+          id: { in: input.fileIds },
+          organizationId: tenant.organizationId,
+          entityType: 'conversation',
+          entityId: conversationId,
+          deletedAt: null
+        },
+        select: { id: true }
+      });
+      if (files.length !== input.fileIds.length) {
+        throw new NotFoundException({ code: 'ATTACHMENT_NOT_FOUND', message: 'One of the files is not in this conversation' });
+      }
+      await this.prisma.scoped.messageAttachment.createMany({
+        data: files.map((file) => ({
+          organizationId: tenant.organizationId,
+          conversationMessageId: created.id,
+          fileId: file.id
+        }))
+      });
+    }
+
     await this.prisma.scoped.conversation.update({
       where: { id: conversationId },
       data: { lastMessageAt: created.createdAt }
@@ -329,7 +428,8 @@ export class ConversationsService {
       data: { unreadCount: { increment: 1 } }
     });
 
-    const message = await this.toMessageRow(created);
+    const attachments = await this.attachmentsFor([created.id]);
+    const message = await this.toMessageRow(created, attachments.get(created.id) ?? []);
     // Publishing here, not in the socket handler, is what makes a message written over REST
     // reach open screens too. The gateway used to emit it, so a REST write was silent.
     this.publisher.toConversation(conversationId, 'message:new', {
@@ -500,6 +600,28 @@ export class ConversationsService {
     return customer?.fullName ?? null;
   }
 
+  private async attachmentsFor(messageIds: string[]): Promise<Map<string, MessageAttachmentRow[]>> {
+    if (messageIds.length === 0) return new Map();
+    const rows = await this.prisma.scoped.messageAttachment.findMany({
+      where: { conversationMessageId: { in: messageIds } },
+      include: { file: true },
+      orderBy: { createdAt: 'asc' }
+    });
+    const grouped = new Map<string, MessageAttachmentRow[]>();
+    for (const row of rows) {
+      const list = grouped.get(row.conversationMessageId) ?? [];
+      list.push({
+        id: row.id,
+        fileId: row.fileId,
+        originalName: row.file.originalName,
+        mimeType: row.file.mimeType,
+        sizeBytes: Number(row.file.sizeBytes)
+      });
+      grouped.set(row.conversationMessageId, list);
+    }
+    return grouped;
+  }
+
   private async toMessageRow(row: {
     id: string;
     senderType: string;
@@ -510,7 +632,7 @@ export class ConversationsService {
     clientMessageId: string | null;
     createdAt: Date;
     editedAt: Date | null;
-  }): Promise<ConversationMessageRow> {
+  }, attachments: MessageAttachmentRow[] = []): Promise<ConversationMessageRow> {
     const senderName =
       row.senderType === 'membership' && row.senderMembershipId
         ? await this.membershipName(row.senderMembershipId)
@@ -526,7 +648,8 @@ export class ConversationsService {
       messageType: row.messageType,
       clientMessageId: row.clientMessageId,
       createdAt: row.createdAt,
-      editedAt: row.editedAt
+      editedAt: row.editedAt,
+      attachments
     };
   }
 }
