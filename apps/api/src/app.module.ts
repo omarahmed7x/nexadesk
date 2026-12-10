@@ -25,6 +25,7 @@ import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
+import { BillingModule } from './modules/billing/billing.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor';
 import { redactUrl } from './common/logging/redact-url';
@@ -71,6 +72,7 @@ import { redactUrl } from './common/logging/redact-url';
     DashboardModule,
     KnowledgeModule,
     ReportsModule,
+    BillingModule,
     RolesModule,
     InvitationsModule,
     CustomersModule,

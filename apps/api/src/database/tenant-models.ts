@@ -38,6 +38,11 @@ export const TENANT_MODELS = [
   'ArticleTranslation',
   'ArticleFeedback',
   'KnowledgeTag',
+  'Subscription',
+  'SubscriptionEvent',
+  'Invoice',
+  'InvoiceLineItem',
+  'PaymentTransaction',
   'KnowledgeArticleTag'
 ] as const;
 

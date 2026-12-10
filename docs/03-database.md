@@ -328,6 +328,10 @@ erDiagram
 | `stored_files` | `organization_id`, `owner_user_id`, `storage_driver`, `storage_key`, `original_name`, `mime_type`, `size_bytes`, `checksum_sha256`, `visibility`, `scan_status`, `status`, `entity_type`, `entity_id`, `deleted_at` | `unique(storage_key)` | `(organization_id, created_at desc)`, `(entity_type, entity_id)`, `(status)` | `owner_user_id` SET NULL. حذف: ناعم ثم حذف فعلي للبايتات بعد ٣٠ يومًا | دائم للبيانات الوصفية |
 | `file_scan_results` ✚ | `file_id`, `provider`, `status`, `threat_name`, `scanned_at`, `raw jsonb` | `unique(file_id, provider)` | `(status)` | CASCADE من الملف | سنة |
 
+### 4.9.1 حالة التنفيذ
+
+> **منفذ** في migration `20261211030000_billing`: الجداول السبعة موجودة (`subscription_plans`, `plan_features`, `subscriptions`, `subscription_events`, `invoices`, `invoice_line_items`, `payment_transactions`)، والخمسة اللي عليها `organization_id` عليهم RLS ومسجلين في `tenant-models.ts`. إضافة على المستند: `invoice_line_items` أخد `organization_id` كمان (زي `message_attachments`) عشان السياسة تبقى على العمود نفسه مش على استعلام فرعي على الفاتورة. أرقام الفواتير بتتولد من `invoice_number_seq` (migration `20261211040000_invoice_number_seq`) لأن العدّاد على عدد الصفوف كان بيعمل تصادم على `unique(number)` بين مؤسستين. الخطة الافتراضية بتتسجل في الـseed (٤ خطط: starter/growth/scale/enterprise) ودي صفوف منصة مش بيانات ديمو.
+
 ### 4.10 جداول مساندة — ٣ جداول
 
 | الجدول | الحقول الأساسية | المفاتيح والقيود | الفهارس | العلاقات وسياسة الحذف | الاحتفاظ |

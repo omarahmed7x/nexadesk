@@ -107,3 +107,4 @@ pnpm --filter @nexadesk/api test:e2e    # عزل وصلاحيات وRLS
 | ٩ ديسمبر ٢٠٢٦ | `20261209200050_conversations` | `conversations`, `conversation_participants`, `conversation_messages`, `conversation_read_states` بنفس القاعدة، ومعاهم فهرسين فريدين جزئيين للمشاركين (عضو واحد لكل محادثة، وعميل واحد) |
 | ١٠ ديسمبر ٢٠٢٦ | `20261210071518_notifications` | `notifications` بنفس القاعدة، وعمولة الاحتفاظ ٩٠ يومًا في عمود `expires_at` |
 | ١٠ ديسمبر ٢٠٢٦ | `20261210094500_message_attachments` | `message_attachments` (مرفقات رسائل المحادثة) بنفس سياسة المحادثات، والفهرس الفريد على (الرسالة، الملف) |
+| ١١ ديسمبر ٢٠٢٦ | `20261211030000_billing` | `subscriptions`, `subscription_events`, `invoices`, `invoice_line_items`, `payment_transactions` بنفس القاعدة. `subscription_plans` و`plan_features` جداول منصة (بدون `organization_id`) فمالهاش RLS، والصلاحية عليها `SELECT` للـapp role بس |
