@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
+import { RealtimePublisher } from '../../gateways/realtime-publisher';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export interface ConversationRow {
   id: string;
@@ -60,7 +62,11 @@ const preview = (body: string): string => (body.length > 120 ? `${body.slice(0, 
 
 @Injectable()
 export class ConversationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly publisher: RealtimePublisher
+  ) {}
 
   /**
    * The list carries the current user's unread count, which lives on their own read-state
@@ -323,7 +329,9 @@ export class ConversationsService {
       data: { unreadCount: { increment: 1 } }
     });
 
-    return { message: await this.toMessageRow(created), duplicate: false };
+    const message = await this.toMessageRow(created);
+    await this.notifyRecipients(tenant, conversationId, message);
+    return { message, duplicate: false };
   }
 
   async markRead(
@@ -401,6 +409,61 @@ export class ConversationsService {
     });
     if (!conversation) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'Conversation not found' });
     return conversation;
+  }
+
+  /**
+   * Everyone who takes part in the thread hears about a new message, except the sender.
+   * The notification is stored for each of them and pushed to their open sockets.
+   */
+  private async notifyRecipients(
+    tenant: TenantContext,
+    conversationId: string,
+    message: ConversationMessageRow
+  ): Promise<void> {
+    const participants = await this.prisma.scoped.conversationParticipant.findMany({
+      where: { conversationId, participantType: 'membership' },
+      select: { membershipId: true }
+    });
+    const conversation = await this.prisma.scoped.conversation.findFirst({
+      where: { id: conversationId },
+      select: { assignedMembershipId: true, subject: true, customer: { select: { fullName: true } } }
+    });
+    const membershipIds = new Set(
+      [...participants.map((row) => row.membershipId), conversation?.assignedMembershipId ?? null].filter(
+        (value): value is string => Boolean(value)
+      )
+    );
+    const memberships =
+      membershipIds.size > 0
+        ? await this.prisma.scoped.membership.findMany({
+            where: { id: { in: [...membershipIds] } },
+            select: { userId: true }
+          })
+        : [];
+    // A member who has opened the thread before counts as taking part in it, even if they
+    // were never added as a participant: their read-state row is the proof they follow it.
+    const readers = await this.prisma.scoped.conversationReadState.findMany({
+      where: { conversationId },
+      select: { userId: true }
+    });
+    const recipientUserIds = [...memberships.map((row) => row.userId), ...readers.map((row) => row.userId)];
+    if (recipientUserIds.length === 0) return;
+
+    const created = await this.notifications.create(tenant, {
+      recipientUserIds,
+      type: 'conversation_message',
+      titleKey: 'notifications.conversationMessage',
+      bodyParams: {
+        customer: conversation?.customer?.fullName ?? '',
+        subject: conversation?.subject ?? '',
+        preview: message.body.slice(0, 120)
+      },
+      entityType: 'conversation',
+      entityId: conversationId
+    });
+    for (const item of created) {
+      this.publisher.toUser(item.userId, 'notification:new', item.row);
+    }
   }
 
   /** Used by the realtime gateway to label a typing indicator with a real name. */

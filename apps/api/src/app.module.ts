@@ -17,6 +17,8 @@ import { DepartmentsModule } from './modules/departments/departments.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { RealtimeModule } from './gateways/realtime.module';
+import { RealtimePublisherModule } from './gateways/realtime-publisher.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { MailModule } from './modules/mail/mail.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
@@ -57,6 +59,8 @@ import { TenantContextInterceptor } from './common/interceptors/tenant-context.i
     DepartmentsModule,
     TicketsModule,
     ConversationsModule,
+    RealtimePublisherModule,
+    NotificationsModule,
     RealtimeModule
   ],
   providers: [

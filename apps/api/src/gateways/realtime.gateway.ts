@@ -13,6 +13,7 @@ import { runWithTenant, type TenantContext } from '../database/tenant-context';
 import { AccessContextService } from '../modules/auth/access-context.service';
 import { ACCESS_COOKIE } from '../modules/auth/guards/jwt-auth.guard';
 import { ConversationsService } from '../modules/conversations/conversations.service';
+import { RealtimePublisher } from './realtime-publisher';
 
 interface SocketData {
   tenant?: TenantContext;
@@ -50,8 +51,14 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
   constructor(
     private readonly access: AccessContextService,
-    private readonly conversations: ConversationsService
+    private readonly conversations: ConversationsService,
+    private readonly publisher: RealtimePublisher
   ) {}
+
+  /** Hand the socket server to the publisher so services can push to a member's sockets. */
+  afterInit(server: Server): void {
+    this.publisher.attach(server);
+  }
 
   async handleConnection(socket: Socket): Promise<void> {
     const auth = socket.handshake.auth as { token?: string } | undefined;
