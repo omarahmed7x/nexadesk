@@ -60,14 +60,12 @@ export function SlaPoliciesPage(): React.ReactElement {
                   {(policies.data ?? []).map((row) => (
                     <tr key={row.id}>
                       <td className="py-2 text-ink">
-                        <Link to={`/sla/${row.id}`} className="text-primary-600 hover:underline">
-                          {row.name}
-                        </Link>
-                        {row.isDefault && (
-                          <span className="ms-2">
-                            <Badge tone="neutral">{t('policies.isDefault')}</Badge>
-                          </span>
-                        )}
+                        <span className="flex items-center gap-2">
+                          <Link to={`/sla/${row.id}`} className="text-primary-600 hover:underline">
+                            {row.name}
+                          </Link>
+                          {row.isDefault && <Badge tone="neutral">{t('policies.isDefault')}</Badge>}
+                        </span>
                       </td>
                       <td className="py-2 text-ink-2">{t(`tickets:priority.${row.priority}`, row.priority)}</td>
                       <td className="py-2 text-ink-2">{readableMinutes(row.firstResponseMinutes, t)}</td>

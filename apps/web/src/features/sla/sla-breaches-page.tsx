@@ -12,7 +12,8 @@ import { useUiStore } from '@/stores/ui.store';
 
 interface SlaBreachRow {
   id: string;
-  ticketId: string;
+  /** Null when the ticket was deleted: the breach stays in the log but is not a link. */
+  ticketId: string | null;
   ticketNumber: string;
   subject: string;
   breachType: string;
@@ -85,9 +86,15 @@ export function SlaBreachesPage(): React.ReactElement {
                   {(breaches.data ?? []).map((row) => (
                     <tr key={row.id}>
                       <td className="py-2">
-                        <Link to={`/tickets/${row.ticketId}`} className="text-primary-600 hover:underline">
-                          <Isolate>{row.ticketNumber}</Isolate>
-                        </Link>
+                        {row.ticketId === null ? (
+                          <span className="text-ink-muted">
+                            <Isolate>{row.ticketNumber}</Isolate>
+                          </span>
+                        ) : (
+                          <Link to={`/tickets/${row.ticketId}`} className="text-primary-600 hover:underline">
+                            <Isolate>{row.ticketNumber}</Isolate>
+                          </Link>
+                        )}
                         <span className="ms-2 text-ink-2">{row.subject}</span>
                       </td>
                       <td className="py-2">
