@@ -41,6 +41,17 @@ export interface BusinessHoursView {
   isDefault: boolean;
 }
 
+export interface SlaPolicyRow {
+  id: string;
+  name: string;
+  priority: string;
+  firstResponseMinutes: number;
+  resolutionMinutes: number;
+  pauseOnPending: boolean;
+  isActive: boolean;
+  isDefault: boolean;
+}
+
 export interface HolidayRow {
   id: string;
   date: Date;
@@ -240,6 +251,81 @@ export class SlaService {
       pausedAt: row.pausedAt,
       totalPausedSeconds: row.totalPausedSeconds,
       state: row.state
+    };
+  }
+
+  /** The policy list the SLA screens read (docs/09-ui-spec.md §11). */
+  async listPolicies(tenant: TenantContext): Promise<SlaPolicyRow[]> {
+    const rows = await this.prisma.scoped.slaPolicy.findMany({
+      where: { organizationId: tenant.organizationId },
+      orderBy: [{ isDefault: 'desc' }, { priority: 'asc' }]
+    });
+    return rows.map((row) => this.toPolicyRow(row));
+  }
+
+  async getPolicy(tenant: TenantContext, policyId: string): Promise<SlaPolicyRow> {
+    const row = await this.prisma.scoped.slaPolicy.findFirst({
+      where: { id: policyId, organizationId: tenant.organizationId }
+    });
+    if (!row) throw new NotFoundException({ code: 'SLA_POLICY_NOT_FOUND', message: 'Policy not found' });
+    return this.toPolicyRow(row);
+  }
+
+  /**
+   * Editing a target re-plans the open tickets on the policy, because their deadlines were
+   * computed from the old numbers. The same rule as a calendar change (SLA-T10).
+   */
+  async updatePolicy(
+    tenant: TenantContext,
+    policyId: string,
+    input: {
+      name?: string;
+      firstResponseMinutes?: number;
+      resolutionMinutes?: number;
+      pauseOnPending?: boolean;
+      isActive?: boolean;
+    }
+  ): Promise<SlaPolicyRow> {
+    const existing = await this.prisma.scoped.slaPolicy.findFirst({
+      where: { id: policyId, organizationId: tenant.organizationId }
+    });
+    if (!existing) throw new NotFoundException({ code: 'SLA_POLICY_NOT_FOUND', message: 'Policy not found' });
+
+    const row = await this.prisma.scoped.slaPolicy.update({
+      where: { id: policyId },
+      data: {
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(input.firstResponseMinutes === undefined ? {} : { firstResponseMinutes: input.firstResponseMinutes }),
+        ...(input.resolutionMinutes === undefined ? {} : { resolutionMinutes: input.resolutionMinutes }),
+        ...(input.pauseOnPending === undefined ? {} : { pauseOnPending: input.pauseOnPending }),
+        ...(input.isActive === undefined ? {} : { isActive: input.isActive })
+      }
+    });
+    const targetsChanged =
+      input.firstResponseMinutes !== undefined || input.resolutionMinutes !== undefined;
+    if (targetsChanged) await this.recomputeOpenTickets(tenant, policyId);
+    return this.toPolicyRow(row);
+  }
+
+  private toPolicyRow(row: {
+    id: string;
+    name: string;
+    priority: string;
+    firstResponseMinutes: number;
+    resolutionMinutes: number;
+    pauseOnPending: boolean;
+    isActive: boolean;
+    isDefault: boolean;
+  }): SlaPolicyRow {
+    return {
+      id: row.id,
+      name: row.name,
+      priority: row.priority,
+      firstResponseMinutes: row.firstResponseMinutes,
+      resolutionMinutes: row.resolutionMinutes,
+      pauseOnPending: row.pauseOnPending,
+      isActive: row.isActive,
+      isDefault: row.isDefault
     };
   }
 

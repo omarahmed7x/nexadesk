@@ -1,15 +1,24 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentTenant } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import type { TenantContext } from '../../database/tenant-context';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { SlaService, type BusinessHoursView, type HolidayRow, type SlaBreachRow } from './sla.service';
+import { SlaService, type BusinessHoursView, type HolidayRow, type SlaBreachRow, type SlaPolicyRow } from './sla.service';
 import { SlaSweepService, type SweepResult } from './sla-sweep.service';
 
 const policyParamsSchema = z.object({ id: z.string().uuid() });
 const holidayParamsSchema = z.object({ id: z.string().uuid(), holidayId: z.string().uuid() });
+const policyUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100).optional(),
+    firstResponseMinutes: z.number().int().min(1).max(20160).optional(),
+    resolutionMinutes: z.number().int().min(1).max(20160).optional(),
+    pauseOnPending: z.boolean().optional(),
+    isActive: z.boolean().optional()
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: 'Nothing to change' });
 const windowSchema = z.object({
   startMinute: z.number().int().min(0).max(1440),
   endMinute: z.number().int().min(0).max(1440)
@@ -48,6 +57,39 @@ export class SlaController {
   @RequirePermissions('tickets.update')
   run(@CurrentTenant() tenant: TenantContext): Promise<SweepResult> {
     return this.sweep.sweepOrganization(tenant, new Date());
+  }
+
+  /** Every SLA policy in the organization, which is the table the SLA screen shows. */
+  @Get('policies')
+  @RequirePermissions('sla.view')
+  policies(@CurrentTenant() tenant: TenantContext): Promise<SlaPolicyRow[]> {
+    return this.sla.listPolicies(tenant);
+  }
+
+  @Get('policies/:id')
+  @RequirePermissions('sla.view')
+  policy(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(policyParamsSchema)) params: { id: string }
+  ): Promise<SlaPolicyRow> {
+    return this.sla.getPolicy(tenant, params.id);
+  }
+
+  /** Editing the targets re-plans the open tickets on the policy. */
+  @Patch('policies/:id')
+  @RequirePermissions('sla.manage')
+  updatePolicy(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(policyParamsSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(policyUpdateSchema)) body: {
+      name?: string;
+      firstResponseMinutes?: number;
+      resolutionMinutes?: number;
+      pauseOnPending?: boolean;
+      isActive?: boolean;
+    }
+  ): Promise<SlaPolicyRow> {
+    return this.sla.updatePolicy(tenant, params.id, body);
   }
 
   /** The working calendar a policy counts in, or the every-minute default it is using today. */
