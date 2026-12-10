@@ -118,9 +118,33 @@ Resend بيسمح بالإرسال من `onboarding@resend.dev` لحساب صا�
 و`last_error` = `resend 401: API key is invalid`، والتوكن مش موجود في اللوج ولا مرة.
 ده بيثبت الطابور والعامل وتحويل الحالة والتنقيح. اللي لسه محتاج المفتاح الحقيقي هو التسليم نفسه.
 
-## 9. اللي لسه مش موجود
+## 9. إشعارات التسليم من Resend (webhooks)
 
-- الـwebhooks من Resend (delivered / bounced / complained) — الحالة دلوقتي `sent` معناها
-  إن المزوّد قبل الرسالة، مش إنها وصلت للصندوق. الويب هوك هو الخطوة اللي بعد كده.
+`sent` معناها إن Resend قبل الرسالة، مش إنها وصلت. الوصول بييجي من webhook:
+
+| الحدث | الحالة في `email_deliveries` |
+|---|---|
+| `email.delivered` | `delivered` + `delivered_at` |
+| `email.bounced` | `bounced` + `bounced_at` |
+| `email.complained` | `complained` |
+| أي حدث تاني (opened/clicked/delivery_delayed) | يتأكد بـ200 ومفيش تغيير |
+
+**المسار:** `POST /api/v1/webhooks/resend`، عام بالضرورة لأن Resend ملهاش session، فالتوقيع هو
+الحارس الوحيد:
+
+1. التوقيع زي Svix: HMAC-SHA256 على `svix-id.svix-timestamp.raw-body`، والسر في `RESEND_WEBHOOK_SECRET`
+   (بيبدأ بـ`whsec_`). المقارنة بـ`timingSafeEqual`، ونافذة ٥ دقايق بس، فالطلب الملتقط ما ينفعش يتعاد.
+2. الجسم بيتقرأ خام قبل أي JSON parser، لأن إعادة التسلسل بتغيّر البايتات والتوقيع ما يطابقش.
+3. لو `RESEND_WEBHOOK_SECRET` مش متظبط، الـendpoint بيرفض كل حاجة (503) بدل ما يثق في أي حد بينادي.
+4. الطلب ملوش tenant، والجدول تحت RLS، فالبحث عن الصف بيمشي على دالة ضيقة
+   `email_delivery_by_provider_id(text)` بترجع `id` و`organization_id` بس، وبعدها التحديث جوه
+   `withTenantTransaction`. مفيش أي بيانات من الـpayload بتتخزن غير الحالة والوقت.
+
+**متجرب فعليًا:** طلب موقّع بـ`email.delivered` رجع 200 و`applied: true` والصف بقى `delivered`
+و`delivered_at` اتسجل؛ ونفس الطلب بجسم متغيّر رجع 401 والصف ما اتغيرش.
+
+## 10. اللي لسه مش موجود
+
 - إعادة إرسال يدوية من الواجهة لفشل نهائي — دلوقتي الحالة باينة في الداتابيز، والإعادة من
   زر "إرسال دعوة جديدة" اللي موجود.
+- شاشة للفريق تشوف حالات التسليم — الجدول موجود ومفهرس، مفيش واجهة عليه لسه.

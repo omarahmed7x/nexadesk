@@ -23,7 +23,9 @@ export const envSchema = z.object({
   RESEND_API_KEY: z.string().min(1).optional(),
   MAIL_FROM: z.string().min(3).optional(),
   MAIL_REPLY_TO: z.string().optional(),
-  MAIL_WORKER_ENABLED: z.enum(['true', 'false']).default('true')
+  MAIL_WORKER_ENABLED: z.enum(['true', 'false']).default('true'),
+  /** Resend webhook signing secret (whsec_...). Without it the webhook endpoint refuses events. */
+  RESEND_WEBHOOK_SECRET: z.string().min(1).optional()
 }).superRefine((env, ctx) => {
   // The log driver writes the whole message body, and every one of those bodies carries a
   // single-use link (verify email, invite, reset). That is a credential, and production logs

@@ -356,6 +356,9 @@ enum EmailDeliveryStatus {
   queued
   sending
   sent
+  delivered
+  bounced
+  complained
   failed
   abandoned
 }
@@ -376,6 +379,8 @@ model EmailDelivery {
   providerMessageId String?             @map("provider_message_id")
   lastError         String?             @map("last_error")
   sentAt            DateTime?           @map("sent_at") @db.Timestamptz(6)
+  deliveredAt       DateTime?           @map("delivered_at") @db.Timestamptz(6)
+  bouncedAt         DateTime?           @map("bounced_at") @db.Timestamptz(6)
   failedAt          DateTime?           @map("failed_at") @db.Timestamptz(6)
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
