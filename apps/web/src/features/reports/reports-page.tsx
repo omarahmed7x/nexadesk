@@ -104,11 +104,11 @@ export function ReportsPage(): React.ReactElement {
           <label className="text-xs text-ink-muted" htmlFor="report-from">
             {t('range.from')}
           </label>
-          <input id="report-from" type="date" className={inputClass} value={from} onChange={(event) => setFrom(event.target.value)} />
+          <input id="report-from" type="date" lang={locale} className={inputClass} value={from} onChange={(event) => setFrom(event.target.value)} />
           <label className="text-xs text-ink-muted" htmlFor="report-to">
             {t('range.to')}
           </label>
-          <input id="report-to" type="date" className={inputClass} value={to} onChange={(event) => setTo(event.target.value)} />
+          <input id="report-to" type="date" lang={locale} className={inputClass} value={to} onChange={(event) => setTo(event.target.value)} />
         </span>
       </div>
 
