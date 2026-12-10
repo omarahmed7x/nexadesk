@@ -41,7 +41,8 @@
     "you": "You",
     "team": "Team",
     "created": "Ticket opened.",
-    "conversation": "Conversation"
+    "conversation": "Conversation",
+    "unread": "New"
   },
   "profile": {
     "title": "My details",

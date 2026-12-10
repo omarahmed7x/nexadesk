@@ -46,15 +46,34 @@ export class PortalTicketsService {
       orderBy: { lastActivityAt: 'desc' },
       take: 100
     });
-    return rows.map((row) => ({
-      id: row.id,
-      ticketNumber: row.ticketNumber,
-      subject: row.subject,
-      status: row.status,
-      createdAt: row.createdAt,
-      lastActivityAt: row.lastActivityAt,
-      unread: false
-    }));
+    // One extra query for the whole page: the newest team message per ticket, which is what the
+    // customer has to have seen for the ticket to stop counting as unread.
+    const latestTeam = rows.length
+      ? await this.prisma.scoped.ticketMessage.groupBy({
+          by: ['ticketId'],
+          where: {
+            ticketId: { in: rows.map((row) => row.id) },
+            isInternal: false,
+            deletedAt: null,
+            authorType: { not: 'customer' }
+          },
+          _max: { createdAt: true }
+        })
+      : [];
+    const newest = new Map(latestTeam.map((row) => [row.ticketId, row._max.createdAt]));
+    return rows.map((row) => {
+      const newestTeamMessage = newest.get(row.id) ?? null;
+      const seenAt = row.customerLastReadAt ?? row.createdAt;
+      return {
+        id: row.id,
+        ticketNumber: row.ticketNumber,
+        subject: row.subject,
+        status: row.status,
+        createdAt: row.createdAt,
+        lastActivityAt: row.lastActivityAt,
+        unread: newestTeamMessage !== null && newestTeamMessage.getTime() > seenAt.getTime()
+      };
+    });
   }
 
   async get(tenant: TenantContext, ticketId: string): Promise<PortalTicketDetail> {
@@ -69,6 +88,19 @@ export class PortalTicketsService {
       orderBy: { createdAt: 'asc' },
       take: 500
     });
+
+    // Opening the ticket is reading it. Only write when there was something the customer had
+    // not seen, so a plain view of a quiet ticket costs no write.
+    const seenAt = ticket.customerLastReadAt ?? ticket.createdAt;
+    const newestTeamMessage = messages
+      .filter((message) => message.authorType !== 'customer')
+      .reduce<Date | null>((latest, message) => (latest === null || message.createdAt > latest ? message.createdAt : latest), null);
+    if (newestTeamMessage !== null && newestTeamMessage.getTime() > seenAt.getTime()) {
+      await this.prisma.scoped.ticket.update({
+        where: { id: ticket.id },
+        data: { customerLastReadAt: new Date() }
+      });
+    }
 
     return {
       id: ticket.id,

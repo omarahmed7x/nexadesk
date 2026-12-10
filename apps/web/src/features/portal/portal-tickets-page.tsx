@@ -17,6 +17,7 @@ interface PortalTicket {
   status: string;
   createdAt: string;
   lastActivityAt: string;
+  unread: boolean;
 }
 
 const tone = (status: string): 'success' | 'warning' | 'danger' | 'neutral' =>
@@ -109,12 +110,25 @@ export function PortalTicketsPage(): React.ReactElement {
               {tickets.map((ticket) => (
                 <li key={ticket.id}>
                   <Link to={`/portal/tickets/${ticket.id}`} className="flex flex-wrap items-center justify-between gap-2 py-3 hover:bg-surface-muted">
-                    <div>
-                      <p className="text-sm font-medium text-ink">{ticket.subject}</p>
-                      <p className="mt-0.5 text-xs text-ink-muted">
-                        <Isolate>{ticket.ticketNumber}</Isolate> ·{' '}
-                        <Isolate dir="auto">{formatDateTime(ticket.lastActivityAt, locale)}</Isolate>
-                      </p>
+                    <div className="flex items-start gap-2">
+                      <span
+                        aria-hidden={!ticket.unread}
+                        className={
+                          ticket.unread
+                            ? 'mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary-500'
+                            : 'mt-1.5 h-2 w-2 shrink-0 rounded-full bg-transparent'
+                        }
+                      />
+                      <div>
+                        <p className={ticket.unread ? 'text-sm font-semibold text-ink' : 'text-sm font-medium text-ink'}>
+                          {ticket.subject}
+                          {ticket.unread && <span className="sr-only"> — {t('tickets.unread')}</span>}
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                          <Isolate>{ticket.ticketNumber}</Isolate> ·{' '}
+                          <Isolate dir="auto">{formatDateTime(ticket.lastActivityAt, locale)}</Isolate>
+                        </p>
+                      </div>
                     </div>
                     <Badge tone={tone(ticket.status)}>{t(`states.${ticket.status}`)}</Badge>
                   </Link>

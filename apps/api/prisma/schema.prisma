@@ -578,6 +578,8 @@ model Ticket {
   closedAt              DateTime?      @map("closed_at") @db.Timestamptz(6)
   reopenCount           Int            @default(0) @map("reopen_count")
   lastActivityAt        DateTime       @default(now()) @map("last_activity_at") @db.Timestamptz(6)
+  /// When the customer last opened the ticket in the portal. Null means never since creation.
+  customerLastReadAt    DateTime?      @map("customer_last_read_at") @db.Timestamptz(6)
   version               Int            @default(0)
   createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
