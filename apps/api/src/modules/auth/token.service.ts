@@ -11,6 +11,10 @@ export interface AccessTokenPayload {
   role: string;
   sid: string;
   typ: 'access';
+  /** Absent means a team session; 'portal' means a customer's portal account (D-10). */
+  scope?: 'team' | 'portal';
+  /** The customer this portal session belongs to. */
+  cus?: string;
 }
 
 export interface OpaqueToken {

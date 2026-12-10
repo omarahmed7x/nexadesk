@@ -77,6 +77,7 @@ export const tenantExtension = Prisma.defineExtension({
         return base.$transaction(async (tx) => {
           await tx.$executeRawUnsafe(`SELECT set_config('app.organization_id', $1, true)`, organizationId);
           await tx.$executeRawUnsafe(`SELECT set_config('app.user_id', $1, true)`, context.userId);
+          await tx.$executeRawUnsafe(`SELECT set_config('app.customer_id', $1, true)`, context.customerId ?? '');
           return delegateOn(tx, model, delegate)(next);
         });
       }

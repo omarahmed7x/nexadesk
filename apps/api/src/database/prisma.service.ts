@@ -81,17 +81,19 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
    * organization's context to another request (proved by the pool-bleed test).
    */
   async withTenantTransaction<T>(
-    context: Pick<TenantContext, 'organizationId' | 'userId'>,
+    context: Pick<TenantContext, 'organizationId' | 'userId'> & { customerId?: string },
     callback: (tx: Prisma.TransactionClient) => Promise<T>
   ): Promise<T> {
     return this.base.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.organization_id', ${context.organizationId}, true)`;
       await tx.$executeRaw`SELECT set_config('app.user_id', ${context.userId}, true)`;
+      await tx.$executeRaw`SELECT set_config('app.customer_id', ${context.customerId ?? ''}, true)`;
       // Queries made through the scoped client join this transaction instead of opening
       // their own, so a multi-step flow commits or rolls back as one unit.
       const current = getTenantContext();
       const scoped: TenantContext = {
         organizationId: context.organizationId,
+        customerId: context.customerId,
         userId: context.userId,
         membershipId: current?.membershipId ?? '',
         sessionId: current?.sessionId ?? '',

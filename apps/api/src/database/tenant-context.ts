@@ -3,6 +3,12 @@ import type { Prisma } from '@prisma/client';
 
 export interface TenantContext {
   organizationId: string;
+  /**
+   * Set only for a customer's portal session. Every tenant query then runs with
+   * app.customer_id in the transaction, and the restrictive policies on tickets,
+   * conversations and customers keep the rows to that one customer (D-10).
+   */
+  customerId?: string;
   userId: string;
   membershipId: string;
   sessionId: string;

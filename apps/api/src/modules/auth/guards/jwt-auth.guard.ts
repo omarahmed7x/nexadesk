@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { AuthenticatedRequest } from '../../../common/decorators/current-user.decorator';
+import { PORTAL_SCOPE_KEY } from '../../../common/decorators/portal-scope.decorator';
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
 import { AccessContextService } from '../access-context.service';
 import { SessionService } from '../session.service';
@@ -27,6 +28,19 @@ export class JwtAuthGuard implements CanActivate {
     if (!token) throw new UnauthorizedException({ code: 'AUTH_REQUIRED', message: 'Sign in to continue' });
 
     const tenant = await this.access.resolve(token);
+
+    // A customer's portal session and a team session are not interchangeable: each is refused
+    // on the other kind of route, whatever the token says about permissions.
+    const isPortalRoute = this.reflector.getAllAndOverride<boolean>(PORTAL_SCOPE_KEY, [
+      context.getHandler(),
+      context.getClass()
+    ]);
+    if (tenant.customerId && !isPortalRoute) {
+      throw new ForbiddenException({ code: 'PORTAL_SESSION_ON_TEAM_ROUTE', message: 'This session can only use the customer portal' });
+    }
+    if (!tenant.customerId && isPortalRoute) {
+      throw new ForbiddenException({ code: 'TEAM_SESSION_ON_PORTAL_ROUTE', message: 'This session is not a portal session' });
+    }
 
     const headerOrg = request.headers['x-organization-id'];
     if (typeof headerOrg === 'string' && headerOrg && headerOrg !== tenant.organizationId) {

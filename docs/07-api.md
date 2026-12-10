@@ -209,6 +209,9 @@
 | GET | `/sla/breaches` | `sla.view` | التجاوزات ✅ منفذ |
 | POST | `/customers/:id/portal/invite` | `customers.update` | دعوة العميل لحساب بوابة حقيقي (D-10) ✅ منفذ |
 | POST | `/portal/accept` | عام | تعيين كلمة السر من لينك الدعوة، مرة واحدة ✅ منفذ |
+| POST | `/portal/login` | عام | دخول العميل، توكن بصلاحية `scope=portal` + `customer` ✅ منفذ |
+| GET | `/portal/me` | جلسة بوابة | العميل والمؤسسة والصلاحيات ✅ منفذ |
+| POST | `/portal/logout` | جلسة بوابة | إنهاء الجلسة ✅ منفذ |
 | POST | `/sla/sweep` | `tickets.update` | تشغيل المسح فورًا (نفس اللي الـWorker هيعمله) ✅ منفذ |
 | GET | `/knowledge/articles` | `knowledge.view` | المقالات |
 | POST | `/knowledge/articles` | `knowledge.create` | إنشاء |
@@ -360,6 +363,12 @@ Headers: X-Signature: t=<ts>,v1=<hmac_sha256(ts + "." + rawBody, secret)>
 **منفذ (١٠ ديسمبر ٢٠٢٦):** `ticket:updated` و`sla:warning` بقوا بينبعتوا من محرّك SLA
 (`apps/api/src/modules/sla/sla-sweep.service.ts`) لغرفة المؤسسة لما حالة الاستحقاق تتغير.
 المحرّك نفسه بيشتغل من `POST /sla/sweep` دلوقتي؛ الـWorker الدوري لسه مش متوصل.
+
+**جلسة البوابة (١٠ ديسمبر ٢٠٢٦):** التوكن بقى بيحمل `scope` (`team` أو `portal`) و`customer` للعميل.
+`JwtAuthGuard` بيرفض الاتجاهين: جلسة عميل على مسار فريق بـ`PORTAL_SESSION_ON_TEAM_ROUTE`، وجلسة
+فريق على مسار بوابة بـ`TEAM_SESSION_ON_PORTAL_ROUTE`. سياق الطلب بقى بيحمل `customerId`، والـtransaction
+بيثبت `app.customer_id`، فسياسات RLS التقييدية بتقفل الصفوف على العميل نفسه كطبقة تانية.
+صلاحيات العميل بتيجي من دور `portal_customer` بتاع المؤسسة، ومفيش عضوية خالص.
 
 **محرّك SLA (١٠ ديسمبر ٢٠٢٦):** الحالة بتتحسب في `sla-state.ts` (دالة نقية: ok / at_risk /
 breached / met، و`at_risk` في آخر ٦٠ دقيقة)، والمسح بيكتب صف التجاوز مرة واحدة لكل نوع
