@@ -44,6 +44,7 @@
 | `conversation_participants` | `conversation_participants_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس الاختبار: إنشاء محادثة بمشاركين في شركة A لا يُقرأ من شركة B |
 | `conversation_messages` | `conversation_messages_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس الاختبار: محاولة كتابة رسالة في محادثة شركة A من شركة B ترجع 404 |
 | `conversation_read_states` | `conversation_read_states_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس الاختبار: تعليم كمقروء من شركة B على محادثة شركة A يرجع 404 |
+| `notifications` | `notifications_tenant_isolation` (ALL) | صفوف الشركة الحالية بس، والخدمة بتفلتر كمان على المستلم | `conversations.e2e-spec.ts` → «tells the other members about a new message, and lets them clear it»: مؤسسة تانية بتحاول تقرأ أو تمسح إشعار غيرها فبترجع 404 |
 
 ### دوال `SECURITY DEFINER` (بابين ضيقين، وكل واحد له سبب مكتوب)
 
@@ -103,3 +104,4 @@ pnpm --filter @nexadesk/api test:e2e    # عزل وصلاحيات وRLS
 | ٩ ديسمبر ٢٠٢٦ | `20261209193656_ticket_attachments` | `ticket_attachments` بنفس القاعدة |
 | ٩ ديسمبر ٢٠٢٦ | `20261209195230_ticket_tags` | `ticket_tags` و`ticket_tag_links` بنفس القاعدة: الوسم مشترك داخل المؤسسة، ورابط الوسم بيتقرا ويكتب في نطاق شركته بس |
 | ٩ ديسمبر ٢٠٢٦ | `20261209200050_conversations` | `conversations`, `conversation_participants`, `conversation_messages`, `conversation_read_states` بنفس القاعدة، ومعاهم فهرسين فريدين جزئيين للمشاركين (عضو واحد لكل محادثة، وعميل واحد) |
+| ١٠ ديسمبر ٢٠٢٦ | `20261210071518_notifications` | `notifications` بنفس القاعدة، وعمولة الاحتفاظ ٩٠ يومًا في عمود `expires_at` |

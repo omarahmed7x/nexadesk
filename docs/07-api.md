@@ -355,3 +355,9 @@ Headers: X-Signature: t=<ts>,v1=<hmac_sha256(ts + "." + rawBody, secret)>
 - `typing` بيحمل اسم العضو (`userName`) عشان المؤشر يعرض اسم حقيقي.
 
 **غير منفذ بعد:** `ticket:updated`, `notification:new`, `sla:warning` (بيحتاجوا محرّك SLA والإشعارات في المراحل التالية)، وRedis adapter لتعدد النسخ.
+
+**الإشعارات (١٠ ديسمبر ٢٠٢٦):** `GET /notifications`, `GET /notifications/unread-count`,
+`PATCH /notifications/:id/read`, `POST /notifications/read-all`, `DELETE /notifications/:id` منفذة.
+الراوتس دي محتاجة جلسة بس مش صلاحية محددة (`@RequireAuth`)، لأن كل استعلام مقيد بالمستلم نفسه
+والسياسة على مستوى قاعدة البيانات بتكرر القيد. إنشاء الإشعار بيحصل جوه إرسال رسالة المحادثة،
+والبث بيتم على غرفة المستخدم `user:{id}` بحدث `notification:new`.

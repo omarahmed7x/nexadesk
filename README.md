@@ -187,8 +187,18 @@ the open thread on the gateway's `realtime:ready` event and again on every recon
 looks like it works and silently leaves the socket out of the room, which is why the rule is written
 down here.
 
+Notifications are stored per recipient in `notifications` (with its own row-level security) and
+pushed over the same socket to that member's open sessions. A new conversation message notifies the
+members who take part in the thread or who have opened it before, never the sender. The row holds an
+i18n key and its values instead of a sentence, so the client renders it in Arabic or English, and
+`expires_at` carries the 90-day retention from the database design. `GET /notifications`,
+`/notifications/unread-count`, `PATCH /notifications/:id/read`, `POST /notifications/read-all` and
+`DELETE /notifications/:id` are live.
+
 Known limits, stated rather than implied: presence and the socket rooms live in this process, so a
-second API instance would not see the first one's sockets until a Redis adapter is added.
+second API instance would not see the first one's sockets until a Redis adapter is added. There is no
+bell in the interface yet, so notifications are stored and pushed but not yet shown, and nothing is
+sent by email or to a customer.
 
 Tags are organization-wide: `ticket_tags` holds the name and colour, `ticket_tag_links` joins a
 tag to a ticket, and both carry their row-level security policy from the migration that created
