@@ -8,6 +8,7 @@ import { CustomersPage } from '@/features/customers/customers-page';
 import { DepartmentsPage } from '@/features/departments/departments-page';
 import { KnowledgeBasePage } from '@/features/knowledge-base/knowledge-base-page';
 import { KnowledgeArticlePage } from '@/features/knowledge-base/knowledge-article-page';
+import { BillingPage } from '@/features/billing/billing-page';
 import { ReportsPage } from '@/features/reports/reports-page';
 import { SlaPoliciesPage } from '@/features/sla/sla-policies-page';
 import { SlaPolicyPage } from '@/features/sla/sla-policy-page';
@@ -108,7 +109,9 @@ export const router = createBrowserRouter([
       { path: 'reports', element: <ReportsPage /> },
       { path: 'reports/tickets', element: <ReportsPage /> },
       { path: 'reports/sla', element: <ReportsPage /> },
-      { path: 'billing', element: <PhasePlaceholderPage /> },
+      { path: 'billing', element: <BillingPage /> },
+      { path: 'billing/plans', element: <BillingPage /> },
+      { path: 'billing/invoices', element: <BillingPage /> },
       { path: '*', element: <NotFoundPage /> }
     ]
   }

@@ -1,4 +1,85 @@
 {
   "title": "Billing",
-  "subtitle": "Plan and invoices"
+  "subtitle": "The plan, the invoices, and usage against the limits.",
+  "simulationNotice": "Simulation environment - no money is charged",
+  "tabs": {
+    "subscription": "Subscription",
+    "plans": "Plans",
+    "invoices": "Invoices"
+  },
+  "status": {
+    "trial": "Trial",
+    "active": "Active",
+    "past_due": "Past due",
+    "canceled": "Canceled",
+    "expired": "Expired"
+  },
+  "invoiceStatus": {
+    "draft": "Draft",
+    "open": "Open",
+    "paid": "Paid",
+    "void": "Void",
+    "uncollectible": "Uncollectible"
+  },
+  "subscription": {
+    "plan": "Current plan",
+    "status": "Status",
+    "period": "Current period",
+    "price": "Price",
+    "monthly": "Monthly",
+    "annual": "Annual",
+    "perMonth": "per month",
+    "perYear": "per year",
+    "renews": "Renews automatically at the end of the period.",
+    "endsAtPeriod": "Ends at the end of the current period.",
+    "usageTitle": "Usage against limits",
+    "usageDescription": "Live counts from tickets, customers and users, not estimates.",
+    "users": "Users",
+    "customers": "Customers",
+    "tickets": "Tickets this month",
+    "storage": "Storage (MB)",
+    "cancel": "Cancel at the end of the period",
+    "empty": "This organization has no subscription",
+    "emptyHint": "Pick a plan from the Plans tab to start."
+  },
+  "plans": {
+    "perMonth": "per month",
+    "users": "Up to {{count}} users",
+    "customers": "Up to {{count}} customers",
+    "tickets": "{{count}} tickets a month",
+    "storage": "{{count}} MB storage",
+    "current": "Current plan",
+    "choose": "Choose this plan",
+    "upgrade": "Upgrade",
+    "downgrade": "Downgrade"
+  },
+  "invoices": {
+    "title": "Invoices",
+    "description": "Every invoice issued to this organization, newest first.",
+    "number": "Number",
+    "issued": "Issued",
+    "total": "Total",
+    "status": "Status",
+    "action": "Action",
+    "simulate": "Simulate payment",
+    "noAction": "-",
+    "empty": "No invoices yet",
+    "emptyHint": "The first invoice is issued when the subscription starts.",
+    "pdfNotBuilt": "PDF download is not built in this version."
+  },
+  "notices": {
+    "subscribed": "Subscription started and the first invoice was issued.",
+    "changed": "Plan changed.",
+    "canceled": "Cancellation set for the end of the period.",
+    "paid": "Simulated payment recorded. No money was charged."
+  },
+  "errors": {
+    "generic": "Something went wrong, try again.",
+    "ALREADY_SUBSCRIBED": "This organization already has a subscription.",
+    "NOT_AN_UPGRADE": "That plan is lower than the current one; use downgrade.",
+    "NOT_A_DOWNGRADE": "That plan is higher than the current one; use upgrade.",
+    "SAME_PLAN": "That is already the current plan.",
+    "INVOICE_ALREADY_PAID": "That invoice is already paid.",
+    "NO_SUBSCRIPTION": "This organization has no subscription."
+  }
 }
