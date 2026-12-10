@@ -108,6 +108,7 @@ export function addWorkingMinutes(calendar: BusinessCalendar, start: Date, minut
     const parts = zonedParts(cursor, calendar.timezone);
     const windows = windowsFor(calendar, { weekday: parts.weekday, iso: isoDate(parts) });
 
+    let movedToWindowEnd = false;
     for (const window of windows) {
       if (parts.minutes >= window.endMinute) continue;
       const windowStart = Math.max(window.startMinute, parts.minutes);
@@ -117,14 +118,18 @@ export function addWorkingMinutes(calendar: BusinessCalendar, start: Date, minut
         return { dueAt: fromZoned(parts.year, parts.month, parts.day, windowStart + remaining, calendar.timezone), minutesCounted: minutes };
       }
       remaining -= available;
-      // Move to the end of this window, then let the loop find the next day.
+      // Carry on from the end of this window. When that lands on the next day's midnight the
+      // loop must continue there and not skip a day - which is what the old code did whenever a
+      // target spilled over the end of a window (SLA-T03).
       cursor = fromZoned(parts.year, parts.month, parts.day, window.endMinute, calendar.timezone);
+      movedToWindowEnd = true;
       break;
     }
 
-    const after = zonedParts(cursor, calendar.timezone);
-    const startOfNextDay = fromZoned(after.year, after.month, after.day, DAY_MINUTES, calendar.timezone);
-    cursor = new Date(Math.max(cursor.getTime() + 60000, startOfNextDay.getTime()));
+    if (!movedToWindowEnd) {
+      // Nothing left today: the next chance is the start of the next day.
+      cursor = fromZoned(parts.year, parts.month, parts.day, DAY_MINUTES, calendar.timezone);
+    }
   }
 
   return { dueAt: limit, minutesCounted: minutes - remaining };

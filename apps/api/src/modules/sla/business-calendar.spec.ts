@@ -32,6 +32,20 @@ describe('business calendar', () => {
     expect(result.dueAt.toISOString()).toBe('2026-12-10T07:55:00.000Z');
   });
 
+  it('crosses midnight without skipping a day on an always-on calendar', () => {
+    // 23:38 Cairo, 240 minutes: 22 minutes to midnight, then 218 more, so 03:38 the next day.
+    // A regression here once added a whole extra day and turned a four-hour target into 28 hours.
+    const result = addWorkingMinutes(alwaysOnCalendar(CAIRO), at('2026-12-09T21:38:00Z'), 240);
+    expect(result.minutesCounted).toBe(240);
+    expect(result.dueAt.toISOString()).toBe('2026-12-10T01:38:00.000Z');
+  });
+
+  it('spills past the end of a working window into the next one without losing a day (SLA-T03)', () => {
+    // 16:30 Cairo Wednesday with a 17:00 close, 60 minutes: 30 today, 30 on Thursday from 09:00.
+    const result = addWorkingMinutes(cairoWorkWeek(), at('2026-12-09T14:30:00Z'), 60);
+    expect(result.dueAt.toISOString()).toBe('2026-12-10T07:30:00.000Z');
+  });
+
   it('skips the weekend entirely', () => {
     // Thursday 17:30 Cairo, 30 minutes: Friday and Saturday are off in a Sunday-to-Thursday
     // week, so it lands Sunday 09:30 Cairo (07:30Z in December).
