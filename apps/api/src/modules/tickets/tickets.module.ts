@@ -8,6 +8,7 @@ import { TicketsService } from './tickets.service';
 @Module({
   imports: [SlaModule, PrismaModule, StorageModule],
   controllers: [TicketsController],
-  providers: [TicketsService]
+  providers: [TicketsService],
+  exports: [TicketsService]
 })
 export class TicketsModule {}

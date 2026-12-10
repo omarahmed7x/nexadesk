@@ -10,6 +10,7 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { TenantContext } from '../../database/tenant-context';
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 import { PortalAuthService, type PortalSession } from './portal-auth.service';
+import { PortalTicketsService, type PortalTicketDetail, type PortalTicketRow } from './portal-tickets.service';
 import { PortalService, type PortalInviteResult } from './portal.service';
 
 const customerParamsSchema = z.object({ id: z.string().uuid() });
@@ -17,6 +18,12 @@ const acceptSchema = z.object({
   token: z.string().min(20).max(200),
   password: z.string().min(10).max(200)
 });
+const createTicketSchema = z.object({
+  subject: z.string().min(3).max(200),
+  description: z.string().min(1).max(5000)
+});
+const replySchema = z.object({ body: z.string().min(1).max(5000) });
+const ticketParamsSchema = z.object({ id: z.string().uuid() });
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1).max(200)
@@ -27,7 +34,8 @@ const loginSchema = z.object({
 export class PortalController {
   constructor(
     private readonly portal: PortalService,
-    private readonly auth: PortalAuthService
+    private readonly auth: PortalAuthService,
+    private readonly tickets: PortalTicketsService
   ) {}
 
   /** Invites the customer to a real portal account; the link is mailed, never returned. */
@@ -68,6 +76,45 @@ export class PortalController {
   @Get('portal/me')
   me(@CurrentTenant() tenant: TenantContext) {
     return this.auth.me(tenant);
+  }
+
+  @PortalScope()
+  @RequirePermissions('portal.tickets.view.own')
+  @Get('portal/tickets')
+  listTickets(@CurrentTenant() tenant: TenantContext): Promise<PortalTicketRow[]> {
+    return this.tickets.list(tenant);
+  }
+
+  @PortalScope()
+  @RequirePermissions('portal.tickets.create')
+  @Post('portal/tickets')
+  createTicket(
+    @CurrentTenant() tenant: TenantContext,
+    @Body(new ZodValidationPipe(createTicketSchema)) body: { subject: string; description: string }
+  ): Promise<PortalTicketRow> {
+    return this.tickets.create(tenant, body);
+  }
+
+  @PortalScope()
+  @RequirePermissions('portal.tickets.view.own')
+  @Get('portal/tickets/:id')
+  getTicket(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(ticketParamsSchema)) params: { id: string }
+  ): Promise<PortalTicketDetail> {
+    return this.tickets.get(tenant, params.id);
+  }
+
+  @PortalScope()
+  @RequirePermissions('portal.tickets.reply')
+  @Post('portal/tickets/:id/messages')
+  @HttpCode(201)
+  reply(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(ticketParamsSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(replySchema)) body: { body: string }
+  ): Promise<{ id: string; createdAt: Date }> {
+    return this.tickets.reply(tenant, params.id, body.body);
   }
 
   @PortalScope()

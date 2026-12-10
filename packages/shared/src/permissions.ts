@@ -29,6 +29,11 @@ export const PORTAL_PERMISSIONS = [
   'portal.conversations.view.own', 'portal.knowledge.view', 'portal.csat.submit', 'portal.profile.manage'
 ] as const;
 
+export type PortalPermission = (typeof PORTAL_PERMISSIONS)[number];
+
+/** A key a route may require: team or portal. The session scope decides which kind applies. */
+export type AnyPermission = TenantPermission | PortalPermission;
+
 export const PLATFORM_PERMISSIONS = [
   'platform.organizations.view', 'platform.organizations.manage', 'platform.plans.manage',
   'platform.settings.manage', 'platform.audit.view', 'platform.metrics.view'

@@ -212,6 +212,10 @@
 | POST | `/portal/login` | عام | دخول العميل، توكن بصلاحية `scope=portal` + `customer` ✅ منفذ |
 | GET | `/portal/me` | جلسة بوابة | العميل والمؤسسة والصلاحيات ✅ منفذ |
 | POST | `/portal/logout` | جلسة بوابة | إنهاء الجلسة ✅ منفذ |
+| GET | `/portal/tickets` | `portal.tickets.view.own` | تذاكر العميل نفسه ✅ منفذ |
+| POST | `/portal/tickets` | `portal.tickets.create` | فتح تذكرة من البوابة ✅ منفذ |
+| GET | `/portal/tickets/:id` | `portal.tickets.view.own` | التذكرة + المحادثة العامة فقط ✅ منفذ |
+| POST | `/portal/tickets/:id/messages` | `portal.tickets.reply` | رد العميل ✅ منفذ |
 | POST | `/sla/sweep` | `tickets.update` | تشغيل المسح فورًا (نفس اللي الـWorker هيعمله) ✅ منفذ |
 | GET | `/knowledge/articles` | `knowledge.view` | المقالات |
 | POST | `/knowledge/articles` | `knowledge.create` | إنشاء |

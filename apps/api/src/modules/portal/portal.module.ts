@@ -4,12 +4,14 @@ import { MailModule } from '../mail/mail.module';
 import { PrismaModule } from '../../database/prisma.module';
 import { PortalAuthService } from './portal-auth.service';
 import { PortalController } from './portal.controller';
+import { PortalTicketsService } from './portal-tickets.service';
 import { PortalService } from './portal.service';
+import { TicketsModule } from '../tickets/tickets.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, MailModule],
+  imports: [PrismaModule, AuthModule, MailModule, TicketsModule],
   controllers: [PortalController],
-  providers: [PortalService, PortalAuthService],
+  providers: [PortalService, PortalAuthService, PortalTicketsService],
   exports: [PortalService]
 })
 export class PortalModule {}

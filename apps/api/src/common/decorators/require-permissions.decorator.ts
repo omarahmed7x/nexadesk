@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
-import type { TenantPermission } from '@nexadesk/shared';
+import type { AnyPermission } from '@nexadesk/shared';
 
 export const PERMISSIONS_KEY = 'nexadesk:permissions';
 
@@ -9,7 +9,7 @@ export const PERMISSIONS_KEY = 'nexadesk:permissions';
  * declares neither, so a new endpoint cannot ship unprotected by omission.
  */
 export const RequirePermissions = (
-  ...permissions: TenantPermission[]
+  ...permissions: AnyPermission[]
 ): MethodDecorator & ClassDecorator => SetMetadata(PERMISSIONS_KEY, permissions);
 
 /**

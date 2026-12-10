@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { TenantPermission } from '@nexadesk/shared';
+import type { AnyPermission } from '@nexadesk/shared';
 import type { AuthenticatedRequest } from '../../../common/decorators/current-user.decorator';
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
 import { PERMISSIONS_KEY } from '../../../common/decorators/require-permissions.decorator';
@@ -17,7 +17,7 @@ export class PermissionsGuard implements CanActivate {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]);
     if (isPublic) return true;
 
-    const required = this.reflector.getAllAndOverride<TenantPermission[] | undefined>(PERMISSIONS_KEY, [
+    const required = this.reflector.getAllAndOverride<AnyPermission[] | undefined>(PERMISSIONS_KEY, [
       context.getHandler(),
       context.getClass()
     ]);
