@@ -1,0 +1,90 @@
+{
+  "duration": {
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "hoursMinutes": "{{hours}} h {{minutes}} min"
+  },
+  "days": {
+    "0": "Sunday",
+    "1": "Monday",
+    "2": "Tuesday",
+    "3": "Wednesday",
+    "4": "Thursday",
+    "5": "Friday",
+    "6": "Saturday"
+  },
+  "backToPolicies": "Back to SLA policies",
+  "policies": {
+    "title": "SLA policies",
+    "subtitle": "The targets the first-response and resolution deadlines are counted from, per priority.",
+    "tableTitle": "Policies",
+    "tableDescription": "The default policy applies to new tickets.",
+    "name": "Name",
+    "priority": "Priority",
+    "firstResponse": "First response",
+    "resolution": "Resolution",
+    "state": "State",
+    "active": "Active",
+    "inactive": "Inactive",
+    "isDefault": "Default",
+    "empty": "No policies yet",
+    "emptyHint": "The default policy is created with the organization."
+  },
+  "editor": {
+    "targetsTitle": "Targets",
+    "targetsWarning": "Changing the targets re-plans the open tickets on this policy.",
+    "name": "Policy name",
+    "firstResponse": "First response (minutes)",
+    "resolution": "Resolution (minutes)",
+    "pauseOnPending": "Pause the clock while the ticket waits on the customer",
+    "isActive": "Policy is active",
+    "save": "Save targets",
+    "calendarTitle": "Business hours",
+    "calendarWarning": "Deadlines count only these hours, and a change re-plans the open tickets.",
+    "timezone": "Timezone",
+    "open": "Open",
+    "closed": "Closed",
+    "saveCalendar": "Save calendar",
+    "holidaysTitle": "Holidays",
+    "holidaysDescription": "Holidays never count toward the SLA.",
+    "holidayDate": "Date",
+    "holidayName": "Holiday name",
+    "addHoliday": "Add holiday",
+    "removeHoliday": "Remove",
+    "noHolidays": "No holidays recorded."
+  },
+  "breaches": {
+    "title": "SLA breaches",
+    "subtitle": "Every deadline that passed without being met, with its ticket.",
+    "tableTitle": "Breach log",
+    "tableDescription": "Newest first.",
+    "ticket": "Ticket",
+    "type": "Type",
+    "due": "Due",
+    "breachedAt": "Breached at",
+    "minutesOver": "Minutes over",
+    "detectedBy": "Detected by",
+    "from": "From",
+    "to": "To",
+    "empty": "No breaches in this period",
+    "emptyHint": "Try a wider date range.",
+    "types": {
+      "first_response": "First response",
+      "resolution": "Resolution"
+    },
+    "detectors": {
+      "sweep": "Sweep",
+      "reply": "Reply"
+    }
+  },
+  "notices": {
+    "targetsSaved": "Targets saved and the open tickets re-planned.",
+    "calendarSaved": "Business hours saved and the open tickets re-planned.",
+    "holidayAdded": "Holiday added and the open tickets re-planned.",
+    "holidayRemoved": "Holiday removed and the open tickets re-planned."
+  },
+  "errors": {
+    "notFound": "Policy not found.",
+    "unexpected": "Something went wrong."
+  }
+}

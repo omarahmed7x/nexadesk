@@ -20,7 +20,8 @@
     "settings": "Settings",
     "billing": "Billing",
     "roles": "Roles and permissions",
-    "sessions": "Sessions"
+    "sessions": "Sessions",
+    "sla": "Service levels"
   },
   "actions": {
     "search": "Search",

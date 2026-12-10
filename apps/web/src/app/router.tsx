@@ -6,6 +6,9 @@ import { TicketDetailPage } from '@/features/tickets/ticket-detail-page';
 import { ConversationsPage } from '@/features/conversations/conversations-page';
 import { CustomersPage } from '@/features/customers/customers-page';
 import { DepartmentsPage } from '@/features/departments/departments-page';
+import { SlaPoliciesPage } from '@/features/sla/sla-policies-page';
+import { SlaPolicyPage } from '@/features/sla/sla-policy-page';
+import { SlaBreachesPage } from '@/features/sla/sla-breaches-page';
 import { SettingsPage } from '@/features/settings/settings-page';
 import { UsersPage } from '@/features/users/users-page';
 import { RolesPage } from '@/features/roles/roles-page';
@@ -89,6 +92,9 @@ export const router = createBrowserRouter([
       { path: 'sessions', element: <SessionsPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'departments', element: <DepartmentsPage /> },
+      { path: 'sla', element: <SlaPoliciesPage /> },
+      { path: 'sla/breaches', element: <SlaBreachesPage /> },
+      { path: 'sla/:id', element: <SlaPolicyPage /> },
       { path: 'conversations', element: <ConversationsPage /> },
       { path: 'conversations/:id', element: <ConversationsPage /> },
       { path: 'knowledge-base', element: <PhasePlaceholderPage /> },

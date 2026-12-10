@@ -7,6 +7,7 @@ import {
   PieChart,
   Settings,
   ShieldCheck,
+  Timer,
   Ticket,
   Users,
   UsersRound,
@@ -51,6 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'users', path: '/users', ns: 'common', icon: Users },
       { key: 'roles', path: '/roles', ns: 'common', icon: ShieldCheck },
       { key: 'departments', path: '/departments', ns: 'common', icon: Building2 },
+      { key: 'sla', path: '/sla', ns: 'common', icon: Timer },
       { key: 'billing', path: '/billing', ns: 'common', icon: CreditCard },
       { key: 'settings', path: '/settings', ns: 'common', icon: Settings }
     ]

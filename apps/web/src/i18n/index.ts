@@ -13,6 +13,7 @@ import arNotifications from './locales/ar/notifications.json';
 import arReports from './locales/ar/reports.json';
 import arBilling from './locales/ar/billing.json';
 import arSettings from './locales/ar/settings.json';
+import arSla from './locales/ar/sla.json';
 import arAuth from './locales/ar/auth.json';
 import arValidation from './locales/ar/validation.json';
 import arPortal from './locales/ar/portal.json';
@@ -29,6 +30,7 @@ import enNotifications from './locales/en/notifications.json';
 import enReports from './locales/en/reports.json';
 import enBilling from './locales/en/billing.json';
 import enSettings from './locales/en/settings.json';
+import enSla from './locales/en/sla.json';
 import enAuth from './locales/en/auth.json';
 import enValidation from './locales/en/validation.json';
 import enPortal from './locales/en/portal.json';
@@ -48,6 +50,7 @@ export const NAMESPACES = [
   'reports',
   'billing',
   'settings',
+  'sla',
   'validation',
   'portal'
 ] as const;
@@ -73,6 +76,7 @@ export const resources = {
     reports: arReports,
     billing: arBilling,
     settings: arSettings,
+    sla: arSla,
     validation: arValidation,
     portal: arPortal
   },
@@ -91,6 +95,7 @@ export const resources = {
     reports: enReports,
     billing: enBilling,
     settings: enSettings,
+    sla: enSla,
     validation: enValidation,
     portal: enPortal
   }
