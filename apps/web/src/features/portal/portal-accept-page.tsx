@@ -63,7 +63,7 @@ export function PortalAcceptPage(): React.ReactElement {
             <input type="password" required minLength={10} autoComplete="new-password" className={inputClass} value={confirm} onChange={(event) => setConfirm(event.target.value)} />
           </Field>
           {error && <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700 dark:bg-danger-900/30 dark:text-danger-200">{error}</p>}
-          <Button type="submit" className="w-full" disabled={state === 'busy'}>
+          <Button type="submit" variant="primary" className="w-full" disabled={state === 'busy'}>
             {t('accept.submit')}
           </Button>
         </form>

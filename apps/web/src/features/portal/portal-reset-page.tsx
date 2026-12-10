@@ -50,7 +50,7 @@ function ResetRequest(): React.ReactElement {
             <input type="email" required autoComplete="email" className={inputClass} value={email} onChange={(event) => setEmail(event.target.value)} />
           </Field>
           {error && <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700 dark:bg-danger-900/30 dark:text-danger-200">{error}</p>}
-          <Button type="submit" className="w-full" disabled={state === 'busy'}>
+          <Button type="submit" variant="primary" className="w-full" disabled={state === 'busy'}>
             {t('reset.requestSubmit')}
           </Button>
           <Link to="/portal/login" className="block text-center text-sm text-primary-600 hover:underline dark:text-primary-300">
@@ -114,7 +114,7 @@ function ResetConfirm({ token }: { token: string }): React.ReactElement {
             <input type="password" required minLength={10} autoComplete="new-password" className={inputClass} value={confirm} onChange={(event) => setConfirm(event.target.value)} />
           </Field>
           {error && <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700 dark:bg-danger-900/30 dark:text-danger-200">{error}</p>}
-          <Button type="submit" className="w-full" disabled={state === 'busy'}>
+          <Button type="submit" variant="primary" className="w-full" disabled={state === 'busy'}>
             {t('reset.confirmSubmit')}
           </Button>
         </form>

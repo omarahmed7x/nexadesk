@@ -52,7 +52,7 @@ export function PortalLoginPage(): React.ReactElement {
           <input type="password" required autoComplete="current-password" className={inputClass} value={password} onChange={(event) => setPassword(event.target.value)} />
         </Field>
         {error && <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700 dark:bg-danger-900/30 dark:text-danger-200">{error}</p>}
-        <Button type="submit" className="w-full" disabled={busy}>
+        <Button type="submit" variant="primary" className="w-full" disabled={busy}>
           {t('login.submit')}
         </Button>
         <Link to="/portal/reset" className="block text-center text-sm text-primary-600 hover:underline dark:text-primary-300">
