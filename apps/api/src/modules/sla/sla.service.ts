@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { addWorkingMinutes, alwaysOnCalendar } from './business-calendar';
+import { isUniqueViolation } from './unique-violation';
 
 export interface TicketSla {
   policyId: string;
@@ -58,6 +59,75 @@ export class SlaService {
         state: 'ok',
         nextCheckAt: firstResponse.dueAt
       }
+    });
+  }
+
+  /**
+   * The team's first public reply stops the first-response clock. Called from the same
+   * transaction that records the message, so the clock and the message cannot disagree.
+   */
+  async markFirstResponse(tenant: TenantContext, ticketId: string): Promise<void> {
+    const row = await this.prisma.scoped.slaTracking.findFirst({
+      where: { ticketId, organizationId: tenant.organizationId },
+      select: {
+        id: true,
+        firstResponseAt: true,
+        firstResponseDueAt: true,
+        resolvedAt: true,
+        resolutionDueAt: true
+      }
+    });
+    if (!row || row.firstResponseAt) return;
+
+    const now = new Date();
+    // A reply that lands after the deadline is still a breach. The sweep would record it only
+    // if it happened to run while the ticket sat unanswered, so the reply records it too; the
+    // unique key on (ticket, breach type) keeps the two writers from writing it twice.
+    if (now > row.firstResponseDueAt) {
+      try {
+        await this.prisma.scoped.slaBreach.create({
+          data: {
+            organizationId: tenant.organizationId,
+            ticketId,
+            slaTrackingId: row.id,
+            breachType: 'first_response',
+            dueAt: row.firstResponseDueAt,
+            breachedAt: now,
+            minutesOver: Math.floor((now.getTime() - row.firstResponseDueAt.getTime()) / 60000),
+            detectedBy: 'reply'
+          }
+        });
+      } catch (caught) {
+        if (!isUniqueViolation(caught)) throw caught;
+      }
+    }
+
+    await this.prisma.scoped.slaTracking.update({
+      where: { id: row.id },
+      data: {
+        firstResponseAt: now,
+        // The only deadline left is the resolution one; a finished ticket keeps its final state.
+        nextCheckAt: row.resolvedAt ? null : row.resolutionDueAt
+      }
+    });
+  }
+
+  /**
+   * Resolving or closing a ticket finishes both clocks; reopening clears the finish so the
+   * next sweep evaluates the deadlines again. Deadlines themselves are never moved.
+   */
+  async syncResolution(tenant: TenantContext, ticketId: string, resolvedAt: Date | null): Promise<void> {
+    const row = await this.prisma.scoped.slaTracking.findFirst({
+      where: { ticketId, organizationId: tenant.organizationId },
+      select: { id: true, firstResponseAt: true, firstResponseDueAt: true }
+    });
+    if (!row) return;
+
+    await this.prisma.scoped.slaTracking.update({
+      where: { id: row.id },
+      data: resolvedAt
+        ? { resolvedAt, state: 'met', nextCheckAt: null }
+        : { resolvedAt: null, state: 'ok', nextCheckAt: row.firstResponseAt ? null : row.firstResponseDueAt }
     });
   }
 

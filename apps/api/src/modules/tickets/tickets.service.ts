@@ -539,13 +539,15 @@ export class TicketsService {
         }
       });
       // The first public reply from the team is what stops the first-response clock.
+      const isFirstResponse = !input.isInternal && !ticket.firstResponseAt;
       await tx.ticket.update({
         where: { id: ticketId },
         data: {
           lastActivityAt: new Date(),
-          ...(input.isInternal || ticket.firstResponseAt ? {} : { firstResponseAt: new Date() })
+          ...(isFirstResponse ? { firstResponseAt: new Date() } : {})
         }
       });
+      if (isFirstResponse) await this.sla.markFirstResponse(tenant, ticketId);
       return row;
     });
 
@@ -620,6 +622,12 @@ export class TicketsService {
           ...(input.reason ? { metadata: { reason: input.reason } } : {})
         }
       });
+      // The SLA clocks follow the ticket: resolved and closed finish them, reopening restarts.
+      if (input.status === 'resolved' || input.status === 'closed') {
+        await this.sla.syncResolution(tenant, ticketId, now);
+      } else if (input.status === 'reopened') {
+        await this.sla.syncResolution(tenant, ticketId, null);
+      }
     });
 
     return this.get(tenant, ticketId);
