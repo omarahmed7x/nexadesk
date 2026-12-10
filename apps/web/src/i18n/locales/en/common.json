@@ -66,10 +66,6 @@
     "comingSoon": "This screen is built in {{phase}}",
     "comingSoonBody": "The foundation is ready; the screen itself is not built yet. No placeholder data will stand in for it."
   },
-  "preview": {
-    "title": "Phase 4 preview",
-    "body": "Sign-in, roles, tenant isolation, customers, departments, tickets, ticket tags and conversations really work. Messages are stored and read from the server, live delivery, notifications, message files and resending a failed message all work, and rooms and presence are shared between API instances through Redis. The customer portal is what remains in Phase 4."
-  },
   "breadcrumb": {
     "home": "Home"
   },
