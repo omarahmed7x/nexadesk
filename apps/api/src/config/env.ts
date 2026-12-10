@@ -20,6 +20,19 @@ export const envSchema = z.object({
   HEALTH_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   MAIL_DRIVER: z.enum(['log', 'smtp']).default('log')
+}).superRefine((env, ctx) => {
+  // The log driver writes the whole message body, and every one of those bodies carries a
+  // single-use link (verify email, invite, reset). That is a credential, and production logs
+  // get shipped and retained, so the combination is refused at boot instead of trusted to
+  // configuration discipline.
+  if (env.NODE_ENV === 'production' && env.MAIL_DRIVER === 'log') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['MAIL_DRIVER'],
+      message:
+        'MAIL_DRIVER=log writes message bodies (and the single-use links inside them) to the log. Set MAIL_DRIVER=smtp in production.'
+    });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;

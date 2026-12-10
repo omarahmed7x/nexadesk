@@ -23,6 +23,7 @@ import { MailModule } from './modules/mail/mail.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor';
+import { redactUrl } from './common/logging/redact-url';
 
 @Module({
   imports: [
@@ -42,6 +43,16 @@ import { TenantContextInterceptor } from './common/interceptors/tenant-context.i
               'req.body.refreshToken'
             ],
             censor: '[redacted]'
+          },
+          // The URL carries invite, verification and reset tokens, so it is rewritten before
+          // anything is written: a token in a log is a credential in a retained file.
+          serializers: {
+            req: (req: { id?: string; method?: string; url?: string; remoteAddress?: string }) => ({
+              id: req.id,
+              method: req.method,
+              url: redactUrl(req.url),
+              remoteAddress: req.remoteAddress
+            })
           },
           customProps: (req) => ({ requestId: (req as { requestId?: string }).requestId })
         }

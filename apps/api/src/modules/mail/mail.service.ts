@@ -26,6 +26,12 @@ export class MailService {
 
   async send(message: MailMessage): Promise<void> {
     if (this.driver === 'log') {
+      // Defence in depth: env validation already refuses this combination in production, and a
+      // process started with a hand-edited environment must still not print a live link.
+      if (process.env.NODE_ENV === 'production') {
+        this.logger.error(`Refusing to write a message to the log in production (to=${message.to})`);
+        throw new Error('MAIL_DRIVER=log is not allowed in production');
+      }
       this.logger.log(`mail (log driver) to=${message.to} subject="${message.subject}" body="${message.text}"`);
       return;
     }
