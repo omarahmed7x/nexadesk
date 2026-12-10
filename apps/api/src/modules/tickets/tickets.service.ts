@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { SlaService, type TicketSla } from '../sla/sla.service';
 import { StorageService } from '../storage/storage.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { checkTransition, transitionsFrom, type TicketStatus } from './domain/ticket-state.machine';
@@ -87,7 +88,8 @@ export interface TicketMessageRow {
 export class TicketsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly storage: StorageService
+    private readonly storage: StorageService,
+    private readonly sla: SlaService
   ) {}
 
   /**
@@ -167,6 +169,7 @@ export class TicketsService {
       return ticket;
     });
 
+    await this.sla.ensureForTicket(tenant, created);
     return this.get(tenant, created.id);
   }
 
@@ -229,7 +232,9 @@ export class TicketsService {
   async get(
     tenant: TenantContext,
     id: string
-  ): Promise<TicketRow & { description: string; firstResponseAt: Date | null; allowedTransitions: AllowedTransition[] }> {
+  ): Promise<
+    TicketRow & { description: string; firstResponseAt: Date | null; allowedTransitions: AllowedTransition[]; sla: TicketSla | null }
+  > {
     const row = await this.prisma.scoped.ticket.findFirst({
       where: { id, organizationId: tenant.organizationId, deletedAt: null },
       include: {
@@ -255,6 +260,7 @@ export class TicketsService {
       subject: row.subject,
       description: row.description,
       allowedTransitions,
+      sla: await this.sla.forTicket(tenant, row.id),
       firstResponseAt: row.firstResponseAt,
       tags: row.tagLinks.map((link) => ({ id: link.tag.id, name: link.tag.name, color: link.tag.color })),
       status: row.status,

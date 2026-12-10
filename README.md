@@ -251,7 +251,14 @@ priority, `sla_tracking` holds one row per ticket with the computed due dates an
 `sla_breaches` records a missed target once per type. Each one carries row-level security in the
 migration that created it and is registered as a tenant model.
 
-What is not built yet, and is therefore not claimed: nothing reads those tables. Wiring the due
-dates into ticket creation, pausing on `pending`, recomputing on a priority change, the breach
-sweep, and the `sla:warning` and `ticket:updated` socket events are all still to do, so tickets
-carry no SLA today.
+Ticket creation now computes and stores the two deadlines from the policy that matches the
+priority, falling back to the organization's default policy, and the ticket detail returns the SLA
+(policy name, both deadlines, when the first reply and the resolution happened, and the state).
+A ticket with no policy simply has no SLA instead of failing.
+
+Business hours are not configurable yet, so the calendar counts every minute in `Africa/Cairo`; that
+is the one place where the current behaviour is deliberately simpler than the rules document.
+
+What is not built yet, and is therefore not claimed: pausing on `pending`, recomputing after a
+priority change, the breach sweep that writes `sla_breaches`, and the `sla:warning` and
+`ticket:updated` socket events. No screen shows the deadlines yet either.
