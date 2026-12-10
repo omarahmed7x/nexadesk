@@ -9,6 +9,7 @@ import { Dropdown, MenuItem, MenuLabel } from '@/components/ui/dropdown';
 import { cn } from '@/lib/cn';
 import { useUiStore, type ThemeMode } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import { FLAT_NAV } from './nav-items';
 
 const THEMES: Array<{ mode: ThemeMode; icon: typeof Sun; key: string }> = [
@@ -89,24 +90,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }): React.ReactE
           )}
         </Dropdown>
 
-        <Dropdown
-          trigger={({ toggle, id }) => (
-            <Button variant="ghost" size="icon" onClick={toggle} id={id} aria-label={t('actions.notifications')} aria-haspopup="menu">
-              <Bell className="size-[18px]" />
-            </Button>
-          )}
-        >
-          {() => (
-            <div className="w-64 p-2">
-              <div className="flex items-center justify-between pb-1">
-                <span className="text-sm font-medium text-ink">{t('notifications.title')}</span>
-                <Badge tone="neutral">0</Badge>
-              </div>
-              <p className="pt-1 text-sm text-ink-muted">{t('notifications.empty')}</p>
-              <p className="pt-1 text-xs text-ink-muted">{t('notifications.emptyBody')}</p>
-            </div>
-          )}
-        </Dropdown>
+        <NotificationBell />
 
         <Dropdown
           trigger={({ toggle, id }) => (

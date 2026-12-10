@@ -9,7 +9,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { apiGet, apiRequest, ApiError } from '@/lib/api';
 import { formatDateTime, formatRelative } from '@/lib/format';
-import { openRealtime, type RealtimeStatus } from '@/lib/realtime';
+import { acquireRealtime, type RealtimeStatus } from '@/lib/realtime';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
 
@@ -213,7 +213,7 @@ export function ConversationsPage(): React.ReactElement {
   // arrive without a reload, and the banner tells the truth when the socket drops.
   useEffect(() => {
     if (sessionStatus !== 'authenticated') return undefined;
-    const connection = openRealtime({
+    const connection = acquireRealtime({
       onStatus: (next) => setLiveStatus(next),
       onReady: () => {
         // Rooms can only be joined once the server has authenticated this socket.
@@ -252,7 +252,7 @@ export function ConversationsPage(): React.ReactElement {
     };
     return () => {
       socketRef.current = null;
-      connection.close();
+      connection.release();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionStatus, user?.id]);

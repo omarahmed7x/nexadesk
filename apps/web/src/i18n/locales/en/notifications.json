@@ -1,5 +1,10 @@
 {
   "title": "Notifications",
   "empty": "No new notifications",
-  "emptyBody": "Real notifications start with tickets in Phase 3."
+  "emptyBody": "You will see a message here when somebody writes in a conversation you follow.",
+  "unread": "{{count}} unread",
+  "markAllRead": "Mark all as read",
+  "conversationMessage": "{{customer}} wrote in {{subject}}",
+  "open": "Open",
+  "loading": "Loading notifications…"
 }
