@@ -300,7 +300,7 @@ erDiagram
 
 ### 4.8 قاعدة المعرفة (Knowledge) — ٦ جداول
 
-> **منفذ** في migration `20261211010000_knowledge_base`: الست جداول موجودة، وكلها عليها RLS (`organization_id = current_setting('app.organization_id')`) ومسجّلة في `tenant-models.ts`. `article_translations.search_vector` عمود مولّد بـ`to_tsvector('simple', …)` وعليه فهرس GIN، وفريد الـslug على المقالات جزئي (`where deleted_at is null`) عشان الـslug يتحرر بعد الحذف الناعم.
+> **منفذ** في migration `20261211010000_knowledge_base`: الست جداول موجودة، وكلها عليها RLS (`organization_id = current_setting('app.organization_id')`) ومسجّلة في `tenant-models.ts`. `article_translations.search_vector` عمود مولّد بـ`to_tsvector('simple', …)` وعليه فهرس GIN، وفريد الـslug على المقالات جزئي (`where deleted_at is null`) عشان الـslug يتحرر بعد الحذف الناعم. وبما إن فريد الـslug في `article_translations` مش ممكن يكون جزئي (بيخص صف في جدول تاني)، الحذف الناعم بيعيد تسمية slug المقال وslug كل لغة لـ`<slug>-deleted-<8 حروف من المعرّف>`، فالاسم الأصلي بيتحرر والصفوف التاريخية تفضل موجودة.
 
 | الجدول | الحقول الأساسية | المفاتيح والقيود | الفهارس | العلاقات وسياسة الحذف | الاحتفاظ |
 |--------|------------------|-------------------|---------|------------------------|----------|
