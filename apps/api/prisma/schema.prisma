@@ -122,6 +122,8 @@ model Organization {
   conversations Conversation[]
   notifications Notification[]
   slaPolicies   SlaPolicy[]
+  businessHours BusinessHours[]
+  holidays      Holiday[]
   slaTracking   SlaTracking[]
   slaBreaches   SlaBreach[]
   conversationParticipants ConversationParticipant[]
@@ -897,12 +899,53 @@ model SlaPolicy {
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  tracking     SlaTracking[]
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  tracking       SlaTracking[]
+  businessHours  BusinessHours[]
+  holidays       Holiday[]
 
   @@unique([organizationId, priority])
   @@index([organizationId, isActive])
   @@map("sla_policies")
+}
+
+/// The working calendar one SLA policy counts its minutes in (docs/03-database.md, docs/06 §2).
+model BusinessHours {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  slaPolicyId    String   @map("sla_policy_id") @db.Uuid
+  name           String   @default("Business hours")
+  timezone       String   @default("Africa/Cairo")
+  /// { "0": [{ "startMinute": 540, "endMinute": 1020 }], … } keyed by weekday, 0 is Sunday.
+  weeklySchedule Json     @map("weekly_schedule")
+  isDefault      Boolean  @default(true) @map("is_default")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  policy       SlaPolicy    @relation(fields: [slaPolicyId], references: [id], onDelete: Cascade)
+
+  @@unique([slaPolicyId, name])
+  @@index([organizationId])
+  @@map("business_hours")
+}
+
+/// A day that never counts toward an SLA, for one policy (docs/03-database.md, docs/06 SLA-T02).
+model Holiday {
+  id                String   @id @default(uuid()) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  slaPolicyId       String   @map("sla_policy_id") @db.Uuid
+  date              DateTime @db.Date
+  name              String
+  isRecurringAnnual Boolean  @default(false) @map("is_recurring_annual")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  policy       SlaPolicy    @relation(fields: [slaPolicyId], references: [id], onDelete: Cascade)
+
+  @@unique([slaPolicyId, date])
+  @@index([organizationId, date])
+  @@map("holidays")
 }
 
 model SlaTracking {

@@ -30,6 +30,8 @@ export const TENANT_MODELS = [
   'SlaPolicy',
   'SlaTracking',
   'SlaBreach',
+  'BusinessHours',
+  'Holiday',
   'Notification'
 ] as const;
 

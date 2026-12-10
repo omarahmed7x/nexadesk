@@ -1,12 +1,30 @@
-import { Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentTenant } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import type { TenantContext } from '../../database/tenant-context';
-import { SlaService, type SlaBreachRow } from './sla.service';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { SlaService, type BusinessHoursView, type HolidayRow, type SlaBreachRow } from './sla.service';
 import { SlaSweepService, type SweepResult } from './sla-sweep.service';
 
+const policyParamsSchema = z.object({ id: z.string().uuid() });
+const holidayParamsSchema = z.object({ id: z.string().uuid(), holidayId: z.string().uuid() });
+const windowSchema = z.object({
+  startMinute: z.number().int().min(0).max(1440),
+  endMinute: z.number().int().min(0).max(1440)
+});
+const businessHoursSchema = z.object({
+  name: z.string().trim().min(1).max(100).default('Business hours'),
+  timezone: z.string().trim().min(1).max(64),
+  weeklySchedule: z.record(z.string().regex(/^[0-6]$/), z.array(windowSchema).max(4)),
+  isDefault: z.boolean().default(true)
+});
+const holidaySchema = z.object({
+  date: z.coerce.date(),
+  name: z.string().trim().min(1).max(200),
+  isRecurringAnnual: z.boolean().default(false)
+});
 const breachesQuerySchema = z.object({
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
@@ -30,6 +48,59 @@ export class SlaController {
   @RequirePermissions('tickets.update')
   run(@CurrentTenant() tenant: TenantContext): Promise<SweepResult> {
     return this.sweep.sweepOrganization(tenant, new Date());
+  }
+
+  /** The working calendar a policy counts in, or the every-minute default it is using today. */
+  @Get('policies/:id/business-hours')
+  @RequirePermissions('sla.manage')
+  businessHours(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(policyParamsSchema)) params: { id: string }
+  ): Promise<BusinessHoursView> {
+    return this.sla.getBusinessHours(tenant, params.id);
+  }
+
+  /**
+   * Saves the calendar and re-plans the open tickets on the policy, which is what SLA-T10 asks
+   * for: a change of working hours must not leave a deadline computed on the old ones.
+   */
+  @Put('policies/:id/business-hours')
+  @RequirePermissions('sla.manage')
+  setBusinessHours(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(policyParamsSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(businessHoursSchema)) body: BusinessHoursView
+  ): Promise<BusinessHoursView> {
+    return this.sla.setBusinessHours(tenant, params.id, body);
+  }
+
+  @Get('policies/:id/holidays')
+  @RequirePermissions('sla.manage')
+  holidays(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(policyParamsSchema)) params: { id: string }
+  ): Promise<HolidayRow[]> {
+    return this.sla.listHolidays(tenant, params.id);
+  }
+
+  /** A holiday never counts toward an SLA (SLA-T02), so adding one re-plans the open tickets. */
+  @Post('policies/:id/holidays')
+  @RequirePermissions('sla.manage')
+  addHoliday(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(policyParamsSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(holidaySchema)) body: { date: Date; name: string; isRecurringAnnual: boolean }
+  ): Promise<HolidayRow> {
+    return this.sla.addHoliday(tenant, params.id, body);
+  }
+
+  @Delete('policies/:id/holidays/:holidayId')
+  @RequirePermissions('sla.manage')
+  removeHoliday(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(holidayParamsSchema)) params: { id: string; holidayId: string }
+  ): Promise<{ removed: true }> {
+    return this.sla.removeHoliday(tenant, params.id, params.holidayId);
   }
 
   /**

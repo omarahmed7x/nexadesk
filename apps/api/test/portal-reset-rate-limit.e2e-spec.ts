@@ -25,6 +25,13 @@ describe('public password reset rate limit (e2e)', () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api/v1');
     await app.init();
+
+    // Start from zero: earlier specs in the same run share this Redis and this client address,
+    // and their counters would otherwise make the first request here look like a flood.
+    const redis = app.get(RedisService);
+    await redis.ensureConnected();
+    const stale = await redis.connection.keys('ratelimit:*');
+    if (stale.length) await redis.connection.del(...stale);
   }, 60_000);
 
   afterAll(async () => {

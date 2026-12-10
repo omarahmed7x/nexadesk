@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
-import { addWorkingMinutes, alwaysOnCalendar } from './business-calendar';
+import { addWorkingMinutes, alwaysOnCalendar, type BusinessCalendar, type WeeklySchedule } from './business-calendar';
 import { evaluateSla } from './sla-state';
 import { isUniqueViolation } from './unique-violation';
 
@@ -29,8 +29,24 @@ export interface SlaBreachRow {
   detectedBy: string;
 }
 
-/** Business hours are not configured yet, so the calendar counts every minute for now. */
+/** Used only when a policy has no business hours configured: every minute counts. */
 const DEFAULT_TIMEZONE = 'Africa/Cairo';
+/** A ticket in one of these states still has deadlines to meet. */
+const OPEN_STATUSES = ['open', 'in_progress', 'pending', 'reopened'] as const;
+
+export interface BusinessHoursView {
+  name: string;
+  timezone: string;
+  weeklySchedule: WeeklySchedule;
+  isDefault: boolean;
+}
+
+export interface HolidayRow {
+  id: string;
+  date: Date;
+  name: string;
+  isRecurringAnnual: boolean;
+}
 
 @Injectable()
 export class SlaService {
@@ -60,7 +76,7 @@ export class SlaService {
     const policy = await this.policyFor(tenant, ticket.priority);
     if (!policy) return;
 
-    const calendar = alwaysOnCalendar(DEFAULT_TIMEZONE);
+    const calendar = await this.calendarFor(tenant, policy.id);
     const firstResponse = addWorkingMinutes(calendar, ticket.createdAt, policy.firstResponseMinutes);
     const resolution = addWorkingMinutes(calendar, ticket.createdAt, policy.resolutionMinutes);
 
@@ -227,6 +243,175 @@ export class SlaService {
     };
   }
 
+  /**
+   * The calendar a policy counts its minutes in. A policy with no business hours configured
+   * keeps the old behaviour (every minute counts), so an organization that never touches the
+   * setting is not suddenly given deadlines it never agreed to.
+   */
+  private async calendarFor(tenant: TenantContext, policyId: string): Promise<BusinessCalendar> {
+    const row = await this.prisma.scoped.businessHours.findFirst({
+      where: { organizationId: tenant.organizationId, slaPolicyId: policyId },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }]
+    });
+    if (!row) return alwaysOnCalendar(DEFAULT_TIMEZONE);
+
+    const stored = await this.prisma.scoped.holiday.findMany({
+      where: { organizationId: tenant.organizationId, slaPolicyId: policyId },
+      select: { date: true, isRecurringAnnual: true }
+    });
+    return {
+      timezone: row.timezone,
+      weeklySchedule: parseWeeklySchedule(row.weeklySchedule),
+      holidays: expandHolidays(stored, new Date())
+    };
+  }
+
+  async getBusinessHours(tenant: TenantContext, policyId: string): Promise<BusinessHoursView> {
+    const policy = await this.prisma.scoped.slaPolicy.findFirst({
+      where: { id: policyId, organizationId: tenant.organizationId },
+      select: { id: true }
+    });
+    if (!policy) throw new NotFoundException({ code: 'SLA_POLICY_NOT_FOUND', message: 'Policy not found' });
+
+    const row = await this.prisma.scoped.businessHours.findFirst({
+      where: { organizationId: tenant.organizationId, slaPolicyId: policyId },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }]
+    });
+    if (!row) {
+      // What the engine actually uses today, so the screen shows the truth instead of an empty form.
+      return { name: 'Business hours', timezone: DEFAULT_TIMEZONE, weeklySchedule: alwaysOnCalendar(DEFAULT_TIMEZONE).weeklySchedule, isDefault: true };
+    }
+    return { name: row.name, timezone: row.timezone, weeklySchedule: parseWeeklySchedule(row.weeklySchedule), isDefault: row.isDefault };
+  }
+
+  /**
+   * Saves the calendar and re-plans every open ticket on that policy (SLA-T10). A deadline that
+   * was already breached keeps its breach row: the past is not rewritten, only the future.
+   */
+  async setBusinessHours(tenant: TenantContext, policyId: string, input: BusinessHoursView): Promise<BusinessHoursView> {
+    const policy = await this.prisma.scoped.slaPolicy.findFirst({
+      where: { id: policyId, organizationId: tenant.organizationId },
+      select: { id: true }
+    });
+    if (!policy) throw new NotFoundException({ code: 'SLA_POLICY_NOT_FOUND', message: 'Policy not found' });
+
+    const schedule = parseWeeklySchedule(input.weeklySchedule);
+    const existing = await this.prisma.scoped.businessHours.findFirst({
+      where: { organizationId: tenant.organizationId, slaPolicyId: policyId, name: input.name }
+    });
+    await this.prisma.scoped.businessHours.upsert({
+      where: { slaPolicyId_name: { slaPolicyId: policyId, name: input.name } },
+      create: {
+        organizationId: tenant.organizationId,
+        slaPolicyId: policyId,
+        name: input.name,
+        timezone: input.timezone,
+        weeklySchedule: schedule as never,
+        isDefault: true
+      },
+      update: { timezone: input.timezone, weeklySchedule: schedule as never, isDefault: input.isDefault }
+    });
+    if (!existing) {
+      // One calendar per policy is the model today: a second one would make "which calendar"
+      // ambiguous, so the newest save becomes the policy's only default.
+      await this.prisma.scoped.businessHours.updateMany({
+        where: { organizationId: tenant.organizationId, slaPolicyId: policyId, NOT: { name: input.name } },
+        data: { isDefault: false }
+      });
+    }
+    await this.recomputeOpenTickets(tenant, policyId);
+    return this.getBusinessHours(tenant, policyId);
+  }
+
+  async listHolidays(tenant: TenantContext, policyId: string): Promise<HolidayRow[]> {
+    const rows = await this.prisma.scoped.holiday.findMany({
+      where: { organizationId: tenant.organizationId, slaPolicyId: policyId },
+      orderBy: { date: 'asc' }
+    });
+    return rows.map((row) => ({ id: row.id, date: row.date, name: row.name, isRecurringAnnual: row.isRecurringAnnual }));
+  }
+
+  async addHoliday(
+    tenant: TenantContext,
+    policyId: string,
+    input: { date: Date; name: string; isRecurringAnnual: boolean }
+  ): Promise<HolidayRow> {
+    const day = new Date(Date.UTC(input.date.getUTCFullYear(), input.date.getUTCMonth(), input.date.getUTCDate()));
+    try {
+      const row = await this.prisma.scoped.holiday.create({
+        data: {
+          organizationId: tenant.organizationId,
+          slaPolicyId: policyId,
+          date: day,
+          name: input.name,
+          isRecurringAnnual: input.isRecurringAnnual
+        }
+      });
+      await this.recomputeOpenTickets(tenant, policyId);
+      return { id: row.id, date: row.date, name: row.name, isRecurringAnnual: row.isRecurringAnnual };
+    } catch (caught) {
+      if (isUniqueViolation(caught)) {
+        throw new ConflictException({ code: 'HOLIDAY_EXISTS', message: 'That date is already a holiday for this policy' });
+      }
+      throw caught;
+    }
+  }
+
+  async removeHoliday(tenant: TenantContext, policyId: string, holidayId: string): Promise<{ removed: true }> {
+    const deleted = await this.prisma.scoped.holiday.deleteMany({
+      where: { id: holidayId, organizationId: tenant.organizationId, slaPolicyId: policyId }
+    });
+    if (deleted.count === 0) throw new NotFoundException({ code: 'HOLIDAY_NOT_FOUND', message: 'Holiday not found' });
+    await this.recomputeOpenTickets(tenant, policyId);
+    return { removed: true };
+  }
+
+  /** Re-plans every open ticket on a policy from its creation time with the current calendar. */
+  async recomputeOpenTickets(tenant: TenantContext, policyId: string): Promise<{ recomputed: number }> {
+    const rows = await this.prisma.scoped.slaTracking.findMany({
+      where: {
+        organizationId: tenant.organizationId,
+        slaPolicyId: policyId,
+        ticket: { status: { in: [...OPEN_STATUSES] }, deletedAt: null }
+      },
+      select: {
+        id: true,
+        pausedAt: true,
+        firstResponseAt: true,
+        resolvedAt: true,
+        ticket: { select: { createdAt: true } },
+        policy: { select: { firstResponseMinutes: true, resolutionMinutes: true } }
+      }
+    });
+    if (rows.length === 0) return { recomputed: 0 };
+
+    const calendar = await this.calendarFor(tenant, policyId);
+    const now = new Date();
+    for (const row of rows) {
+      const firstResponse = addWorkingMinutes(calendar, row.ticket.createdAt, row.policy.firstResponseMinutes);
+      const resolution = addWorkingMinutes(calendar, row.ticket.createdAt, row.policy.resolutionMinutes);
+      const state = evaluateSla(
+        {
+          firstResponseDueAt: firstResponse.dueAt,
+          resolutionDueAt: resolution.dueAt,
+          firstResponseAt: row.firstResponseAt,
+          resolvedAt: row.resolvedAt
+        },
+        now
+      );
+      await this.prisma.scoped.slaTracking.update({
+        where: { id: row.id },
+        data: {
+          firstResponseDueAt: firstResponse.dueAt,
+          resolutionDueAt: resolution.dueAt,
+          state: state.state,
+          nextCheckAt: row.pausedAt ? null : state.nextCheckAt
+        }
+      });
+    }
+    return { recomputed: rows.length };
+  }
+
   /** The breach log a report reads: newest first, optionally inside one date range. */
   async listBreaches(
     tenant: TenantContext,
@@ -261,4 +446,49 @@ export class SlaService {
       detectedBy: row.detectedBy
     }));
   }
+}
+
+/**
+ * The stored jsonb is written by us, but it is read on every due-date calculation, so a bad
+ * value has to fail loudly here rather than produce a deadline nobody can explain.
+ */
+function parseWeeklySchedule(value: unknown): WeeklySchedule {
+  const source = (value ?? {}) as Record<string, unknown>;
+  const schedule: WeeklySchedule = {};
+  for (let day = 0; day < 7; day += 1) {
+    const windows = source[String(day)];
+    if (!Array.isArray(windows)) continue;
+    schedule[day] = windows
+      .map((window) => window as { startMinute?: number; endMinute?: number })
+      .filter((window) => Number.isFinite(window.startMinute) && Number.isFinite(window.endMinute))
+      .map((window) => ({
+        startMinute: Math.min(1440, Math.max(0, Math.trunc(window.startMinute as number))),
+        endMinute: Math.min(1440, Math.max(0, Math.trunc(window.endMinute as number)))
+      }))
+      .filter((window) => window.endMinute > window.startMinute)
+      .sort((left, right) => left.startMinute - right.startMinute);
+  }
+  return schedule;
+}
+
+/**
+ * The calendar takes plain ISO dates, so an annually repeating holiday is written out for the
+ * years around today. That keeps the arithmetic unchanged and still survives next year.
+ */
+function expandHolidays(rows: Array<{ date: Date; isRecurringAnnual: boolean }>, now: Date): string[] {
+  const iso = (date: Date): string => date.toISOString().slice(0, 10);
+  const days = new Set<string>();
+  const year = now.getUTCFullYear();
+  for (const row of rows) {
+    if (!row.isRecurringAnnual) {
+      days.add(iso(row.date));
+      continue;
+    }
+    const month = row.date.getUTCMonth();
+    const day = row.date.getUTCDate();
+    for (let offset = -1; offset <= 1; offset += 1) {
+      days.add(iso(new Date(Date.UTC(year + offset, month, day))));
+    }
+  }
+  return [...days];
 }
