@@ -215,6 +215,10 @@ export function ConversationsPage(): React.ReactElement {
     if (sessionStatus !== 'authenticated') return undefined;
     const connection = openRealtime({
       onStatus: (next) => setLiveStatus(next),
+      onReady: () => {
+        // Rooms can only be joined once the server has authenticated this socket.
+        if (activeIdRef.current) connection.socket.emit('conversation:join', { conversationId: activeIdRef.current });
+      },
       onMessage: (payload) => {
         void queryClient.invalidateQueries({ queryKey: ['conversation-messages', payload.conversationId] });
         void queryClient.invalidateQueries({ queryKey: ['conversations'] });

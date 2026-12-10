@@ -8,6 +8,8 @@ export interface RealtimeHandlers {
   onTyping: (payload: { conversationId: string; userId: string; userName?: string | null; isTyping: boolean }) => void;
   onRead: (payload: { conversationId: string; userId: string; lastMessageId: string | null }) => void;
   onConversationUpdated: (payload: { conversationId: string }) => void;
+  /** Fired when the server has authenticated the socket and it is safe to join rooms. */
+  onReady?: () => void;
 }
 
 /**
@@ -29,7 +31,10 @@ export function openRealtime(handlers: RealtimeHandlers): { socket: Socket; clos
   socket.on('connect', () => handlers.onStatus('online'));
   socket.on('disconnect', () => handlers.onStatus('offline'));
   socket.on('connect_error', () => handlers.onStatus('offline'));
-  socket.on('realtime:ready', () => handlers.onStatus('online'));
+  socket.on('realtime:ready', () => {
+    handlers.onStatus('online');
+    handlers.onReady?.();
+  });
   socket.on('realtime:error', () => handlers.onStatus('offline'));
   socket.on('message:new', handlers.onMessage);
   socket.on('typing', (payload: unknown) => {

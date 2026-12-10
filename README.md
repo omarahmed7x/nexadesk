@@ -182,10 +182,13 @@ resend with the same `clientMessageId` after a reconnect returns the stored mess
 nothing. The screen re-joins the open thread on every reconnect, which is what keeps events flowing
 after a dropped connection.
 
+A socket can only join a room once the server has finished authenticating it, so the screen joins
+the open thread on the gateway's `realtime:ready` event and again on every reconnect. Joining earlier
+looks like it works and silently leaves the socket out of the room, which is why the rule is written
+down here.
+
 Known limits, stated rather than implied: presence and the socket rooms live in this process, so a
-second API instance would not see the first one's sockets until a Redis adapter is added; the typing
-indicator and read receipts are sent and covered by the end-to-end tests, but the typing indicator
-has not been confirmed visually in the browser yet.
+second API instance would not see the first one's sockets until a Redis adapter is added.
 
 Tags are organization-wide: `ticket_tags` holds the name and colour, `ticket_tag_links` joins a
 tag to a ticket, and both carry their row-level security policy from the migration that created
