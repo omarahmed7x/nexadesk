@@ -18,10 +18,18 @@ export class RedisService implements OnModuleDestroy {
     this.client.on('error', (error: Error) => this.logger.warn(`Redis: ${error.message}`));
   }
 
-  async ping(timeoutMs: number): Promise<void> {
+  /**
+   * The client is lazy: the first command has to open the connection, or the command is
+   * rejected because offline queuing is off.
+   */
+  async ensureConnected(): Promise<void> {
     if (this.client.status === 'wait' || this.client.status === 'end') {
       await this.client.connect().catch(() => undefined);
     }
+  }
+
+  async ping(timeoutMs: number): Promise<void> {
+    await this.ensureConnected();
     await withTimeout(this.client.ping(), timeoutMs, 'redis ping timed out');
   }
 

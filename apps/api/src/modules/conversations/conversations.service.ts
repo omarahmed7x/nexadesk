@@ -330,6 +330,18 @@ export class ConversationsService {
     });
 
     const message = await this.toMessageRow(created);
+    // Publishing here, not in the socket handler, is what makes a message written over REST
+    // reach open screens too. The gateway used to emit it, so a REST write was silent.
+    this.publisher.toConversation(conversationId, 'message:new', {
+      conversationId,
+      eventId: message.id,
+      message
+    });
+    this.publisher.toOrganization(tenant.organizationId, 'conversation:updated', {
+      conversationId,
+      lastMessageAt: message.createdAt,
+      preview: message.body.slice(0, 120)
+    });
     await this.notifyRecipients(tenant, conversationId, message);
     return { message, duplicate: false };
   }

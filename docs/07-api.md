@@ -354,7 +354,16 @@ Headers: X-Signature: t=<ts>,v1=<hmac_sha256(ts + "." + rawBody, secret)>
 - `message:send` بيمر على نفس خدمة المحادثات، فإعادة الإرسال بنفس `clientMessageId` بعد إعادة الاتصال بترجع الرسالة المحفوظة وما بتبثش حدث جديد.
 - `typing` بيحمل اسم العضو (`userName`) عشان المؤشر يعرض اسم حقيقي.
 
-**غير منفذ بعد:** `ticket:updated`, `notification:new`, `sla:warning` (بيحتاجوا محرّك SLA والإشعارات في المراحل التالية)، وRedis adapter لتعدد النسخ.
+**غير منفذ بعد:** `ticket:updated` و`sla:warning` (بيحتاجوا محرّك SLA في مرحلة لاحقة).
+
+**تعدد النسخ (١٠ ديسمبر ٢٠٢٦):** الغرف والحضور بقت مشتركة عبر Redis بـ`@socket.io/redis-adapter`،
+وحضور العضو بقى مجموعة `socketId` في Redis (`nexadesk:presence:user:{org}:{user}`) ومجموعة أعضاء
+في المؤسسة (`nexadesk:presence:org:{org}`)، مش Map جوه العملية. المفاتيح بتنتهي بعد ١٢ ساعة
+وبتتجدد مع كل `presence:ping`، فنسخة وقعت مش بتسيب عضو "متصل" للأبد. الإثبات بنسختين شغالين:
+`apps/api/scripts/cross-instance-proof.mjs` بيفتح سوكت على نسخة ويكتب الرسالة عبر النسخة التانية.
+
+كمان `message:new` و`conversation:updated` بقوا بيتنشروا من خدمة المحادثات مش من handler السوكت،
+فالرسالة المكتوبة عبر REST بتوصل للشاشات المفتوحة كمان؛ قبل التعديل كانت بتتحفظ في صمت.
 
 **الإشعارات (١٠ ديسمبر ٢٠٢٦):** `GET /notifications`, `GET /notifications/unread-count`,
 `PATCH /notifications/:id/read`, `POST /notifications/read-all`, `DELETE /notifications/:id` منفذة.

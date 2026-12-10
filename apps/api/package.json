@@ -26,6 +26,7 @@
     "@nestjs/websockets": "^11.2.12",
     "@nexadesk/shared": "workspace:*",
     "@prisma/client": "^6.16.2",
+    "@socket.io/redis-adapter": "^8.3.0",
     "cookie-parser": "^1.4.7",
     "helmet": "^8.1.0",
     "ioredis": "^5.7.0",

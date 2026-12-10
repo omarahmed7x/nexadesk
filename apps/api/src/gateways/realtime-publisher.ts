@@ -21,4 +21,8 @@ export class RealtimePublisher {
   toConversation(conversationId: string, event: string, payload: unknown): void {
     this.server?.to(`conv:${conversationId}`).emit(event, payload);
   }
+
+  toOrganization(organizationId: string, event: string, payload: unknown): void {
+    this.server?.to(`org:${organizationId}`).emit(event, payload);
+  }
 }

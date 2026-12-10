@@ -1,4 +1,7 @@
 import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createAdapter } from '@socket.io/redis-adapter';
+import Redis from 'ioredis';
 import {
   ConnectedSocket,
   MessageBody,
@@ -13,6 +16,7 @@ import { runWithTenant, type TenantContext } from '../database/tenant-context';
 import { AccessContextService } from '../modules/auth/access-context.service';
 import { ACCESS_COOKIE } from '../modules/auth/guards/jwt-auth.guard';
 import { ConversationsService } from '../modules/conversations/conversations.service';
+import { PresenceService } from './presence.service';
 import { RealtimePublisher } from './realtime-publisher';
 
 interface SocketData {
@@ -43,8 +47,6 @@ function cookieValue(header: string | undefined, name: string): string | undefin
 })
 export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(RealtimeGateway.name);
-  /** How many sockets each user has open, per organization. */
-  private readonly presence = new Map<string, Map<string, number>>();
 
   @WebSocketServer()
   server!: Server;
@@ -52,12 +54,31 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   constructor(
     private readonly access: AccessContextService,
     private readonly conversations: ConversationsService,
-    private readonly publisher: RealtimePublisher
+    private readonly publisher: RealtimePublisher,
+    private readonly presence: PresenceService,
+    private readonly config: ConfigService
   ) {}
 
-  /** Hand the socket server to the publisher so services can push to a member's sockets. */
+  /**
+   * Rooms and presence are shared through Redis, so a member connected to one instance
+   * receives what another instance sends, and the online count is not per process.
+   */
   afterInit(server: Server): void {
     this.publisher.attach(server);
+    const url = this.config.get<string>('REDIS_URL');
+    if (!url) {
+      this.logger.warn('REDIS_URL is empty: rooms and presence stay inside this process');
+      return;
+    }
+    const pub = new Redis(url, { maxRetriesPerRequest: 2 });
+    const sub = pub.duplicate();
+    // A namespaced gateway is handed the namespace, and the adapter is set on the server
+    // that owns every namespace, not on this one.
+    const io = (typeof (server as unknown as { adapter?: unknown }).adapter === 'function'
+      ? server
+      : (server as unknown as { server: Server }).server) as Server;
+    io.adapter(createAdapter(pub, sub));
+    this.logger.log('realtime rooms and presence use Redis');
   }
 
   async handleConnection(socket: Socket): Promise<void> {
@@ -81,7 +102,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       (socket.data as SocketData).tenant = tenant;
       await socket.join(userRoom(tenant.userId));
       await socket.join(organizationRoom(tenant.organizationId));
-      const online = this.markOnline(tenant.organizationId, tenant.userId);
+      const online = await this.presence.markOnline(tenant.organizationId, tenant.userId, socket.id);
       this.server.to(organizationRoom(tenant.organizationId)).emit('presence', {
         userId: tenant.userId,
         status: 'online',
@@ -95,10 +116,10 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     }
   }
 
-  handleDisconnect(socket: Socket): void {
+  async handleDisconnect(socket: Socket): Promise<void> {
     const tenant = (socket.data as SocketData).tenant;
     if (!tenant) return;
-    const remaining = this.markOffline(tenant.organizationId, tenant.userId);
+    const remaining = await this.presence.markOffline(tenant.organizationId, tenant.userId, socket.id);
     this.server.to(organizationRoom(tenant.organizationId)).emit('presence', {
       userId: tenant.userId,
       status: remaining > 0 ? 'online' : 'offline',
@@ -145,20 +166,9 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
           body: body.body,
           clientMessageId: body.clientMessageId ?? null
         });
-        if (!result.duplicate) {
-          // A retry with the same clientMessageId stores nothing new and broadcasts
-          // nothing, which is what keeps a reconnect from showing the message twice.
-          this.server.to(conversationRoom(body.conversationId)).emit('message:new', {
-            conversationId: body.conversationId,
-            eventId: result.message.id,
-            message: result.message
-          });
-          this.server.to(organizationRoom(tenant.organizationId)).emit('conversation:updated', {
-            conversationId: body.conversationId,
-            lastMessageAt: result.message.createdAt,
-            preview: result.message.body.slice(0, 120)
-          });
-        }
+        // The service publishes message:new and conversation:updated itself, so a REST write
+        // and a socket write take the same path and a retry with the same clientMessageId
+        // still broadcasts nothing.
         return { ok: true, message: result.message, duplicate: result.duplicate };
       } catch (caught) {
         const code = (caught as { response?: { code?: string } }).response?.code ?? 'MESSAGE_FAILED';
@@ -200,10 +210,10 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
   @SubscribeMessage('presence:ping')
   async ping(@ConnectedSocket() socket: Socket) {
-    return this.withTenant(socket, async (tenant) => ({
-      ok: true,
-      online: [...(this.presence.get(tenant.organizationId)?.keys() ?? [])]
-    }));
+    return this.withTenant(socket, async (tenant) => {
+      await this.presence.touch(tenant.organizationId, tenant.userId);
+      return { ok: true, online: await this.presence.online(tenant.organizationId) };
+    });
   }
 
   private async typing(socket: Socket, body: { conversationId?: string }, isTyping: boolean) {
@@ -230,23 +240,5 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       const code = (caught as { response?: { code?: string } }).response?.code ?? 'REALTIME_ERROR';
       return { ok: false, code };
     }
-  }
-
-  private markOnline(organizationId: string, userId: string): number {
-    const organization = this.presence.get(organizationId) ?? new Map<string, number>();
-    const next = (organization.get(userId) ?? 0) + 1;
-    organization.set(userId, next);
-    this.presence.set(organizationId, organization);
-    return next;
-  }
-
-  private markOffline(organizationId: string, userId: string): number {
-    const organization = this.presence.get(organizationId);
-    if (!organization) return 0;
-    const next = (organization.get(userId) ?? 1) - 1;
-    if (next <= 0) organization.delete(userId);
-    else organization.set(userId, next);
-    if (organization.size === 0) this.presence.delete(organizationId);
-    return Math.max(0, next);
   }
 }

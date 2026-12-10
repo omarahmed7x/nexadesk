@@ -199,10 +199,22 @@ The bell in the top bar shows the unread count and the latest notifications, ren
 its key and values, marks one read on open, and offers mark-all-read. The page shares a single socket
 between the bell and the open screen, so one tab counts as one connection for presence and rooms.
 
-Known limits, stated rather than implied: presence and the socket rooms live in this process, so a
-second API instance would not see the first one's sockets until a Redis adapter is added. A
-notification is raised only for a new conversation message, nothing is sent by email, and nothing
-reaches a customer until the portal chat exists.
+Rooms and presence are shared through Redis, so two API instances see each other's sockets. The
+socket server uses the Redis adapter, and a member's online state is a set of socket ids per member
+in Redis rather than a map in one process: two tabs on one instance and one tab on another all count
+as three connections for the same member. Presence keys expire after twelve hours and are refreshed
+while the socket answers, so a crashed instance stops showing a member online instead of leaving the
+entry forever. `apps/api/scripts/cross-instance-proof.mjs` proves the cross-instance path with two
+running instances: a socket on the second instance receives a message written through the first.
+
+A message is published from the service, not from the socket handler, so a message written over REST
+also reaches open screens. Before that change a REST write stored the row and told nobody, which was
+silent and wrong; the realtime test suite now covers it.
+
+Known limits, stated rather than implied: a notification is raised only for a new conversation
+message, nothing is sent by email, and nothing reaches a customer until the portal chat exists. A
+member who closes their laptop without a clean disconnect stays online until the presence key
+expires.
 
 Tags are organization-wide: `ticket_tags` holds the name and colour, `ticket_tag_links` joins a
 tag to a ticket, and both carry their row-level security policy from the migration that created

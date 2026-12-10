@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import Redis from 'ioredis';
 import request from 'supertest';
 import { io as ioClient, type Socket } from 'socket.io-client';
 import { AppModule } from '../src/app.module';
@@ -186,6 +187,37 @@ describe('realtime (e2e)', () => {
 
     sender.close();
     reader.close();
+  });
+
+  it('delivers a message written over REST to an open socket, live', async () => {
+    const conversationId = await createConversation();
+    const reader = await connect(member.accessToken);
+    expect((await emit(reader, 'conversation:join', { conversationId })).ok).toBe(true);
+
+    const received = waitFor(reader, 'message:new', (payload) => payload.conversationId === conversationId);
+    await request(server())
+      .post(`/api/v1/conversations/${conversationId}/messages`)
+      .set(bearer(ownerA.accessToken))
+      .send({ body: 'Written over REST.' })
+      .expect(201);
+
+    const event = await received;
+    expect(event.message.body).toBe('Written over REST.');
+    reader.close();
+  });
+
+  it('keeps presence in Redis, not in this process', async () => {
+    const socket = await connect(ownerA.accessToken);
+    const redis = new Redis(process.env.REDIS_URL as string);
+    try {
+      const keys = await redis.keys(`nexadesk:presence:user:*:${ownerA.user.id}`);
+      expect(keys.length).toBeGreaterThan(0);
+      const sockets = await redis.smembers(keys[0] as string);
+      expect(sockets).toContain(socket.id);
+    } finally {
+      redis.disconnect();
+    }
+    socket.close();
   });
 
   it('does not store or rebroadcast a resend after a reconnect', async () => {
