@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
-import type { Request } from 'express';
+import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentTenant } from '../../common/decorators/current-user.decorator';
@@ -8,12 +8,14 @@ import { RequireAuth } from '../../common/decorators/require-permissions.decorat
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { TenantContext } from '../../database/tenant-context';
+import { PORTAL_ACCESS_COOKIE } from '../auth/guards/jwt-auth.guard';
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 import { PortalAuthService, type PortalSession } from './portal-auth.service';
 import { PortalTicketsService, type PortalTicketDetail, type PortalTicketRow } from './portal-tickets.service';
 import { PortalService, type PortalInviteResult } from './portal.service';
 
 const customerParamsSchema = z.object({ id: z.string().uuid() });
+const PORTAL_REFRESH_COOKIE = 'nexadesk_prt';
 const acceptSchema = z.object({
   token: z.string().min(20).max(200),
   password: z.string().min(10).max(200)
@@ -61,14 +63,26 @@ export class PortalController {
   @Public()
   @Post('portal/login')
   @HttpCode(200)
-  login(
+  async login(
     @Body(new ZodValidationPipe(loginSchema)) body: { email: string; password: string },
-    @Req() request: Request
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response
   ): Promise<PortalSession> {
-    return this.auth.login(body, {
+    const session = await this.auth.login(body, {
       ip: request.ip,
       userAgent: request.headers['user-agent'] ?? undefined
     });
+    // A portal cookie of its own, so signing in to the portal does not replace a team session
+    // in the same browser and the other way round.
+    const options = {
+      httpOnly: true,
+      sameSite: 'lax' as const,
+      secure: process.env.COOKIE_SECURE === 'true',
+      path: '/'
+    };
+    response.cookie(PORTAL_ACCESS_COOKIE, session.accessToken, { ...options, maxAge: 15 * 60 * 1000 });
+    response.cookie(PORTAL_REFRESH_COOKIE, session.refreshToken, { ...options, maxAge: 7 * 24 * 60 * 60 * 1000 });
+    return session;
   }
 
   @PortalScope()
@@ -121,7 +135,13 @@ export class PortalController {
   @RequireAuth()
   @Post('portal/logout')
   @HttpCode(204)
-  async logout(@CurrentTenant() tenant: TenantContext): Promise<void> {
+  async logout(
+    @CurrentTenant() tenant: TenantContext,
+    @Res({ passthrough: true }) response: Response
+  ): Promise<void> {
     await this.auth.logout(tenant);
+    const options = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.COOKIE_SECURE === 'true', path: '/' };
+    response.clearCookie(PORTAL_ACCESS_COOKIE, options);
+    response.clearCookie(PORTAL_REFRESH_COOKIE, options);
   }
 }

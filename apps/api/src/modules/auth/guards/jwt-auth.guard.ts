@@ -7,6 +7,8 @@ import { AccessContextService } from '../access-context.service';
 import { SessionService } from '../session.service';
 
 export const ACCESS_COOKIE = 'nexadesk_at';
+/** The customer portal keeps its own cookie so the two sessions can live in one browser. */
+export const PORTAL_ACCESS_COOKIE = 'nexadesk_pat';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -24,17 +26,17 @@ export class JwtAuthGuard implements CanActivate {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const token = this.extractToken(request);
+    const isPortalRoute = this.reflector.getAllAndOverride<boolean>(PORTAL_SCOPE_KEY, [
+      context.getHandler(),
+      context.getClass()
+    ]);
+    const token = this.extractToken(request, isPortalRoute);
     if (!token) throw new UnauthorizedException({ code: 'AUTH_REQUIRED', message: 'Sign in to continue' });
 
     const tenant = await this.access.resolve(token);
 
     // A customer's portal session and a team session are not interchangeable: each is refused
     // on the other kind of route, whatever the token says about permissions.
-    const isPortalRoute = this.reflector.getAllAndOverride<boolean>(PORTAL_SCOPE_KEY, [
-      context.getHandler(),
-      context.getClass()
-    ]);
     if (tenant.customerId && !isPortalRoute) {
       throw new ForbiddenException({ code: 'PORTAL_SESSION_ON_TEAM_ROUTE', message: 'This session can only use the customer portal' });
     }
@@ -54,12 +56,16 @@ export class JwtAuthGuard implements CanActivate {
     return true;
   }
 
-  private extractToken(request: AuthenticatedRequest): string | undefined {
+  private extractToken(request: AuthenticatedRequest, isPortalRoute: boolean): string | undefined {
     const header = request.headers.authorization;
     if (typeof header === 'string' && header.toLowerCase().startsWith('bearer ')) {
       return header.slice(7).trim();
     }
+    // One browser can hold both a team session and a portal session, so each kind of route
+    // reads its own cookie first and only falls back to the other when that one is missing.
     const cookies = (request as unknown as { cookies?: Record<string, string> }).cookies;
-    return cookies?.[ACCESS_COOKIE];
+    return isPortalRoute
+      ? cookies?.[PORTAL_ACCESS_COOKIE] ?? cookies?.[ACCESS_COOKIE]
+      : cookies?.[ACCESS_COOKIE] ?? cookies?.[PORTAL_ACCESS_COOKIE];
   }
 }
