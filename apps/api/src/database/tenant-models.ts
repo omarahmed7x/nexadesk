@@ -32,7 +32,13 @@ export const TENANT_MODELS = [
   'SlaBreach',
   'BusinessHours',
   'Holiday',
-  'Notification'
+  'Notification',
+  'KnowledgeCategory',
+  'KnowledgeArticle',
+  'ArticleTranslation',
+  'ArticleFeedback',
+  'KnowledgeTag',
+  'KnowledgeArticleTag'
 ] as const;
 
 export type TenantModel = (typeof TENANT_MODELS)[number];

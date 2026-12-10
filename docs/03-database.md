@@ -300,6 +300,8 @@ erDiagram
 
 ### 4.8 قاعدة المعرفة (Knowledge) — ٦ جداول
 
+> **منفذ** في migration `20261211010000_knowledge_base`: الست جداول موجودة، وكلها عليها RLS (`organization_id = current_setting('app.organization_id')`) ومسجّلة في `tenant-models.ts`. `article_translations.search_vector` عمود مولّد بـ`to_tsvector('simple', …)` وعليه فهرس GIN، وفريد الـslug على المقالات جزئي (`where deleted_at is null`) عشان الـslug يتحرر بعد الحذف الناعم.
+
 | الجدول | الحقول الأساسية | المفاتيح والقيود | الفهارس | العلاقات وسياسة الحذف | الاحتفاظ |
 |--------|------------------|-------------------|---------|------------------------|----------|
 | `knowledge_categories` | `organization_id`, `parent_id`, `name`, `slug`, `description`, `sort_order`, `is_active` | `unique(organization_id, slug)` | `(organization_id, parent_id)` | `parent_id` SET NULL (منع الدوران بفحص في الـService) | دائم |
