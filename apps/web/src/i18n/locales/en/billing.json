@@ -40,7 +40,9 @@
     "storage": "Storage (MB)",
     "cancel": "Cancel at the end of the period",
     "empty": "This organization has no subscription",
-    "emptyHint": "Pick a plan from the Plans tab to start."
+    "emptyHint": "Pick a plan from the Plans tab to start.",
+    "periodFrom": "From",
+    "periodTo": "To"
   },
   "plans": {
     "perMonth": "per month",
@@ -81,5 +83,17 @@
     "SAME_PLAN": "That is already the current plan.",
     "INVOICE_ALREADY_PAID": "That invoice is already paid.",
     "NO_SUBSCRIPTION": "This organization has no subscription."
+  },
+  "planNames": {
+    "starter": "Starter",
+    "growth": "Growth",
+    "scale": "Scale",
+    "enterprise": "Enterprise"
+  },
+  "planDescriptions": {
+    "starter": "Small teams getting their first shared inbox.",
+    "growth": "A support team with SLA targets and a knowledge base.",
+    "scale": "Several departments, reports and higher limits.",
+    "enterprise": "Large operations with the highest limits."
   }
 }

@@ -194,10 +194,13 @@ export function BillingPage(): React.ReactElement {
                 <Card>
                   <CardBody>
                     <p className="text-xs text-ink-muted">{t('subscription.period')}</p>
-                    <p className="mt-1 text-sm text-ink" dir="ltr">
-                      <Isolate>{formatDate(current.currentPeriodStart, locale)}</Isolate>
-                      {' – '}
-                      <Isolate>{formatDate(current.currentPeriodEnd, locale)}</Isolate>
+                    <p className="mt-1 text-xs text-ink-muted">{t('subscription.periodFrom')}</p>
+                    <p className="text-sm text-ink">
+                      <Isolate dir="auto">{formatDate(current.currentPeriodStart, locale)}</Isolate>
+                    </p>
+                    <p className="mt-1 text-xs text-ink-muted">{t('subscription.periodTo')}</p>
+                    <p className="text-sm text-ink">
+                      <Isolate dir="auto">{formatDate(current.currentPeriodEnd, locale)}</Isolate>
                     </p>
                   </CardBody>
                 </Card>
@@ -244,7 +247,7 @@ export function BillingPage(): React.ReactElement {
             const higher = current ? plan.monthlyPrice > (current.billingCycle === 'monthly' ? current.plan.monthlyPrice : current.plan.annualPrice) : false;
             return (
               <Card key={plan.key}>
-                <CardHeader title={plan.name} description={plan.description} />
+                <CardHeader title={t(`planNames.${plan.key}`, plan.name)} description={t(`planDescriptions.${plan.key}`, plan.description)} />
                 <CardBody>
                   <p className="text-2xl font-semibold text-ink">
                     <Isolate>{money(plan.monthlyPrice, plan.currency)}</Isolate>
