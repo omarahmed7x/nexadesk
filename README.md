@@ -246,7 +246,12 @@ end of a day continues into the next working day. Holidays and weekend days are 
 tests cover the cases written in `docs/06-business-rules.md` §2: after hours, end-of-day spill, a
 declared holiday, a weekend, the DST change in Africa/Cairo, and the always-on calendar.
 
-What is not built yet, and is therefore not claimed: the `sla_policies`, `sla_tracking` and
-`sla_breaches` tables, wiring the due dates to a ticket when it is created, pausing on `pending`,
-recomputing on a priority change, the breach sweep, and the `sla:warning` and `ticket:updated` socket
-events. Tickets do not carry an SLA today.
+The tables exist and are isolated per organization: `sla_policies` holds the targets for each
+priority, `sla_tracking` holds one row per ticket with the computed due dates and state, and
+`sla_breaches` records a missed target once per type. Each one carries row-level security in the
+migration that created it and is registered as a tenant model.
+
+What is not built yet, and is therefore not claimed: nothing reads those tables. Wiring the due
+dates into ticket creation, pausing on `pending`, recomputing on a priority change, the breach
+sweep, and the `sla:warning` and `ticket:updated` socket events are all still to do, so tickets
+carry no SLA today.
