@@ -85,15 +85,18 @@ export class ReportsService {
   }
 
   /**
-   * SLA compliance: a tracked ticket counts as met when its first response landed inside the
-   * deadline (or the ticket closed without one), and as breached when a breach row exists in the
-   * window. The percentage is met over tracked, rounded to one decimal.
+   * SLA compliance, counted from the breach log so the totals on the screen can never disagree
+   * with the breach list underneath them: a tracked ticket counts as breached when it has at least
+   * one breach row in the window, and as met otherwise. The percentage is met over tracked,
+   * rounded to one decimal. `breachesByType` counts the breach rows themselves, so one ticket can
+   * appear under two types.
    */
   async sla(tenant: TenantContext, range: ReportRange): Promise<SlaReport> {
     const tracked = await this.prisma.scoped.slaTracking.findMany({
       where: { organizationId: tenant.organizationId, createdAt: { lte: range.to } },
       select: {
         state: true,
+        ticketId: true,
         firstResponseAt: true,
         firstResponseDueAt: true,
         ticket: { select: { priority: true, deletedAt: true } }
@@ -105,7 +108,7 @@ export class ReportsService {
       where: { organizationId: tenant.organizationId, breachedAt: { gte: range.from, lte: range.to } },
       select: { breachType: true, ticketId: true }
     });
-    const breachedTickets = new Set(breaches.map((row) => row.ticketId));
+    const breachedTicketIds = new Set(breaches.map((row) => row.ticketId));
 
     const byPriority = new Map<string, { tracked: number; breached: number }>();
     let met = 0;
@@ -114,8 +117,7 @@ export class ReportsService {
       const priority = row.ticket.priority;
       const bucket = byPriority.get(priority) ?? { tracked: 0, breached: 0 };
       bucket.tracked += 1;
-      const late = row.firstResponseAt !== null && row.firstResponseAt > row.firstResponseDueAt;
-      if (late) {
+      if (breachedTicketIds.has(row.ticketId)) {
         bucket.breached += 1;
         breached += 1;
       } else {

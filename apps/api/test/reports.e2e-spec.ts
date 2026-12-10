@@ -146,6 +146,24 @@ describe('Reports (e2e)', () => {
       breachType: 'first_response',
       count: 1
     });
+
+    // The screen shows the totals next to the breach list, so they have to agree even when the
+    // first-response timestamp looks on time: the breach row is the record that a deadline was
+    // missed, and a report that said "0 breached" beside two breach rows would be lying.
+    await runWithTenant(tenantOf(), async () => {
+      const row = await prisma.scoped.slaTracking.findFirst({
+        where: { organizationId: owner.organization.id },
+        orderBy: { createdAt: 'asc' }
+      });
+      await prisma.scoped.slaTracking.update({
+        where: { id: row?.id as string },
+        data: { firstResponseAt: new Date((row?.firstResponseDueAt as Date).getTime() - 30 * 60_000) }
+      });
+    });
+    const again = await request(server()).get('/api/v1/reports/sla').set(auth(owner)).expect(200);
+    expect(again.body.breached).toBe(1);
+    expect(again.body.met).toBe(2);
+    expect(again.body.breachesByType[0].count).toBe(1);
   });
 
   it('never mixes two organizations in the same report', async () => {

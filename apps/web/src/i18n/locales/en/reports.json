@@ -1,4 +1,58 @@
 {
   "title": "Reports",
-  "subtitle": "Performance metrics and exports"
+  "subtitle": "Numbers from the same window, counted from tickets and the SLA log.",
+  "tabs": {
+    "overview": "Overview",
+    "tickets": "Tickets",
+    "sla": "SLA"
+  },
+  "range": {
+    "from": "From",
+    "to": "To"
+  },
+  "overview": {
+    "open": "Open now",
+    "openHint": "Every ticket still open, not limited to the window.",
+    "avgFirst": "Average first response (min)",
+    "avgFirstHint": "Across tickets answered in the window.",
+    "breaching": "Breaching now",
+    "breachingHint": "Tickets past their deadline and still open.",
+    "resolvedToday": "Resolved today",
+    "resolvedTodayHint": "Tickets marked resolved today.",
+    "rangeTitle": "Selected window",
+    "rangeDescription": "These numbers count the window above."
+  },
+  "tickets": {
+    "created": "Created in window",
+    "createdHint": "Tickets opened in the window.",
+    "resolved": "Resolved in window",
+    "resolvedHint": "Tickets resolved in the window.",
+    "byStatus": "By status",
+    "byPriority": "By priority",
+    "windowDescription": "Over the selected window.",
+    "byDay": "Day by day",
+    "byDayDescription": "Created against resolved, per day in the window.",
+    "day": "Day",
+    "empty": "No tickets in this window",
+    "emptyHint": "Try a wider date range.",
+    "createdDay": "Created",
+    "resolvedDay": "Resolved"
+  },
+  "sla": {
+    "compliance": "Compliance",
+    "complianceHint": "Share of tracked deadlines met in the window.",
+    "tracked": "Tracked deadlines",
+    "trackedHint": "Every deadline opened in the window (first response and resolution).",
+    "met": "Met",
+    "metHint": "Deadlines met before they were due.",
+    "breached": "Breached",
+    "breachedHint": "Deadlines that went past their due time.",
+    "byPriority": "Compliance by priority",
+    "priority": "Priority",
+    "breachTypes": "Breaches by type",
+    "noBreaches": "No breaches in this window.",
+    "openBreachLog": "Open the breach log",
+    "empty": "No tracked deadlines in this window",
+    "emptyHint": "Try a wider date range."
+  }
 }
