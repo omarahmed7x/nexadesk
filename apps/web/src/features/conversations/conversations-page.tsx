@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, MessagesSquare, Paperclip, Send, UserPlus, X } from 'lucide-react';
+import { ArrowLeft, MessagesSquare, Paperclip, RotateCcw, Send, UserPlus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -162,26 +162,58 @@ export function ConversationsPage(): React.ReactElement {
     onSettled: () => setUploadingName(null)
   });
 
+  interface OutboxMessage {
+    clientMessageId: string;
+    body: string;
+    fileIds: string[];
+    attachments: MessageAttachment[];
+    status: 'sending' | 'failed';
+  }
+
+  const [outbox, setOutbox] = useState<OutboxMessage[]>([]);
+
   const send = useMutation({
-    mutationFn: () =>
+    mutationFn: (item: OutboxMessage) =>
       apiRequest<{ message: ConversationMessage; duplicate: boolean }>(`/conversations/${id}/messages`, {
         method: 'POST',
         body: {
-          body,
-          clientMessageId: `${user?.membership.id ?? 'member'}-${Date.now()}`,
-          ...(pendingFiles.length ? { fileIds: pendingFiles.map((file) => file.fileId) } : {})
+          body: item.body,
+          clientMessageId: item.clientMessageId,
+          ...(item.fileIds.length ? { fileIds: item.fileIds } : {})
         }
       }),
-    onSuccess: () => {
+    onMutate: (item) => {
+      setOutbox((current) => current.map((entry) => (entry.clientMessageId === item.clientMessageId ? { ...entry, status: 'sending' } : entry)));
+    },
+    onSuccess: (_result, item) => {
       setError(null);
-      setBody('');
-      setPendingFiles([]);
+      setOutbox((current) => current.filter((entry) => entry.clientMessageId !== item.clientMessageId));
       void queryClient.invalidateQueries({ queryKey: ['conversation-messages', id] });
       void queryClient.invalidateQueries({ queryKey: ['conversation', id] });
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
     },
-    onError: (caught) => setError(describe(caught))
+    onError: (caught, item) => {
+      setError(describe(caught));
+      // The bubble stays in the thread marked as failed, so the words are not lost.
+      setOutbox((current) => current.map((entry) => (entry.clientMessageId === item.clientMessageId ? { ...entry, status: 'failed' } : entry)));
+    }
   });
+
+  const submitMessage = (): void => {
+    const text = body.trim();
+    if (!text) return;
+    const item: OutboxMessage = {
+      clientMessageId: `${user?.membership.id ?? 'member'}-${Date.now()}`,
+      body: text,
+      fileIds: pendingFiles.map((file) => file.fileId),
+      attachments: pendingFiles,
+      status: 'sending'
+    };
+    setOutbox((current) => [...current, item]);
+    setBody('');
+    setPendingFiles([]);
+    send.mutate(item);
+  };
 
   const assignToMe = useMutation({
     mutationFn: () =>
@@ -237,6 +269,11 @@ export function ConversationsPage(): React.ReactElement {
   useEffect(() => {
     if (id && messages.isSuccess) bottomRef.current?.scrollIntoView({ block: 'nearest' });
   }, [id, messages.isSuccess, messages.data?.items.length]);
+
+  // A bubble still in the outbox is not in the server page yet, so it needs its own scroll.
+  useEffect(() => {
+    if (outbox.length > 0) bottomRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [outbox.length]);
 
   // One live connection for the whole screen: new messages, typing and read receipts
   // arrive without a reload, and the banner tells the truth when the socket drops.
@@ -522,6 +559,39 @@ export function ConversationsPage(): React.ReactElement {
                       );
                     })
                   )}
+                  {outbox.map((item) => (
+                    <div key={item.clientMessageId} className="flex justify-end">
+                      <div
+                        className={
+                          item.status === 'failed'
+                            ? 'max-w-[85%] rounded-lg border border-danger bg-danger-soft px-3 py-2 text-sm text-ink'
+                            : 'max-w-[85%] rounded-lg bg-primary-50 px-3 py-2 text-sm text-ink opacity-70 dark:bg-primary-900/40'
+                        }
+                      >
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                          <span className="font-medium text-ink-2">{t('thread.you')}</span>
+                          <span>{item.status === 'sending' ? t('thread.sending') : t('thread.failed')}</span>
+                        </div>
+                        <p className="mt-1 whitespace-pre-line">{item.body}</p>
+                        {item.attachments.length > 0 && (
+                          <p className="mt-1 text-xs text-ink-muted">{item.attachments.map((file) => file.originalName).join(' · ')}</p>
+                        )}
+                        {item.status === 'failed' && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="mt-1 gap-1.5 text-danger"
+                            onClick={() => send.mutate(item)}
+                            disabled={send.isPending}
+                          >
+                            <RotateCcw className="size-3.5" aria-hidden="true" />
+                            {t('thread.retry')}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                   <div ref={bottomRef} />
                 </div>
 
@@ -532,7 +602,7 @@ export function ConversationsPage(): React.ReactElement {
                     className="space-y-2"
                     onSubmit={(event) => {
                       event.preventDefault();
-                      if (body.trim()) send.mutate();
+                      submitMessage();
                     }}
                   >
                     {typingName && <p className="text-xs text-ink-muted">{typingName}</p>}

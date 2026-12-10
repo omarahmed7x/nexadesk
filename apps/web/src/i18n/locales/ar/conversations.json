@@ -39,7 +39,10 @@
     "uploading": "جارٍ رفع {{name}}…",
     "removeAttachment": "إزالة {{name}}",
     "attachment": "مرفق",
-    "download": "تنزيل {{name}}"
+    "download": "تنزيل {{name}}",
+    "sending": "جارٍ الإرسال…",
+    "failed": "لم تُرسل",
+    "retry": "إعادة الإرسال"
   },
   "details": {
     "title": "التفاصيل",

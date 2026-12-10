@@ -39,7 +39,10 @@
     "uploading": "Uploading {{name}}…",
     "removeAttachment": "Remove {{name}}",
     "attachment": "Attachment",
-    "download": "Download {{name}}"
+    "download": "Download {{name}}",
+    "sending": "Sending…",
+    "failed": "Not sent",
+    "retry": "Send again"
   },
   "details": {
     "title": "Details",
