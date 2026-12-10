@@ -7,11 +7,13 @@ import { PortalController } from './portal.controller';
 import { PortalTicketsService } from './portal-tickets.service';
 import { PortalService } from './portal.service';
 import { TicketsModule } from '../tickets/tickets.module';
+import { RedisModule } from '../../database/redis.module';
+import { RateLimitService } from '../../common/rate-limit.service';
 
 @Module({
-  imports: [PrismaModule, AuthModule, MailModule, TicketsModule],
+  imports: [PrismaModule, AuthModule, MailModule, TicketsModule, RedisModule],
   controllers: [PortalController],
-  providers: [PortalService, PortalAuthService, PortalTicketsService],
+  providers: [PortalService, PortalAuthService, PortalTicketsService, RateLimitService],
   exports: [PortalService]
 })
 export class PortalModule {}

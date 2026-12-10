@@ -13,6 +13,7 @@ import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 import { PortalAuthService, type PortalSession } from './portal-auth.service';
 import { PortalTicketsService, type PortalTicketDetail, type PortalTicketRow } from './portal-tickets.service';
 import { PortalService, type PortalInviteResult } from './portal.service';
+import { RateLimitService } from '../../common/rate-limit.service';
 
 const customerParamsSchema = z.object({ id: z.string().uuid() });
 const PORTAL_REFRESH_COOKIE = 'nexadesk_prt';
@@ -38,7 +39,8 @@ export class PortalController {
   constructor(
     private readonly portal: PortalService,
     private readonly auth: PortalAuthService,
-    private readonly tickets: PortalTicketsService
+    private readonly tickets: PortalTicketsService,
+    private readonly rateLimit: RateLimitService
   ) {}
 
   /** Invites the customer to a real portal account; the link is mailed, never returned. */
@@ -83,9 +85,23 @@ export class PortalController {
   @Public()
   @Post('portal/password-reset')
   @HttpCode(200)
-  requestPasswordReset(
-    @Body(new ZodValidationPipe(resetRequestSchema)) body: { email: string }
+  async requestPasswordReset(
+    @Body(new ZodValidationPipe(resetRequestSchema)) body: { email: string },
+    @Req() request: Request
   ): Promise<{ requested: true }> {
+    // Two buckets, because the two ways to abuse this are different: flooding one mailbox, and
+    // walking a list of mailboxes from one machine.
+    this.rateLimit.enforce(
+      await this.rateLimit.consume('PORTAL_RESET_IP', request.ip ?? 'unknown', { limit: 30, windowSeconds: 3600 }),
+      'PORTAL_RESET_RATE_LIMITED'
+    );
+    this.rateLimit.enforce(
+      await this.rateLimit.consume('PORTAL_RESET_EMAIL', RateLimitService.hashKey(body.email), {
+        limit: 5,
+        windowSeconds: 3600
+      }),
+      'PORTAL_RESET_RATE_LIMITED'
+    );
     return this.portal.requestPasswordReset(body);
   }
 
@@ -93,9 +109,15 @@ export class PortalController {
   @Public()
   @Post('portal/password-reset/confirm')
   @HttpCode(200)
-  confirmPasswordReset(
-    @Body(new ZodValidationPipe(acceptSchema)) body: { token: string; password: string }
+  async confirmPasswordReset(
+    @Body(new ZodValidationPipe(acceptSchema)) body: { token: string; password: string },
+    @Req() request: Request
   ): Promise<{ email: string }> {
+    // Guessing tokens is the other way in, so the confirm endpoint counts per client address.
+    this.rateLimit.enforce(
+      await this.rateLimit.consume('PORTAL_RESET_CONFIRM_IP', request.ip ?? 'unknown', { limit: 20, windowSeconds: 3600 }),
+      'PORTAL_RESET_CONFIRM_RATE_LIMITED'
+    );
     return this.portal.confirmPasswordReset(body);
   }
 
