@@ -11,6 +11,8 @@ import { formatDate } from '@/lib/format';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
 import { CustomerNotes } from './customer-notes';
+import { CustomerPortal } from './customer-portal';
+import { Isolate } from '@/components/ui/isolate';
 
 interface CustomerRow {
   id: string;
@@ -45,6 +47,7 @@ export function CustomersPage(): React.ReactElement {
   const [status, setStatus] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [portalId, setPortalId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -118,6 +121,13 @@ export function CustomersPage(): React.ReactElement {
       <Button variant="ghost" size="sm" className="gap-1" onClick={() => setOpenId(openId === row.id ? null : row.id)}>
         {openId === row.id ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
         {t('actions.notes')}
+      </Button>
+    ) : null;
+
+  const portalToggle = (row: CustomerRow): React.ReactNode =>
+    can('customers.view') ? (
+      <Button variant="ghost" size="sm" onClick={() => setPortalId(portalId === row.id ? null : row.id)}>
+        {t('actions.portal')}
       </Button>
     ) : null;
 
@@ -198,17 +208,18 @@ export function CustomersPage(): React.ReactElement {
                             <p className="text-xs text-ink-muted">{row.email ?? '—'}</p>
                           </td>
                           <td className="px-4 py-2.5 text-ink-2">{row.companyName ?? '—'}</td>
-                          <td className="px-4 py-2.5 text-ink-muted" dir="ltr">
-                            {row.phone ?? '—'}
+                          <td className="px-4 py-2.5 text-ink-muted">
+                            <Isolate>{row.phone ?? '—'}</Isolate>
                           </td>
                           <td className="px-4 py-2.5 text-ink-muted">{row.noteCount}</td>
                           <td className="px-4 py-2.5">
                             <Badge tone={statusTone(row.status)}>{t(`status.${row.status}`)}</Badge>
                           </td>
-                          <td className="px-4 py-2.5 text-ink-muted">{formatDate(row.createdAt, locale)}</td>
+                          <td className="px-4 py-2.5 text-ink-muted"><Isolate dir="auto">{formatDate(row.createdAt, locale)}</Isolate></td>
                           <td className="px-4 py-2.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               {notesToggle(row)}
+                              {portalToggle(row)}
                               {deactivateButton(row)}
                             </div>
                           </td>
@@ -217,6 +228,13 @@ export function CustomersPage(): React.ReactElement {
                           <tr className="bg-surface-2/60">
                             <td colSpan={7} className="px-4 py-3">
                               <CustomerNotes customerId={row.id} />
+                            </td>
+                          </tr>
+                        )}
+                        {portalId === row.id && (
+                          <tr className="bg-surface-2/60">
+                            <td colSpan={7} className="px-4 py-3">
+                              <CustomerPortal customerId={row.id} />
                             </td>
                           </tr>
                         )}
@@ -235,16 +253,22 @@ export function CustomersPage(): React.ReactElement {
                     </div>
                     <p className="mt-0.5 truncate text-xs text-ink-muted">{row.email ?? '—'}</p>
                     <p className="mt-1 truncate text-sm text-ink-2">{row.companyName ?? '—'}</p>
-                    <p className="truncate text-xs text-ink-muted" dir="ltr">
-                      {row.phone ?? '—'}
+                    <p className="truncate text-xs text-ink-muted">
+                      <Isolate>{row.phone ?? '—'}</Isolate>
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {notesToggle(row)}
+                      {portalToggle(row)}
                       {deactivateButton(row)}
                       <Badge tone="neutral">
                         {t('columns.notes')} {row.noteCount}
                       </Badge>
                     </div>
+                    {portalId === row.id && (
+                      <div className="mt-2 rounded-md bg-surface-2 px-3 py-2">
+                        <CustomerPortal customerId={row.id} />
+                      </div>
+                    )}
                     {openId === row.id && (
                       <div className="mt-2 rounded-md bg-surface-2 px-3 py-2">
                         <CustomerNotes customerId={row.id} />

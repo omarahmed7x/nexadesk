@@ -51,6 +51,25 @@ export class PortalController {
     return this.portal.invite(tenant, params.id);
   }
 
+  @RequirePermissions('customers.view')
+  @Get('customers/:id/portal')
+  portalStatus(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(customerParamsSchema)) params: { id: string }
+  ) {
+    return this.portal.status(tenant, params.id);
+  }
+
+  @RequirePermissions('customers.update')
+  @Post('customers/:id/portal/revoke')
+  @HttpCode(200)
+  revoke(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(customerParamsSchema)) params: { id: string }
+  ): Promise<{ linked: false }> {
+    return this.portal.revoke(tenant, params.id);
+  }
+
   /** Public: the customer sets their password from the mailed link. */
   @Public()
   @Post('portal/accept')

@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+export interface MailResult {
+  /** False when no real message left the process (the log driver, or no driver configured). */
+  delivered: boolean;
+  driver: string;
+}
+
 export interface MailMessage {
   to: string;
   subject: string;
@@ -24,7 +30,7 @@ export class MailService {
     this.driver = config.get<string>('MAIL_DRIVER') ?? 'log';
   }
 
-  async send(message: MailMessage): Promise<void> {
+  async send(message: MailMessage): Promise<MailResult> {
     if (this.driver === 'log') {
       // Defence in depth: env validation already refuses this combination in production, and a
       // process started with a hand-edited environment must still not print a live link.
@@ -33,8 +39,9 @@ export class MailService {
         throw new Error('MAIL_DRIVER=log is not allowed in production');
       }
       this.logger.log(`mail (log driver) to=${message.to} subject="${message.subject}" body="${message.text}"`);
-      return;
+      return { delivered: false, driver: 'log' };
     }
     this.logger.warn(`No mail driver configured for "${this.driver}"; message to ${message.to} was not sent`);
+    return { delivered: false, driver: this.driver };
   }
 }

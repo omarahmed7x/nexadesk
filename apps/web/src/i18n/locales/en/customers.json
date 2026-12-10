@@ -35,7 +35,8 @@
   },
   "actions": {
     "notes": "Notes",
-    "deactivate": "Deactivate"
+    "deactivate": "Deactivate",
+    "portal": "Portal"
   },
   "notes": {
     "title": "Internal notes",
@@ -61,5 +62,26 @@
   "errors": {
     "exists": "A customer with this email already exists.",
     "unexpected": "Something went wrong. Try again."
+  },
+  "portal": {
+    "invite": "Create invite",
+    "reinvite": "Send a new invite",
+    "revoke": "Revoke access",
+    "invited": "Invite created and the link mailed.",
+    "revoked": "The customer's portal access is revoked.",
+    "failed": "That did not work. Try again.",
+    "noEmail": "No email on file",
+    "emailRequired": "Add an email to this customer before inviting.",
+    "inviteUntil": "Invite valid until {{date}}",
+    "lastLogin": "Last sign-in {{date}}",
+    "explain": "The customer signs in to a real account linked to this row and sees only their tickets and the public conversation.",
+    "status": {
+      "none": "Not linked",
+      "invited": "Invited",
+      "active": "Active",
+      "suspended": "Suspended"
+    },
+    "loading": "Loading portal details…",
+    "invitedNoMail": "Invite created, but email delivery is not enabled in this environment, so nothing was sent to the customer."
   }
 }

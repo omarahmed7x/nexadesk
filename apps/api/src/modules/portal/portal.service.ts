@@ -5,6 +5,7 @@ import type { TenantContext } from '../../database/tenant-context';
 import { PasswordService } from '../auth/password.service';
 import { TokenService } from '../auth/token.service';
 import { MailService } from '../mail/mail.service';
+import { SessionService } from '../auth/session.service';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -15,6 +16,8 @@ export interface PortalInviteResult {
   expiresAt: Date;
   /** False when the customer already had an account and the invite only issues a fresh link. */
   created: boolean;
+  /** False when no mail driver is configured, so the link was never actually sent to the customer. */
+  mailDelivered: boolean;
 }
 
 /**
@@ -28,7 +31,8 @@ export class PortalService {
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly passwords: PasswordService,
-    private readonly mail: MailService
+    private readonly mail: MailService,
+    private readonly sessions: SessionService
   ) {}
 
   async invite(tenant: TenantContext, customerId: string): Promise<PortalInviteResult> {
@@ -76,13 +80,64 @@ export class PortalService {
       }
     });
 
-    await this.mail.send({
+    const mail = await this.mail.send({
       to: email,
       subject: 'NexaDesk portal invitation',
       text: `Open /portal/accept?token=${token} to set your password. The link can be used once and expires in 7 days.`
     });
 
-    return { customerId: customer.id, email, userId: user.id, expiresAt, created };
+    return { customerId: customer.id, email, userId: user.id, expiresAt, created, mailDelivered: mail?.delivered ?? false };
+  }
+
+  /** What the team's customer screen shows about the portal account. */
+  async status(tenant: TenantContext, customerId: string) {
+    const customer = await this.prisma.scoped.customer.findFirst({
+      where: { id: customerId, organizationId: tenant.organizationId, deletedAt: null }
+    });
+    if (!customer) throw new NotFoundException({ code: 'CUSTOMER_NOT_FOUND', message: 'Customer not found' });
+
+    const user = customer.userId ? await this.prisma.unscoped.user.findUnique({ where: { id: customer.userId } }) : null;
+    const token = await this.prisma.scoped.customerAccountToken.findFirst({
+      where: { customerId, usedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    // A live invite outranks the account state: the customer has not set a password yet, so the
+    // team should see "invited", not a suspended account left over from an earlier revoke.
+    const status = token ? ('invited' as const) : user ? user.status : ('none' as const);
+
+    return {
+      linked: Boolean(user),
+      email: customer.email,
+      status,
+      lastLoginAt: user?.lastLoginAt ?? null,
+      invitePendingUntil: token?.expiresAt ?? null
+    };
+  }
+
+  /**
+   * Ends the customer's access without deleting anything: the account is suspended, every
+   * session is revoked, and the customer row is unlinked so a new invite starts clean.
+   */
+  async revoke(tenant: TenantContext, customerId: string): Promise<{ linked: false }> {
+    const customer = await this.prisma.scoped.customer.findFirst({
+      where: { id: customerId, organizationId: tenant.organizationId, deletedAt: null }
+    });
+    if (!customer) throw new NotFoundException({ code: 'CUSTOMER_NOT_FOUND', message: 'Customer not found' });
+    if (!customer.userId) return { linked: false };
+
+    const userId = customer.userId;
+    await this.prisma.scoped.customerAccountToken.updateMany({
+      where: { customerId, usedAt: null },
+      data: { usedAt: new Date() }
+    });
+    await this.prisma.scoped.customer.update({ where: { id: customerId }, data: { userId: null } });
+    // Suspending the user is what actually stops the portal: the session resolver refuses an
+    // account whose customer link is gone, and this makes the account unusable even if a token
+    // is still in flight.
+    await this.prisma.unscoped.user.update({ where: { id: userId }, data: { status: 'suspended' } });
+    await this.sessions.revokeAllForUser(userId, 'portal_access_revoked');
+    return { linked: false };
   }
 
   /** Sets the password from a valid, unused, unexpired invite link. */

@@ -157,6 +157,40 @@ describe('portal invite (e2e)', () => {
     expect(JSON.stringify(second.body)).toContain('PORTAL_TOKEN_USED');
   });
 
+  it('reports the account on the customer screen and revokes access when the team asks', async () => {
+    const before = await request(server())
+      .get(`/api/v1/customers/${customerId}/portal`)
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .expect(200);
+    expect(before.body.linked).toBe(true);
+    expect(before.body.status).toBe('active');
+
+    // A fresh invite, then revoke: the pending link must stop working and the account must go.
+    await request(server())
+      .post(`/api/v1/customers/${customerId}/portal/invite`)
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .expect(200);
+    const token = lastLink(`portal-person-${stamp}@example.test`);
+
+    await request(server())
+      .post(`/api/v1/customers/${customerId}/portal/revoke`)
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .expect(200);
+
+    const after = await request(server())
+      .get(`/api/v1/customers/${customerId}/portal`)
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .expect(200);
+    expect(after.body.linked).toBe(false);
+    expect(after.body.status).toBe('none');
+
+    const refused = await request(server())
+      .post('/api/v1/portal/accept')
+      .send({ token, password: 'PortalPass!2026' })
+      .expect(400);
+    expect(JSON.stringify(refused.body)).toContain('PORTAL_TOKEN_USED');
+  });
+
   it('refuses an expired link and an unknown token', async () => {
     const invite = await request(server())
       .post(`/api/v1/customers/${customerId}/portal/invite`)
