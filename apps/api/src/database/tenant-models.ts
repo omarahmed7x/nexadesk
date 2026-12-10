@@ -12,6 +12,7 @@ export const TENANT_MODELS = [
   'Customer',
   'CustomerNote',
   'CustomerAccountToken',
+  'EmailDelivery',
   'StoredFile',
   'Ticket',
   'TicketMessage',

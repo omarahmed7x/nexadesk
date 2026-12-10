@@ -107,6 +107,7 @@ model Organization {
   departments   Department[]
   customers     Customer[]
   customerNotes CustomerNote[]
+  emailDeliveries EmailDelivery[]
   customerAccountTokens CustomerAccountToken[]
   storedFiles   StoredFile[]
   tickets       Ticket[]
@@ -351,6 +352,41 @@ enum CustomerAccountTokenPurpose {
 
 /// The invite and password-reset link for a customer's portal account (D-10). Only the hash is
 /// stored, the token is used once, and the row expires.
+enum EmailDeliveryStatus {
+  queued
+  sending
+  sent
+  failed
+  abandoned
+}
+
+/// One row per outgoing message (docs/13-email-delivery.md). The body is never stored here: it
+/// lives in the Redis queue until it is sent, because every body carries a single-use link.
+model EmailDelivery {
+  id                String              @id @default(uuid()) @db.Uuid
+  organizationId    String?             @map("organization_id") @db.Uuid
+  toEmail           String              @map("to_email")
+  subject           String
+  template          String
+  dedupeKey         String              @unique @map("dedupe_key")
+  status            EmailDeliveryStatus @default(queued)
+  attempts          Int                 @default(0)
+  nextAttemptAt     DateTime?           @map("next_attempt_at") @db.Timestamptz(6)
+  provider          String?
+  providerMessageId String?             @map("provider_message_id")
+  lastError         String?             @map("last_error")
+  sentAt            DateTime?           @map("sent_at") @db.Timestamptz(6)
+  failedAt          DateTime?           @map("failed_at") @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([organizationId, createdAt])
+  @@map("email_deliveries")
+}
+
 model CustomerAccountToken {
   id             String                        @id @default(uuid()) @db.Uuid
   organizationId String                        @map("organization_id") @db.Uuid

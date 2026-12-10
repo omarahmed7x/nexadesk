@@ -67,7 +67,7 @@
     "invite": "Create invite",
     "reinvite": "Send a new invite",
     "revoke": "Revoke access",
-    "invited": "Invite created and the link mailed.",
+    "invited": "Invite created. The email is queued and will go out to the customer shortly.",
     "revoked": "The customer's portal access is revoked.",
     "failed": "That did not work. Try again.",
     "noEmail": "No email on file",

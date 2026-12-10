@@ -19,12 +19,27 @@ export const envSchema = z.object({
   COOKIE_SECURE: z.coerce.boolean().default(false),
   HEALTH_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
-  MAIL_DRIVER: z.enum(['log', 'smtp']).default('log')
+  MAIL_DRIVER: z.enum(['log', 'smtp', 'resend']).default('log'),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  MAIL_FROM: z.string().min(3).optional(),
+  MAIL_REPLY_TO: z.string().optional(),
+  MAIL_WORKER_ENABLED: z.enum(['true', 'false']).default('true')
 }).superRefine((env, ctx) => {
   // The log driver writes the whole message body, and every one of those bodies carries a
   // single-use link (verify email, invite, reset). That is a credential, and production logs
   // get shipped and retained, so the combination is refused at boot instead of trusted to
   // configuration discipline.
+  // A real provider without its key or its sender would fail on the first customer's invite.
+  // Refusing at boot turns that into a startup error the operator sees, not a silent outage.
+  if (env.MAIL_DRIVER === 'resend') {
+    if (!env.RESEND_API_KEY) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['RESEND_API_KEY'], message: 'MAIL_DRIVER=resend needs RESEND_API_KEY' });
+    }
+    if (!env.MAIL_FROM) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['MAIL_FROM'], message: 'MAIL_DRIVER=resend needs MAIL_FROM' });
+    }
+  }
+
   if (env.NODE_ENV === 'production' && env.MAIL_DRIVER === 'log') {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

@@ -51,7 +51,10 @@ export class InvitationsService {
     await this.mail.send({
       to: input.email,
       subject: 'NexaDesk invitation',
-      text: `You were invited to join an organization. Open /accept-invitation?token=${token} to continue. The link expires in 7 days.`
+      text: `You were invited to join an organization. Open /accept-invitation?token=${token} to continue. The link expires in 7 days.`,
+      template: 'org_invitation',
+      dedupeKey: `org-invitation:${invitation.id}`,
+      organizationId: tenant.organizationId
     });
 
     return { id: invitation.id, email: invitation.email, roleKey: role.key, expiresAt: invitation.expiresAt };

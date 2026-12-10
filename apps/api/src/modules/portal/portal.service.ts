@@ -16,8 +16,8 @@ export interface PortalInviteResult {
   expiresAt: Date;
   /** False when the customer already had an account and the invite only issues a fresh link. */
   created: boolean;
-  /** False when no mail driver is configured, so the link was never actually sent to the customer. */
-  mailDelivered: boolean;
+  /** True when the message went to the queue for a real provider, false when nothing was sent. */
+  mailQueued: boolean;
 }
 
 /**
@@ -83,10 +83,13 @@ export class PortalService {
     const mail = await this.mail.send({
       to: email,
       subject: 'NexaDesk portal invitation',
-      text: `Open /portal/accept?token=${token} to set your password. The link can be used once and expires in 7 days.`
+      text: `Open /portal/accept?token=${token} to set your password. The link can be used once and expires in 7 days.`,
+      template: 'portal_invite',
+      dedupeKey: `portal-invite:${customer.id}:${expiresAt.getTime()}`,
+      organizationId: tenant.organizationId
     });
 
-    return { customerId: customer.id, email, userId: user.id, expiresAt, created, mailDelivered: mail?.delivered ?? false };
+    return { customerId: customer.id, email, userId: user.id, expiresAt, created, mailQueued: mail?.queued ?? false };
   }
 
   /** What the team's customer screen shows about the portal account. */

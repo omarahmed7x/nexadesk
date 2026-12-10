@@ -286,13 +286,16 @@ export class AuthService {
     if (!user || user.deletedAt) return;
 
     const { token, hash } = this.tokens.createOpaqueToken();
-    await this.db.passwordResetToken.create({
+    const record = await this.db.passwordResetToken.create({
       data: { userId: user.id, tokenHash: hash, expiresAt: new Date(Date.now() + RESET_TTL_MS) }
     });
     await this.mail.send({
       to: user.email,
       subject: 'NexaDesk password reset',
-      text: `Open /reset-password?token=${token} to choose a new password. The link expires in one hour.`
+      text: `Open /reset-password?token=${token} to choose a new password. The link expires in one hour.`,
+      template: 'password_reset',
+      dedupeKey: `password-reset:${record.id}`,
+      organizationId: await this.organizationIdFor(user.id)
     });
   }
 
@@ -397,6 +400,21 @@ export class AuthService {
     };
   }
 
+  /**
+   * The organization a mail about this account belongs to, for the delivery row: a team member
+   * through their membership, a portal customer through the customer row. Null when the account
+   * belongs to no organization at all, which the delivery row records without a tenant.
+   */
+  private async organizationIdFor(userId: string): Promise<string | null> {
+    const membership = await this.db.membership.findFirst({
+      where: { userId, deletedAt: null },
+      select: { organizationId: true }
+    });
+    if (membership) return membership.organizationId;
+    const customer = await this.db.customer.findFirst({ where: { userId, deletedAt: null }, select: { organizationId: true } });
+    return customer?.organizationId ?? null;
+  }
+
   private async issueVerification(user: User): Promise<void> {
     const { token, hash } = this.tokens.createOpaqueToken();
     const now = new Date();
@@ -406,7 +424,7 @@ export class AuthService {
       where: { userId: user.id, usedAt: null },
       data: { usedAt: now }
     });
-    await this.db.emailVerificationToken.create({
+    const record = await this.db.emailVerificationToken.create({
       data: { userId: user.id, tokenHash: hash, expiresAt: new Date(now.getTime() + VERIFY_TTL_MS) }
     });
     await this.mail.send({
@@ -414,7 +432,10 @@ export class AuthService {
       subject: 'NexaDesk: confirm your email',
       text: `Open /verify-email?token=${token} to confirm your address. The link is single use and expires in ${Math.round(
         VERIFY_TTL_MS / 3_600_000
-      )} hours.`
+      )} hours.`,
+      template: 'verify_email',
+      dedupeKey: `verify-email:${record.id}`,
+      organizationId: await this.organizationIdFor(user.id)
     });
   }
 

@@ -35,10 +35,10 @@ export function CustomerPortal({ customerId }: { customerId: string }): React.Re
   };
 
   const invite = useMutation({
-    mutationFn: () => apiRequest<{ mailDelivered: boolean }>(`/customers/${customerId}/portal/invite`, { method: 'POST' }),
+    mutationFn: () => apiRequest<{ mailQueued: boolean }>(`/customers/${customerId}/portal/invite`, { method: 'POST' }),
     onSuccess: async (result) => {
       setError(null);
-      setNotice(result?.mailDelivered ? t('portal.invited') : t('portal.invitedNoMail'));
+      setNotice(result?.mailQueued ? t('portal.invited') : t('portal.invitedNoMail'));
       await refresh();
     },
     onError: (caught) => {
