@@ -9,6 +9,7 @@ import { MailService } from '../mail/mail.service';
 import { absoluteLink } from '../mail/mail.provider';
 import { SessionService } from '../auth/session.service';
 
+const RESET_TTL_MS = 60 * 60 * 1000;
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface PortalInviteResult {
@@ -120,6 +121,102 @@ export class PortalService {
       lastLoginAt: user?.lastLoginAt ?? null,
       invitePendingUntil: token?.expiresAt ?? null
     };
+  }
+
+  /**
+   * Starts a portal password reset (docs/07-api.md, portal section).
+   *
+   * The answer is the same whether or not the address belongs to a portal account, so the
+   * endpoint cannot be used to find out who has one. Only a customer-linked account gets a
+   * token, and every earlier unused reset link is retired in the same breath.
+   */
+  async requestPasswordReset(input: { email: string }): Promise<{ requested: true }> {
+    const email = input.email.trim().toLowerCase();
+    const user = await this.prisma.unscoped.user.findUnique({ where: { email } });
+    if (!user || user.deletedAt || user.status === 'suspended') return { requested: true };
+
+    const rows = await this.prisma.unscoped.$queryRaw<Array<{ id: string; organizationId: string }>>`
+      SELECT id, organization_id AS "organizationId" FROM portal_customer_by_user(${user.id}::uuid)
+    `;
+    const customer = rows[0];
+    // A team member's address has no portal account, so there is nothing to reset here.
+    if (!customer) return { requested: true };
+
+    const tenant = { organizationId: customer.organizationId, userId: user.id };
+    await this.prisma.withTenantTransaction(tenant, (tx) =>
+      tx.customerAccountToken.updateMany({
+        where: { userId: user.id, purpose: 'password_reset', usedAt: null },
+        data: { usedAt: new Date() }
+      })
+    );
+
+    const { token, hash } = this.tokens.createOpaqueToken();
+    const expiresAt = new Date(Date.now() + RESET_TTL_MS);
+    const record = await this.prisma.withTenantTransaction(tenant, (tx) =>
+      tx.customerAccountToken.create({
+        data: {
+          organizationId: customer.organizationId,
+          customerId: customer.id,
+          userId: user.id,
+          tokenHash: hash,
+          purpose: 'password_reset',
+          expiresAt
+        }
+      })
+    );
+
+    await this.mail.send({
+      to: email,
+      subject: 'NexaDesk portal password reset',
+      text: `Open ${absoluteLink(this.config.get<string>('APP_URL') ?? '', `/portal/reset?token=${token}`)} to choose a new password. The link is single use and expires in one hour.`,
+      template: 'portal_password_reset',
+      dedupeKey: `portal-reset:${record.id}`,
+      organizationId: customer.organizationId
+    });
+
+    return { requested: true };
+  }
+
+  /**
+   * Finishes a portal password reset. The old sessions go with it: a password change that leaves
+   * a stolen session alive has not changed anything for the person who lost the password.
+   */
+  async confirmPasswordReset(input: { token: string; password: string }): Promise<{ email: string }> {
+    const hash = this.tokens.hash(input.token);
+    const rows = await this.prisma.unscoped.$queryRaw<
+      Array<{ id: string; organizationId: string; customerId: string; userId: string; purpose: string; expiresAt: Date; usedAt: Date | null }>
+    >`
+      SELECT id,
+             organization_id AS "organizationId",
+             customer_id AS "customerId",
+             user_id AS "userId",
+             purpose::text AS purpose,
+             expires_at AS "expiresAt",
+             used_at AS "usedAt"
+      FROM portal_account_token_by_hash(${hash})
+    `;
+    const row = rows[0];
+    if (!row || row.purpose !== 'password_reset') {
+      throw new BadRequestException({ code: 'PORTAL_RESET_INVALID', message: 'This link is not valid' });
+    }
+    if (row.usedAt) throw new BadRequestException({ code: 'PORTAL_RESET_USED', message: 'This link has already been used' });
+    if (row.expiresAt.getTime() < Date.now()) {
+      throw new BadRequestException({ code: 'PORTAL_RESET_EXPIRED', message: 'This link has expired' });
+    }
+
+    const passwordHash = await this.passwords.hash(input.password);
+    const user = await this.prisma.unscoped.user.update({
+      where: { id: row.userId },
+      data: { passwordHash, status: 'active' }
+    });
+    await this.prisma.withTenantTransaction({ organizationId: row.organizationId, userId: row.userId }, (tx) =>
+      tx.customerAccountToken.updateMany({
+        where: { userId: row.userId, purpose: 'password_reset', usedAt: null },
+        data: { usedAt: new Date() }
+      })
+    );
+    await this.sessions.revokeAllForUser(row.userId, 'portal_password_reset');
+    return { email: user.email };
   }
 
   /**

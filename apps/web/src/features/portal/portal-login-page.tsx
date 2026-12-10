@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
 import { AuthLayout, Field, inputClass } from '@/features/auth/auth-layout';
@@ -55,6 +55,9 @@ export function PortalLoginPage(): React.ReactElement {
         <Button type="submit" className="w-full" disabled={busy}>
           {t('login.submit')}
         </Button>
+        <Link to="/portal/reset" className="block text-center text-sm text-primary-600 hover:underline dark:text-primary-300">
+          {t('login.forgot')}
+        </Link>
       </form>
     </AuthLayout>
   );

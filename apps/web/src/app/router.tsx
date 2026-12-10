@@ -22,6 +22,7 @@ import { PortalSessionProvider, RequirePortalAuth } from '@/features/portal/port
 import { PortalLayout } from '@/features/portal/portal-layout';
 import { PortalLoginPage } from '@/features/portal/portal-login-page';
 import { PortalAcceptPage } from '@/features/portal/portal-accept-page';
+import { PortalResetPage } from '@/features/portal/portal-reset-page';
 import { PortalTicketsPage } from '@/features/portal/portal-tickets-page';
 import { PortalTicketPage } from '@/features/portal/portal-ticket-page';
 import { PortalProfilePage } from '@/features/portal/portal-profile-page';
@@ -60,6 +61,14 @@ export const router = createBrowserRouter([
     element: (
       <PortalSessionProvider>
         <PortalAcceptPage />
+      </PortalSessionProvider>
+    )
+  },
+  {
+    path: '/portal/reset',
+    element: (
+      <PortalSessionProvider>
+        <PortalResetPage />
       </PortalSessionProvider>
     )
   },

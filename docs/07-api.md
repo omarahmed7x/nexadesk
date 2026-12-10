@@ -210,6 +210,8 @@
 | POST | `/customers/:id/portal/invite` | `customers.update` | دعوة العميل لحساب بوابة حقيقي (D-10) ✅ منفذ |
 | POST | `/portal/accept` | عام | تعيين كلمة السر من لينك الدعوة، مرة واحدة ✅ منفذ |
 | POST | `/portal/login` | عام | دخول العميل، توكن بصلاحية `scope=portal` + `customer` ✅ منفذ |
+| POST | `/portal/password-reset` | عام | طلب لينك استعادة كلمة السر (نفس الرد سواء الإيميل له حساب أو لا) ✅ منفذ |
+| POST | `/portal/password-reset/confirm` | عام | تعيين كلمة سر جديدة بالتوكن، مرة واحدة، وبيبطّل الجلسات القديمة ✅ منفذ |
 | GET | `/portal/me` | جلسة بوابة | العميل والمؤسسة والصلاحيات ✅ منفذ |
 | POST | `/portal/logout` | جلسة بوابة | إنهاء الجلسة ✅ منفذ |
 | GET | `/portal/tickets` | `portal.tickets.view.own` | تذاكر العميل نفسه ✅ منفذ |

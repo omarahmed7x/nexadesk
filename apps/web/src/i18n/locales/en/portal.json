@@ -5,7 +5,8 @@
     "submit": "Sign in",
     "noAccount": "If you do not have an account yet, ask the support team to invite you.",
     "email": "Email",
-    "password": "Password"
+    "password": "Password",
+    "forgot": "Forgot your password?"
   },
   "accept": {
     "title": "Set your password",
@@ -65,5 +66,19 @@
     "locked": "Too many attempts. Try again shortly.",
     "notPortal": "This account is not a portal account. Ask the support team.",
     "unexpected": "Something went wrong. Try again."
+  },
+  "reset": {
+    "requestTitle": "Reset your password",
+    "requestSubtitle": "Enter your email. If it belongs to a portal account, a link to set a new password will arrive.",
+    "requestSubmit": "Send the reset link",
+    "requestSent": "If that address has a portal account, the link is on its way. It works once and expires in an hour.",
+    "confirmTitle": "New password",
+    "confirmSubtitle": "Choose a new password for your portal account. The link works once.",
+    "confirmLabel": "Confirm the password",
+    "confirmSubmit": "Save the password",
+    "done": "Password changed. Sign in with the new one.",
+    "mismatch": "The two passwords do not match.",
+    "used": "This link was already used. Request a new one.",
+    "expired": "This link has expired. Request a new one."
   }
 }

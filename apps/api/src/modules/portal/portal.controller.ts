@@ -26,6 +26,7 @@ const createTicketSchema = z.object({
 });
 const replySchema = z.object({ body: z.string().min(1).max(5000) });
 const ticketParamsSchema = z.object({ id: z.string().uuid() });
+const resetRequestSchema = z.object({ email: z.string().email().max(200) });
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1).max(200)
@@ -76,6 +77,26 @@ export class PortalController {
   @HttpCode(200)
   accept(@Body(new ZodValidationPipe(acceptSchema)) body: { token: string; password: string }): Promise<{ email: string }> {
     return this.portal.accept(body);
+  }
+
+  /** Public: asks for a reset link. The answer never says whether the address has an account. */
+  @Public()
+  @Post('portal/password-reset')
+  @HttpCode(200)
+  requestPasswordReset(
+    @Body(new ZodValidationPipe(resetRequestSchema)) body: { email: string }
+  ): Promise<{ requested: true }> {
+    return this.portal.requestPasswordReset(body);
+  }
+
+  /** Public: finishes the reset with the mailed token and a new password. */
+  @Public()
+  @Post('portal/password-reset/confirm')
+  @HttpCode(200)
+  confirmPasswordReset(
+    @Body(new ZodValidationPipe(acceptSchema)) body: { token: string; password: string }
+  ): Promise<{ email: string }> {
+    return this.portal.confirmPasswordReset(body);
   }
 
   /** Public: sign-in for a customer's portal account. */
