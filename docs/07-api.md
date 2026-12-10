@@ -207,6 +207,8 @@
 | GET/POST | `/sla/policies/:id/holidays` | `sla.manage` | الإجازات |
 | DELETE | `/sla/policies/:id/holidays/:holidayId` | `sla.manage` | حذف إجازة |
 | GET | `/sla/breaches` | `sla.view` | التجاوزات ✅ منفذ |
+| POST | `/customers/:id/portal/invite` | `customers.update` | دعوة العميل لحساب بوابة حقيقي (D-10) ✅ منفذ |
+| POST | `/portal/accept` | عام | تعيين كلمة السر من لينك الدعوة، مرة واحدة ✅ منفذ |
 | POST | `/sla/sweep` | `tickets.update` | تشغيل المسح فورًا (نفس اللي الـWorker هيعمله) ✅ منفذ |
 | GET | `/knowledge/articles` | `knowledge.view` | المقالات |
 | POST | `/knowledge/articles` | `knowledge.create` | إنشاء |

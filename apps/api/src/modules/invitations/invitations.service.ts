@@ -22,6 +22,12 @@ export class InvitationsService {
       where: { id: input.roleId, organizationId: tenant.organizationId }
     });
     if (!role) throw new BadRequestException({ code: 'ROLE_NOT_FOUND', message: 'Role does not belong to this organization' });
+    if (role.key === 'portal_customer') {
+      throw new BadRequestException({
+        code: 'ROLE_NOT_ASSIGNABLE',
+        message: 'The portal customer role is for customer accounts; invite a customer from their screen instead'
+      });
+    }
 
     const existingMember = await this.prisma.scoped.membership.findFirst({
       where: { organizationId: tenant.organizationId, user: { email: input.email }, deletedAt: null }

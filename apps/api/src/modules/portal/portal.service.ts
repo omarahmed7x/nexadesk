@@ -1,0 +1,131 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { PrismaService } from '../../database/prisma.service';
+import type { TenantContext } from '../../database/tenant-context';
+import { PasswordService } from '../auth/password.service';
+import { TokenService } from '../auth/token.service';
+import { MailService } from '../mail/mail.service';
+
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface PortalInviteResult {
+  customerId: string;
+  email: string;
+  userId: string;
+  expiresAt: Date;
+  /** False when the customer already had an account and the invite only issues a fresh link. */
+  created: boolean;
+}
+
+/**
+ * Portal accounts (D-10): a real user account linked to the customer row, invited from the
+ * customer screen. The link is single-use and only its hash is stored; delivery goes through
+ * MailService, which refuses the log driver in production.
+ */
+@Injectable()
+export class PortalService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tokens: TokenService,
+    private readonly passwords: PasswordService,
+    private readonly mail: MailService
+  ) {}
+
+  async invite(tenant: TenantContext, customerId: string): Promise<PortalInviteResult> {
+    const customer = await this.prisma.scoped.customer.findFirst({
+      where: { id: customerId, organizationId: tenant.organizationId, deletedAt: null }
+    });
+    if (!customer) throw new NotFoundException({ code: 'CUSTOMER_NOT_FOUND', message: 'Customer not found' });
+    if (!customer.email) {
+      throw new BadRequestException({
+        code: 'CUSTOMER_EMAIL_REQUIRED',
+        message: 'Add an email address to this customer before inviting them to the portal'
+      });
+    }
+
+    const email = customer.email.toLowerCase();
+    const existing = await this.prisma.unscoped.user.findUnique({ where: { email } });
+    const created = !existing;
+    // A placeholder hash keeps the account unusable until the invite is accepted.
+    const user =
+      existing ??
+      (await this.prisma.unscoped.user.create({
+        data: {
+          id: randomUUID(),
+          email,
+          fullName: customer.fullName,
+          passwordHash: await this.passwords.hash(randomUUID()),
+          status: 'invited'
+        }
+      }));
+
+    if (customer.userId !== user.id) {
+      await this.prisma.scoped.customer.update({ where: { id: customer.id }, data: { userId: user.id } });
+    }
+
+    const { token, hash } = this.tokens.createOpaqueToken();
+    const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
+    await this.prisma.scoped.customerAccountToken.create({
+      data: {
+        organizationId: tenant.organizationId,
+        customerId: customer.id,
+        userId: user.id,
+        tokenHash: hash,
+        purpose: 'invite',
+        expiresAt
+      }
+    });
+
+    await this.mail.send({
+      to: email,
+      subject: 'NexaDesk portal invitation',
+      text: `Open /portal/accept?token=${token} to set your password. The link can be used once and expires in 7 days.`
+    });
+
+    return { customerId: customer.id, email, userId: user.id, expiresAt, created };
+  }
+
+  /** Sets the password from a valid, unused, unexpired invite link. */
+  async accept(input: { token: string; password: string }): Promise<{ email: string }> {
+    const hash = this.tokens.hash(input.token);
+    // The lookup runs before any session exists, so it goes through the narrow function that
+    // reads one row by hash and nothing else.
+    const rows = await this.prisma.unscoped.$queryRaw<
+      Array<{
+        id: string;
+        organizationId: string;
+        customerId: string;
+        userId: string;
+        expiresAt: Date;
+        usedAt: Date | null;
+      }>
+    >`
+      SELECT id,
+             organization_id AS "organizationId",
+             customer_id AS "customerId",
+             user_id AS "userId",
+             expires_at AS "expiresAt",
+             used_at AS "usedAt"
+      FROM portal_account_token_by_hash(${hash})
+    `;
+    const row = rows[0];
+    if (!row) throw new BadRequestException({ code: 'PORTAL_TOKEN_INVALID', message: 'This link is not valid' });
+    if (row.usedAt) throw new BadRequestException({ code: 'PORTAL_TOKEN_USED', message: 'This link has already been used' });
+    if (row.expiresAt.getTime() < Date.now()) {
+      throw new BadRequestException({ code: 'PORTAL_TOKEN_EXPIRED', message: 'This link has expired' });
+    }
+
+    const passwordHash = await this.passwords.hash(input.password);
+    const user = await this.prisma.unscoped.user.update({
+      where: { id: row.userId },
+      data: { passwordHash, status: 'active', emailVerifiedAt: new Date() }
+    });
+    // Accepting happens before a session exists, but the row-level policy still needs the
+    // organization, and the token row carries it: the write runs in that one tenant's context.
+    await this.prisma.withTenantTransaction({ organizationId: row.organizationId, userId: row.userId }, async (tx) => {
+      await tx.customerAccountToken.update({ where: { id: row.id }, data: { usedAt: new Date() } });
+    });
+
+    return { email: user.email };
+  }
+}

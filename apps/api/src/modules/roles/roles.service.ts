@@ -19,7 +19,9 @@ export class RolesService {
 
   async list(tenant: TenantContext): Promise<RoleRow[]> {
     const roles = await this.prisma.scoped.role.findMany({
-      where: { organizationId: tenant.organizationId },
+      // The portal role is for customer accounts, never for a team membership, so it is not part
+      // of the team role list.
+      where: { organizationId: tenant.organizationId, key: { not: 'portal_customer' } },
       include: { rolePermissions: { include: { permission: true } }, _count: { select: { memberships: true } } },
       orderBy: { createdAt: 'asc' }
     });

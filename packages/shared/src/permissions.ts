@@ -35,7 +35,7 @@ export const PLATFORM_PERMISSIONS = [
 ] as const;
 
 /** Default grants for the five system roles (owner/admin/manager/agent/customer). Customer uses portal.* only. */
-export const SYSTEM_ROLE_PERMISSIONS: Record<string, readonly TenantPermission[]> = {
+export const SYSTEM_ROLE_PERMISSIONS: Record<string, readonly string[]> = {
   owner: TENANT_PERMISSIONS,
   admin: TENANT_PERMISSIONS.filter((p) => p !== 'tickets.delete' && p !== 'billing.manage'),
   manager: [
@@ -57,5 +57,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<string, readonly TenantPermission[]
     'tickets.note.internal', 'tickets.attachment.upload', 'tickets.resolve', 'tickets.reopen', 'tickets.filters.save',
     'conversations.view', 'conversations.create', 'conversations.close',
     'knowledge.view', 'knowledge.feedback', 'sla.view', 'reports.view.own', 'files.upload'
-  ]
+  ],
+  // Not a team role: it belongs to a customer's portal account and is never assigned to a
+  // membership (D-10). Kept in the same table so one mechanism grants both kinds of account.
+  portal_customer: PORTAL_PERMISSIONS
 };

@@ -42,6 +42,39 @@ async function main() {
     console.log(`role ${roleKey}: ${permissions.length} permissions`);
   }
 
+  // Existing organizations were created before the portal role template existed, so each one gets
+  // its copy here. Idempotent: an organization that already has it is left alone.
+  const portalTemplate = await prisma.role.findFirst({ where: { key: 'portal_customer', organizationId: null } });
+  if (portalTemplate) {
+    const portalGrants = await prisma.rolePermission.findMany({ where: { roleId: portalTemplate.id } });
+    const organizations = await prisma.organization.findMany({ select: { id: true } });
+    for (const organization of organizations) {
+      const existing = await prisma.role.findFirst({
+        where: { organizationId: organization.id, key: 'portal_customer' }
+      });
+      const role =
+        existing ??
+        (await prisma.role.create({
+          data: {
+            organizationId: organization.id,
+            key: 'portal_customer',
+            name: 'Portal customer',
+            description: 'The permissions a customer has inside the portal',
+            isSystem: true,
+            isEditable: false
+          }
+        }));
+      for (const grant of portalGrants) {
+        await prisma.rolePermission.upsert({
+          where: { roleId_permissionId: { roleId: role.id, permissionId: grant.permissionId } },
+          update: {},
+          create: { roleId: role.id, permissionId: grant.permissionId }
+        });
+      }
+    }
+    console.log(`portal_customer role ensured for ${organizations.length} organization(s)`);
+  }
+
   console.log('seed complete');
 }
 

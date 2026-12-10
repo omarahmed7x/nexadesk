@@ -96,8 +96,9 @@ export class AuthService {
             key: template.key,
             name: template.name,
             description: template.description,
-            isSystem: false,
-            isEditable: template.key !== 'owner'
+            // The portal role is a system role: it is never edited or handed out to team members.
+            isSystem: template.key === 'portal_customer',
+            isEditable: template.key !== 'owner' && template.key !== 'portal_customer'
           }
         });
         if (template.rolePermissions.length > 0) {

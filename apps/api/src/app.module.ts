@@ -19,6 +19,7 @@ import { ConversationsModule } from './modules/conversations/conversations.modul
 import { RealtimeModule } from './gateways/realtime.module';
 import { RealtimePublisherModule } from './gateways/realtime-publisher.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { PortalModule } from './modules/portal/portal.module';
 import { MailModule } from './modules/mail/mail.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
@@ -72,6 +73,7 @@ import { redactUrl } from './common/logging/redact-url';
     ConversationsModule,
     RealtimePublisherModule,
     NotificationsModule,
+    PortalModule,
     RealtimeModule
   ],
   providers: [

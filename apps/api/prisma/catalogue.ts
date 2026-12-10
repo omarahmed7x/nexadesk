@@ -1,6 +1,9 @@
-import { TENANT_PERMISSIONS, SYSTEM_ROLE_PERMISSIONS } from '@nexadesk/shared';
+import { PORTAL_PERMISSIONS, TENANT_PERMISSIONS, SYSTEM_ROLE_PERMISSIONS } from '@nexadesk/shared';
 
-export const PERMISSION_CATALOGUE = TENANT_PERMISSIONS.map((key) => {
+/** Team and portal keys live in one catalogue; the guard decides which kind a route needs. */
+export const ALL_PERMISSIONS = [...TENANT_PERMISSIONS, ...PORTAL_PERMISSIONS];
+
+export const PERMISSION_CATALOGUE = ALL_PERMISSIONS.map((key) => {
   const [resource = key, ...rest] = key.split('.');
   return { key, resource, action: rest.join('.'), description: null };
 });
