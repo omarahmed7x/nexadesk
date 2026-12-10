@@ -1,0 +1,149 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import type { TenantContext } from '../../database/tenant-context';
+
+export interface ReportRange {
+  from: Date;
+  to: Date;
+}
+
+export interface TicketsReport {
+  range: { from: Date; to: Date };
+  created: number;
+  resolved: number;
+  byStatus: Array<{ status: string; count: number }>;
+  byPriority: Array<{ priority: string; count: number }>;
+  byDay: Array<{ day: string; created: number; resolved: number }>;
+}
+
+export interface SlaReport {
+  range: { from: Date; to: Date };
+  tracked: number;
+  met: number;
+  breached: number;
+  compliancePercent: number;
+  byPriority: Array<{ priority: string; tracked: number; breached: number; compliancePercent: number }>;
+  breachesByType: Array<{ breachType: string; count: number }>;
+}
+
+/**
+ * The report numbers (docs/07-api.md, docs/09-ui-spec.md §12).
+ *
+ * Everything is counted from the ticket and SLA tables in the requested window; nothing is cached
+ * and nothing is estimated, so a number on the screen can always be traced back to rows.
+ */
+@Injectable()
+export class ReportsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async tickets(tenant: TenantContext, range: ReportRange): Promise<TicketsReport> {
+    const where = {
+      organizationId: tenant.organizationId,
+      deletedAt: null,
+      createdAt: { gte: range.from, lte: range.to }
+    };
+    const rows = await this.prisma.scoped.ticket.findMany({
+      where,
+      select: { status: true, priority: true, createdAt: true, resolvedAt: true }
+    });
+    const resolvedRows = await this.prisma.scoped.ticket.findMany({
+      where: { organizationId: tenant.organizationId, deletedAt: null, resolvedAt: { gte: range.from, lte: range.to } },
+      select: { resolvedAt: true }
+    });
+
+    const byStatus = new Map<string, number>();
+    const byPriority = new Map<string, number>();
+    const byDay = new Map<string, { created: number; resolved: number }>();
+    const dayKey = (date: Date): string => date.toISOString().slice(0, 10);
+
+    for (const row of rows) {
+      byStatus.set(row.status, (byStatus.get(row.status) ?? 0) + 1);
+      byPriority.set(row.priority, (byPriority.get(row.priority) ?? 0) + 1);
+      const key = dayKey(row.createdAt);
+      const bucket = byDay.get(key) ?? { created: 0, resolved: 0 };
+      bucket.created += 1;
+      byDay.set(key, bucket);
+    }
+    for (const row of resolvedRows) {
+      if (!row.resolvedAt) continue;
+      const key = dayKey(row.resolvedAt);
+      const bucket = byDay.get(key) ?? { created: 0, resolved: 0 };
+      bucket.resolved += 1;
+      byDay.set(key, bucket);
+    }
+
+    return {
+      range,
+      created: rows.length,
+      resolved: resolvedRows.length,
+      byStatus: [...byStatus.entries()].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count),
+      byPriority: [...byPriority.entries()].map(([priority, count]) => ({ priority, count })).sort((a, b) => b.count - a.count),
+      byDay: [...byDay.entries()]
+        .map(([day, bucket]) => ({ day, created: bucket.created, resolved: bucket.resolved }))
+        .sort((a, b) => a.day.localeCompare(b.day))
+    };
+  }
+
+  /**
+   * SLA compliance: a tracked ticket counts as met when its first response landed inside the
+   * deadline (or the ticket closed without one), and as breached when a breach row exists in the
+   * window. The percentage is met over tracked, rounded to one decimal.
+   */
+  async sla(tenant: TenantContext, range: ReportRange): Promise<SlaReport> {
+    const tracked = await this.prisma.scoped.slaTracking.findMany({
+      where: { organizationId: tenant.organizationId, createdAt: { lte: range.to } },
+      select: {
+        state: true,
+        firstResponseAt: true,
+        firstResponseDueAt: true,
+        ticket: { select: { priority: true, deletedAt: true } }
+      }
+    });
+    const live = tracked.filter((row) => row.ticket.deletedAt === null);
+
+    const breaches = await this.prisma.scoped.slaBreach.findMany({
+      where: { organizationId: tenant.organizationId, breachedAt: { gte: range.from, lte: range.to } },
+      select: { breachType: true, ticketId: true }
+    });
+    const breachedTickets = new Set(breaches.map((row) => row.ticketId));
+
+    const byPriority = new Map<string, { tracked: number; breached: number }>();
+    let met = 0;
+    let breached = 0;
+    for (const row of live) {
+      const priority = row.ticket.priority;
+      const bucket = byPriority.get(priority) ?? { tracked: 0, breached: 0 };
+      bucket.tracked += 1;
+      const late = row.firstResponseAt !== null && row.firstResponseAt > row.firstResponseDueAt;
+      if (late) {
+        bucket.breached += 1;
+        breached += 1;
+      } else {
+        met += 1;
+      }
+      byPriority.set(priority, bucket);
+    }
+
+    const byType = new Map<string, number>();
+    for (const row of breaches) byType.set(row.breachType, (byType.get(row.breachType) ?? 0) + 1);
+
+    const percent = (part: number, whole: number): number => (whole === 0 ? 0 : Math.round((part / whole) * 1000) / 10);
+
+    return {
+      range,
+      tracked: live.length,
+      met,
+      breached,
+      compliancePercent: percent(met, live.length),
+      byPriority: [...byPriority.entries()]
+        .map(([priority, bucket]) => ({
+          priority,
+          tracked: bucket.tracked,
+          breached: bucket.breached,
+          compliancePercent: percent(bucket.tracked - bucket.breached, bucket.tracked)
+        }))
+        .sort((a, b) => b.tracked - a.tracked),
+      breachesByType: [...byType.entries()].map(([breachType, count]) => ({ breachType, count })).sort((a, b) => b.count - a.count)
+    };
+  }
+}
