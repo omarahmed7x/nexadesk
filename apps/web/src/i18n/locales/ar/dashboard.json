@@ -1,30 +1,33 @@
 {
   "title": "لوحة التحكم",
-  "subtitle": "نظرة سريعة على تشغيل الدعم",
-  "greeting": "أهلاً {{name}}",
+  "subtitle": "أرقام التشغيل الحقيقية من التذاكر والـSLA",
+  "loadFailed": "تعذّر تحميل الأرقام. جرّب تحديث الصفحة.",
   "kpi": {
     "openTickets": "تذاكر مفتوحة",
-    "slaBreaches": "تجاوزات SLA",
+    "openTicketsHint": "كل تذكرة لسه محتاجة شغل من الفريق",
     "firstResponse": "متوسط أول رد",
-    "csat": "رضا العملاء"
+    "firstResponseHint": "من وصول التذكرة لأول رد من الفريق",
+    "breaching": "متجاوزة SLA دلوقتي",
+    "breachingHint": "تذاكر عدّت الميعاد ولسه مفتوحة",
+    "resolvedToday": "اتحلّت النهاردة",
+    "resolvedTodayHint": "من أول اليوم لحد دلوقتي",
+    "noValue": "لسه مفيش ردود",
+    "minutes": "{{count}} دقيقة",
+    "hours": "{{count}} ساعة",
+    "hoursMinutes": "{{hours}} س {{minutes}} د"
   },
-  "noData": "لا توجد بيانات بعد",
-  "noDataHint": "المؤشرات تتصل ببيانات حقيقية في المرحلة 3. لا أرقام تجريبية هنا.",
-  "system": {
-    "title": "حالة النظام",
-    "subtitle": "فحص مباشر من واجهة الـAPI",
-    "api": "واجهة الـAPI",
-    "database": "قاعدة البيانات",
-    "redis": "Redis",
-    "latency": "{{ms}} م.ث",
-    "unreachable": "تعذّر الوصول إلى واجهة الـAPI",
-    "unreachableHint": "شغّل الـAPI ثم أعد المحاولة."
+  "status": {
+    "title": "التذاكر حسب الحالة"
   },
-  "foundation": {
-    "title": "ما تم تأسيسه في هذه المرحلة",
-    "tokens": "نظام تصميم بمتغيرات دلالية، بلا ألوان خام داخل المكونات",
-    "i18n": "عربية وإنجليزية كاملتان، 14 نطاق ترجمة",
-    "rtl": "اتجاه RTL/LTR أصلي بخصائص منطقية",
-    "themes": "وضع فاتح وغامق بلا وميض عند التحميل"
+  "activity": {
+    "title": "آخر النشاط",
+    "empty": "مفيش نشاط لحد الآن",
+    "created": "فتح التذكرة",
+    "status_changed": "غيّر الحالة",
+    "assigned": "عيّن التذكرة",
+    "tags_changed": "حدّث الوسوم",
+    "priority_changed": "غيّر الأولوية",
+    "attachment_added": "أضاف مرفق",
+    "resolved": "حل التذكرة"
   }
 }

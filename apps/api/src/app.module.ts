@@ -23,6 +23,7 @@ import { PortalModule } from './modules/portal/portal.module';
 import { MailModule } from './modules/mail/mail.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor';
 import { redactUrl } from './common/logging/redact-url';
 
@@ -65,6 +66,7 @@ import { redactUrl } from './common/logging/redact-url';
     HealthModule,
     AuthModule,
     UsersModule,
+    DashboardModule,
     RolesModule,
     InvitationsModule,
     CustomersModule,

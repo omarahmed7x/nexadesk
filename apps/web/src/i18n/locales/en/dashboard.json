@@ -1,30 +1,33 @@
 {
   "title": "Dashboard",
-  "subtitle": "A quick read on support operations",
-  "greeting": "Welcome, {{name}}",
+  "subtitle": "Real operating numbers from tickets and SLA",
+  "loadFailed": "Could not load the numbers. Try refreshing.",
   "kpi": {
     "openTickets": "Open tickets",
-    "slaBreaches": "SLA breaches",
-    "firstResponse": "First response",
-    "csat": "Customer satisfaction"
+    "openTicketsHint": "Tickets still waiting on the team",
+    "firstResponse": "Average first response",
+    "firstResponseHint": "From arrival to the team first reply",
+    "breaching": "Breaching SLA now",
+    "breachingHint": "Past the deadline and still open",
+    "resolvedToday": "Resolved today",
+    "resolvedTodayHint": "Since the start of the day",
+    "noValue": "No replies yet",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "hoursMinutes": "{{hours}}h {{minutes}}m"
   },
-  "noData": "No data yet",
-  "noDataHint": "These metrics connect to real data in Phase 3. No sample numbers here.",
-  "system": {
-    "title": "System status",
-    "subtitle": "Live check against the API",
-    "api": "API",
-    "database": "Database",
-    "redis": "Redis",
-    "latency": "{{ms}} ms",
-    "unreachable": "The API is unreachable",
-    "unreachableHint": "Start the API, then retry."
+  "status": {
+    "title": "Tickets by status"
   },
-  "foundation": {
-    "title": "What this phase established",
-    "tokens": "A token-based design system; components never use raw colours",
-    "i18n": "Complete Arabic and English, 14 translation namespaces",
-    "rtl": "Native RTL/LTR through logical properties",
-    "themes": "Light and dark with no flash on load"
+  "activity": {
+    "title": "Recent activity",
+    "empty": "No activity yet",
+    "created": "Opened the ticket",
+    "status_changed": "Changed the status",
+    "assigned": "Assigned the ticket",
+    "tags_changed": "Updated the tags",
+    "priority_changed": "Changed the priority",
+    "attachment_added": "Added an attachment",
+    "resolved": "Resolved the ticket"
   }
 }
