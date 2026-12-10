@@ -283,4 +283,61 @@ describe('conversations (e2e)', () => {
       .expect(200);
     expect(otherList.body.total).toBe(0);
   });
+
+  it('tells the other members about a new message, and lets them clear it', async () => {
+    const conversation = await createConversation(ownerA.accessToken);
+    await request(server())
+      .post(`/api/v1/conversations/${conversation.id}/read`)
+      .set(bearer(member.accessToken))
+      .send({ lastMessageId: null })
+      .expect(201);
+
+    const before = await request(server())
+      .get('/api/v1/notifications/unread-count')
+      .set(bearer(member.accessToken))
+      .expect(200);
+
+    await request(server())
+      .post(`/api/v1/conversations/${conversation.id}/messages`)
+      .set(bearer(ownerA.accessToken))
+      .send({ body: 'A message that should raise a notification.' })
+      .expect(201);
+
+    const list = await request(server())
+      .get('/api/v1/notifications')
+      .set(bearer(member.accessToken))
+      .expect(200);
+    expect(list.body.unreadCount).toBe(before.body.unreadCount + 1);
+    const notification = list.body.items[0];
+    expect(notification.type).toBe('conversation_message');
+    expect(notification.titleKey).toBe('notifications.conversationMessage');
+    expect(notification.entityId).toBe(conversation.id);
+
+    // The sender is never notified about their own message.
+    const senderList = await request(server())
+      .get('/api/v1/notifications')
+      .set(bearer(ownerA.accessToken))
+      .expect(200);
+    expect(senderList.body.items.some((item: { entityId: string | null }) => item.entityId === conversation.id)).toBe(false);
+
+    await request(server())
+      .patch(`/api/v1/notifications/${notification.id}/read`)
+      .set(bearer(member.accessToken))
+      .expect(200);
+    const afterRead = await request(server())
+      .get('/api/v1/notifications/unread-count')
+      .set(bearer(member.accessToken))
+      .expect(200);
+    expect(afterRead.body.unreadCount).toBe(before.body.unreadCount);
+
+    // Another organization cannot read or clear a notification it does not own.
+    await request(server())
+      .patch(`/api/v1/notifications/${notification.id}/read`)
+      .set(bearer(ownerB.accessToken))
+      .expect(404);
+    await request(server())
+      .delete(`/api/v1/notifications/${notification.id}`)
+      .set(bearer(ownerB.accessToken))
+      .expect(404);
+  });
 });
