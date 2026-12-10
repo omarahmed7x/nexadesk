@@ -11,6 +11,8 @@
 import { randomBytes, scrypt as scryptCallback } from 'node:crypto';
 import { promisify } from 'node:util';
 import { PrismaClient } from '@prisma/client';
+import { addWorkingMinutes, alwaysOnCalendar } from '../src/modules/sla/business-calendar';
+import { evaluateSla } from '../src/modules/sla/sla-state';
 
 const scrypt = promisify(scryptCallback) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
 const prisma = new PrismaClient();
@@ -42,6 +44,19 @@ async function main() {
 
   const organization = await prisma.organization.create({
     data: { name: 'شركة النيل للدعم الفني', slug: SLUG, status: 'active' }
+  });
+
+  // The same default policy onboarding writes: every minute counts, 4 hours for a first response
+  // and 24 hours for a resolution.
+  const policy = await prisma.slaPolicy.create({
+    data: {
+      organizationId: organization.id,
+      name: 'Default',
+      priority: 'normal',
+      firstResponseMinutes: 240,
+      resolutionMinutes: 1440,
+      isDefault: true
+    }
   });
 
   async function person(email: string, fullName: string, roleId: string, locale: 'ar' | 'en') {
@@ -204,13 +219,72 @@ async function main() {
         toValue: 'open'
       }
     });
+
+    // The deadlines and the state come from the engine's own functions, never from a hand-written
+    // value: a demo row the application could not have produced is exactly what the audit at the
+    // end of this script refuses to accept.
+    const calendar = alwaysOnCalendar('Africa/Cairo');
+    const firstResponse = addWorkingMinutes(calendar, created.createdAt, policy.firstResponseMinutes);
+    const resolution = addWorkingMinutes(calendar, created.createdAt, policy.resolutionMinutes);
+    const firstResponseAt = ticket.messages.some((message) => !message.isInternal) ? created.createdAt : null;
+    const resolvedAt = created.resolvedAt;
+    const evaluation = evaluateSla(
+      {
+        firstResponseDueAt: firstResponse.dueAt,
+        resolutionDueAt: resolution.dueAt,
+        firstResponseAt,
+        resolvedAt
+      },
+      new Date()
+    );
+    await prisma.slaTracking.create({
+      data: {
+        organizationId: organization.id,
+        ticketId: created.id,
+        slaPolicyId: policy.id,
+        firstResponseDueAt: firstResponse.dueAt,
+        resolutionDueAt: resolution.dueAt,
+        firstResponseAt,
+        resolvedAt,
+        state: evaluation.state,
+        nextCheckAt: evaluation.nextCheckAt
+      }
+    });
   }
 
   await prisma.ticketCounter.create({
     data: { organizationId: organization.id, lastNumber: counter }
   });
 
-  console.log(`demo organization ${SLUG} created with ${ticketInputs.length} tickets`);
+  // Gate: every seeded row has to be a state the engine could have written for that ticket.
+  const rows = await prisma.slaTracking.findMany({
+    where: { organizationId: organization.id },
+    include: { ticket: { select: { ticketNumber: true, deletedAt: true } } }
+  });
+  const impossible = rows.filter((row) => {
+    if (row.ticket.deletedAt !== null) return false;
+    const evaluation = evaluateSla(
+      {
+        firstResponseDueAt: row.firstResponseDueAt,
+        resolutionDueAt: row.resolutionDueAt,
+        firstResponseAt: row.firstResponseAt,
+        resolvedAt: row.resolvedAt
+      },
+      new Date()
+    );
+    if (row.state === 'met' && row.resolvedAt === null) return true;
+    if (row.state === 'breached' && evaluation.state !== 'breached') return true;
+    return false;
+  });
+  if (impossible.length > 0) {
+    console.error(`demo seed wrote ${impossible.length} impossible SLA state(s):`);
+    for (const row of impossible) {
+      console.error(`  ${row.ticket.ticketNumber} stored=${row.state}`);
+    }
+    process.exit(1);
+  }
+
+  console.log(`demo organization ${SLUG} created with ${ticketInputs.length} tickets and ${rows.length} SLA rows`);
 }
 
 main()
