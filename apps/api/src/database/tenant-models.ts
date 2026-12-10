@@ -25,6 +25,9 @@ export const TENANT_MODELS = [
   'ConversationMessage',
   'ConversationReadState',
   'MessageAttachment',
+  'SlaPolicy',
+  'SlaTracking',
+  'SlaBreach',
   'Notification'
 ] as const;
 

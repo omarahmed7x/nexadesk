@@ -119,6 +119,9 @@ model Organization {
   ticketTagLinks TicketTagLink[]
   conversations Conversation[]
   notifications Notification[]
+  slaPolicies   SlaPolicy[]
+  slaTracking   SlaTracking[]
+  slaBreaches   SlaBreach[]
   conversationParticipants ConversationParticipant[]
   conversationMessages ConversationMessage[]
   conversationReadStates ConversationReadState[]
@@ -518,6 +521,8 @@ model Ticket {
   attachments   TicketAttachment[]
   tagLinks      TicketTagLink[]
   conversations Conversation[]
+  slaTracking   SlaTracking?
+  slaBreaches   SlaBreach[]
 
   @@unique([organizationId, ticketNumber])
   @@index([organizationId, status, lastActivityAt])
@@ -792,4 +797,84 @@ model MessageAttachment {
   @@unique([conversationMessageId, fileId])
   @@index([fileId])
   @@map("message_attachments")
+}
+
+enum SlaState {
+  ok
+  at_risk
+  breached
+  met
+}
+
+enum SlaBreachType {
+  first_response
+  resolution
+}
+
+model SlaPolicy {
+  id                   String         @id @default(uuid()) @db.Uuid
+  organizationId       String         @map("organization_id") @db.Uuid
+  name                 String
+  priority             TicketPriority
+  firstResponseMinutes Int            @map("first_response_minutes")
+  resolutionMinutes    Int            @map("resolution_minutes")
+  pauseOnPending       Boolean        @default(true) @map("pause_on_pending")
+  isActive             Boolean        @default(true) @map("is_active")
+  isDefault            Boolean        @default(false) @map("is_default")
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  tracking     SlaTracking[]
+
+  @@unique([organizationId, priority])
+  @@index([organizationId, isActive])
+  @@map("sla_policies")
+}
+
+model SlaTracking {
+  id                   String    @id @default(uuid()) @db.Uuid
+  organizationId       String    @map("organization_id") @db.Uuid
+  ticketId             String    @unique @map("ticket_id") @db.Uuid
+  slaPolicyId          String    @map("sla_policy_id") @db.Uuid
+  firstResponseDueAt   DateTime  @map("first_response_due_at") @db.Timestamptz(6)
+  resolutionDueAt      DateTime  @map("resolution_due_at") @db.Timestamptz(6)
+  firstResponseAt      DateTime? @map("first_response_at") @db.Timestamptz(6)
+  resolvedAt           DateTime? @map("resolved_at") @db.Timestamptz(6)
+  pausedAt             DateTime? @map("paused_at") @db.Timestamptz(6)
+  totalPausedSeconds   Int       @default(0) @map("total_paused_seconds")
+  state                SlaState  @default(ok)
+  nextCheckAt          DateTime? @map("next_check_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  policy       SlaPolicy    @relation(fields: [slaPolicyId], references: [id], onDelete: Restrict)
+  ticket       Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  breaches     SlaBreach[]
+
+  @@index([organizationId, state, nextCheckAt])
+  @@index([organizationId, resolutionDueAt])
+  @@map("sla_tracking")
+}
+
+model SlaBreach {
+  id            String        @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  ticketId      String        @map("ticket_id") @db.Uuid
+  slaTrackingId String        @map("sla_tracking_id") @db.Uuid
+  breachType    SlaBreachType @map("breach_type")
+  dueAt         DateTime      @map("due_at") @db.Timestamptz(6)
+  breachedAt    DateTime      @map("breached_at") @db.Timestamptz(6)
+  minutesOver   Int           @map("minutes_over")
+  detectedBy    String        @default("sweep") @map("detected_by")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticket       Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  tracking     SlaTracking  @relation(fields: [slaTrackingId], references: [id], onDelete: Cascade)
+
+  @@unique([ticketId, breachType])
+  @@index([organizationId, breachedAt])
+  @@map("sla_breaches")
 }
