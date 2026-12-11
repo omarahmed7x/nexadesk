@@ -279,8 +279,9 @@
 `GET /platform/organizations`، `GET /platform/organizations/:id`،
 `POST /platform/organizations/:id/suspend`، `POST /platform/organizations/:id/reactivate`،
 `GET /platform/plans`، `POST /platform/plans`، `PATCH /platform/plans/:id`،
-`GET /platform/audit-logs`، `GET /platform/audit-logs/actions`.
-الباقي: `/platform/settings` (محتاج جدول إعدادات، مش مبني)، وشاشات المنصة. الشكل المتفق عليه مع قواعد docs/04 (T-21) وdocs/05 (§2.13):
+`GET /platform/audit-logs`، `GET /platform/audit-logs/actions`،
+`GET /platform/settings`، `PATCH /platform/settings`.
+كل مسارات الجدول فوق بقت منفذة ما عدا الشاشات. الشكل المتفق عليه مع قواعد docs/04 (T-21) وdocs/05 (§2.13):
 
 - **جلسة منفصلة:** `POST /platform/auth/login` بيمنح access token بـ`scope: 'platform'`، من غير
   `org` ولا `mem`. صف الجلسة في `user_sessions` بيتسجل بـ`organization_id = NULL` (العمود nullable
@@ -294,6 +295,10 @@
 - **التدقيق:** كل عملية كتابة (إيقاف/إعادة تفعيل) بتتسجل مرتين: في سجل تدقيق الشركة المستهدفة
   (`organization.suspended` / `organization.reactivated`) فالأثر بيبان للشركة نفسها، وفي
   `platform_audit_logs` مع تغييرات الخطط (`plan.created` / `plan.updated`) اللي مالهاش شركة واحدة.
+- **الإعدادات:** `platform_settings` صف واحد (الجدول موجود من الـinit migration). المنفذ منه
+  `default_locale` و`default_theme` (اللي مؤسسة جديدة بتبدأ بيهم) و`maintenance_mode` و
+  `maintenance_note`. `security_policy` و`mail_settings` و`updated_by` اللي في docs/03 لسه مش
+  موجودين في الجدول — محتاجين migration إضافي وقرار في محتواهم، فمش مبنيين.
 - **حدود الخطة بتتقرأ لايف:** `PATCH /platform/plans/:id` بيغيّر اللي كل المؤسسات على الخطة مسموح
   تعمله من الطلب اللي بعده، عشان كده قبل/بعد بيتسجلوا في سجل المنصة.
 - **الواجهة:** مفيش شاشة منصة في السلايس دي؛ الشاشات محتاجة مراجعة تصميم من عمر الأول.

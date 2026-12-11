@@ -253,6 +253,46 @@ describe('platform administration (e2e)', () => {
     await request(server()).get('/api/v1/platform/audit-logs').set(auth(ownerB)).expect(403);
   });
 
+  it('reads and changes platform settings, and records the change', async () => {
+    const current = await request(server()).get('/api/v1/platform/settings').set(platform()).expect(200);
+    expect(current.body).toMatchObject({
+      defaultLocale: expect.stringMatching(/^(ar|en)$/),
+      defaultTheme: expect.stringMatching(/^(light|dark|system)$/),
+      maintenanceMode: expect.any(Boolean)
+    });
+
+    const changed = await request(server())
+      .patch('/api/v1/platform/settings')
+      .set(platform())
+      .send({ maintenanceMode: true, maintenanceNote: 'Upgrading the database, back in 30 minutes' })
+      .expect(200);
+    expect(changed.body.maintenanceMode).toBe(true);
+    expect(changed.body.maintenanceNote).toBe('Upgrading the database, back in 30 minutes');
+
+    const reread = await request(server()).get('/api/v1/platform/settings').set(platform()).expect(200);
+    expect(reread.body.maintenanceMode).toBe(true);
+
+    const trail = await request(server())
+      .get('/api/v1/platform/audit-logs?action=settings.updated')
+      .set(platform())
+      .expect(200);
+    expect(trail.body.items[0]?.after).toMatchObject({ maintenanceMode: true });
+
+    // Back to normal, so the setting does not leak into anything else.
+    await request(server())
+      .patch('/api/v1/platform/settings')
+      .set(platform())
+      .send({ maintenanceMode: false, maintenanceNote: null })
+      .expect(200);
+
+    await request(server())
+      .patch('/api/v1/platform/settings')
+      .set(platform())
+      .send({ defaultLocale: 'fr' })
+      .expect(400);
+    await request(server()).get('/api/v1/platform/settings').set(auth(ownerB)).expect(403);
+  });
+
   it('reports platform metrics across every tenant', async () => {
     const metrics = await request(server()).get('/api/v1/platform/metrics').set(platform()).expect(200);
     expect(metrics.body.organizations.total).toBeGreaterThanOrEqual(2);

@@ -67,6 +67,22 @@ export interface PlanPatch {
   features?: Array<{ key: string; enabled: boolean; limit: number | null }>;
 }
 
+export interface PlatformSettingsRow {
+  id: string;
+  defaultLocale: string;
+  defaultTheme: string;
+  maintenanceMode: boolean;
+  maintenanceNote: string | null;
+  updatedAt: Date;
+}
+
+export interface PlatformSettingsPatch {
+  defaultLocale?: 'ar' | 'en';
+  defaultTheme?: 'light' | 'dark' | 'system';
+  maintenanceMode?: boolean;
+  maintenanceNote?: string | null;
+}
+
 export interface PlatformMetrics {
   organizations: { total: number; active: number; suspended: number; trial: number };
   users: number;
@@ -402,6 +418,52 @@ export class PlatformService {
     const updated = rows.find((row) => row.id === id);
     if (!updated) throw new NotFoundException({ code: 'PLAN_NOT_FOUND', message: 'No such plan' });
     return updated;
+  }
+
+  /**
+   * The single settings row (docs/03, ADM-06). `default_locale` and `default_theme` are what a
+   * brand new organization starts with; `maintenance_mode` is the platform-wide switch and its
+   * note is the text a maintenance notice would show.
+   */
+  async settings(): Promise<PlatformSettingsRow> {
+    const row = await this.db.platformSettings.findFirst({ where: { singleton: true } });
+    if (!row) throw new NotFoundException({ code: 'SETTINGS_MISSING', message: 'The settings row is missing' });
+    return {
+      id: row.id,
+      defaultLocale: row.defaultLocale,
+      defaultTheme: row.defaultTheme,
+      maintenanceMode: row.maintenanceMode,
+      maintenanceNote: row.maintenanceNote,
+      updatedAt: row.updatedAt
+    };
+  }
+
+  async updateSettings(patch: PlatformSettingsPatch, actorUserId: string): Promise<PlatformSettingsRow> {
+    const before = await this.settings();
+    const row = await this.db.platformSettings.update({
+      where: { singleton: true },
+      data: {
+        ...(patch.defaultLocale !== undefined ? { defaultLocale: patch.defaultLocale } : {}),
+        ...(patch.defaultTheme !== undefined ? { defaultTheme: patch.defaultTheme } : {}),
+        ...(patch.maintenanceMode !== undefined ? { maintenanceMode: patch.maintenanceMode } : {}),
+        ...(patch.maintenanceNote !== undefined ? { maintenanceNote: patch.maintenanceNote } : {})
+      }
+    });
+
+    await this.platformAudit.record(actorUserId, {
+      action: 'settings.updated',
+      entityType: 'platform_settings',
+      entityId: row.id,
+      before: {
+        defaultLocale: before.defaultLocale,
+        defaultTheme: before.defaultTheme,
+        maintenanceMode: before.maintenanceMode,
+        maintenanceNote: before.maintenanceNote
+      },
+      after: patch as unknown as Prisma.InputJsonValue
+    });
+
+    return this.settings();
   }
 
   async metrics(): Promise<PlatformMetrics> {

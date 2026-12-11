@@ -14,8 +14,10 @@ import {
   type OrganizationDetail,
   type OrganizationRow,
   type PlanPatch,
+  type PlatformSettingsPatch,
   type PlanRow,
   type PlatformMetrics,
+  type PlatformSettingsRow,
   type PlatformSessionResult
 } from './platform.service';
 
@@ -31,6 +33,14 @@ const listSchema = z.object({
 });
 const idSchema = z.object({ id: z.string().uuid() });
 const suspendSchema = z.object({ reason: z.string().trim().min(3).max(300) });
+const settingsPatchSchema = z
+  .object({
+    defaultLocale: z.enum(['ar', 'en']).optional(),
+    defaultTheme: z.enum(['light', 'dark', 'system']).optional(),
+    maintenanceMode: z.boolean().optional(),
+    maintenanceNote: z.string().trim().max(300).nullable().optional()
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: 'Nothing to change' });
 const auditQuerySchema = z.object({
   action: z.string().trim().max(80).optional(),
   entityType: z.string().trim().max(60).optional(),
@@ -174,6 +184,23 @@ export class PlatformController {
     @CurrentPlatform() platform: PlatformContext
   ): Promise<PlanRow> {
     return this.platform.updatePlan(params.id, dto, platform.userId);
+  }
+
+  @Get('settings')
+  @RequirePermissions('platform.settings.manage')
+  @ApiOperation({ summary: 'Platform settings: defaults for new organizations and maintenance mode' })
+  settings(): Promise<PlatformSettingsRow> {
+    return this.platform.settings();
+  }
+
+  @Patch('settings')
+  @RequirePermissions('platform.settings.manage')
+  @ApiOperation({ summary: 'Change a platform setting' })
+  updateSettings(
+    @Body(new ZodValidationPipe(settingsPatchSchema)) dto: PlatformSettingsPatch,
+    @CurrentPlatform() platform: PlatformContext
+  ): Promise<PlatformSettingsRow> {
+    return this.platform.updateSettings(dto, platform.userId);
   }
 
   @Get('audit-logs')
