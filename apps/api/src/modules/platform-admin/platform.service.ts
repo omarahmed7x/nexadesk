@@ -474,7 +474,8 @@ export class PlatformService {
       after: { key: created.key, name: created.name, isActive: created.isActive }
     });
 
-    const rows = await this.plans();
+    // Read back through the unfiltered list: a plan may be created inactive and still has to be returned.
+    const rows = await this.plans(true);
     const row = rows.find((plan) => plan.id === created.id);
     if (!row) throw new NotFoundException({ code: 'PLAN_NOT_FOUND', message: 'No such plan' });
     return row;
@@ -536,7 +537,7 @@ export class PlatformService {
       after: patch as unknown as Prisma.InputJsonValue
     });
 
-    const rows = await this.plans();
+    const rows = await this.plans(true);
     const updated = rows.find((row) => row.id === id);
     if (!updated) throw new NotFoundException({ code: 'PLAN_NOT_FOUND', message: 'No such plan' });
     return updated;
