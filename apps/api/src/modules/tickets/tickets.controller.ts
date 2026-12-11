@@ -58,6 +58,10 @@ const statusSchema = z.object({
   version: z.number().int().min(0)
 });
 const assignSchema = z.object({ membershipId: z.string().uuid().nullable() });
+const prioritySchema = z.object({
+  priority: z.enum(['low', 'normal', 'high', 'urgent']),
+  version: z.number().int().min(0)
+});
 const idSchema = z.object({ id: z.string().uuid() });
 const attachmentParamsSchema = z.object({ id: z.string().uuid(), attachmentId: z.string().uuid() });
 const tagSchema = z.object({
@@ -159,6 +163,16 @@ export class TicketsController {
     @Body(new ZodValidationPipe(statusSchema)) body: z.infer<typeof statusSchema>
   ): Promise<TicketRow & { description: string; firstResponseAt: Date | null }> {
     return this.tickets.changeStatus(tenant, params.id, body);
+  }
+
+  @Patch(':id/priority')
+  @RequirePermissions('tickets.update')
+  changePriority(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(idSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(prioritySchema)) body: z.infer<typeof prioritySchema>
+  ): Promise<TicketRow> {
+    return this.tickets.changePriority(tenant, params.id, body);
   }
 
   @Get(':id/attachments')

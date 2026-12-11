@@ -656,6 +656,44 @@ export class TicketsService {
     return this.get(tenant, ticketId);
   }
 
+  /**
+   * BRL-03: the priority is what selects the SLA policy, so changing it re-plans both deadlines
+   * from the ticket's creation time. The move itself is recorded in the activity feed, and a
+   * version mismatch is refused the same way a status change is.
+   */
+  async changePriority(
+    tenant: TenantContext,
+    ticketId: string,
+    input: { priority: 'low' | 'normal' | 'high' | 'urgent'; version: number }
+  ): Promise<TicketRow> {
+    const ticket = await this.get(tenant, ticketId);
+    if (ticket.priority === input.priority) return ticket;
+
+    await this.prisma.withTenantTransaction(tenant, async (tx) => {
+      const updated = await tx.ticket.updateMany({
+        where: { id: ticketId, organizationId: tenant.organizationId, version: input.version },
+        data: { priority: input.priority, version: { increment: 1 }, lastActivityAt: new Date() }
+      });
+      if (updated.count === 0) {
+        throw new ConflictException({ code: 'TICKET_CONFLICT', message: 'This ticket changed since you loaded it' });
+      }
+      await tx.ticketActivity.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketId,
+          actorMembershipId: tenant.membershipId || null,
+          action: 'priority_changed',
+          field: 'priority',
+          fromValue: ticket.priority,
+          toValue: input.priority
+        }
+      });
+    });
+
+    await this.sla.replanForPriority(tenant, { id: ticketId, priority: input.priority, createdAt: ticket.createdAt });
+    return this.get(tenant, ticketId);
+  }
+
   async assign(
     tenant: TenantContext,
     ticketId: string,

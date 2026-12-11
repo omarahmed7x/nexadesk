@@ -290,9 +290,13 @@ reopening puts the ticket back under evaluation. `GET /sla/breaches` lists what 
 Configurable business hours and holidays exist (`GET/PUT /sla/policies/:id/calendar`, and adding a
 holiday re-plans the open tickets), and the SLA numbers are reported on the reports screen.
 
-What is not built yet, and is therefore not claimed: recomputing the deadlines when a ticket's
-priority changes, a dedicated worker process for the sweep (it runs inside the API process; the
-lock, the cursor and the run record are what make moving it to a worker safe later), a real
+Changing a ticket's priority re-plans both deadlines from the ticket's creation time under the
+policy the new priority matches (`PATCH /tickets/:id/priority`), records the move in the activity
+feed, and keeps any breach already recorded: that is history, not current state.
+
+What is not built yet, and is therefore not claimed: a dedicated worker process for the sweep (it
+runs inside the API process; the lock, the cursor and the run record are what make moving it to a
+worker safe later), a real
 payment provider (payments are simulated and say so), tax rules per country (the
 rate is a constant), and manual retry of a failed email from the interface.
 

@@ -241,6 +241,23 @@ export function TicketDetailPage(): React.ReactElement {
     }
   });
 
+  const changePriority = useMutation({
+    mutationFn: (priority: string) =>
+      apiRequest(`/tickets/${id}/priority`, {
+        method: 'PATCH',
+        body: { priority, version: ticket.data?.version ?? 0 }
+      }),
+    onSuccess: () => {
+      setError(null);
+      setNotice(t('notices.priorityChanged'));
+      refresh();
+    },
+    onError: (caught) => {
+      setNotice(null);
+      setError(describe(caught));
+    }
+  });
+
   if (ticket.isLoading) {
     return <p className="text-sm text-ink-muted">{t('loading')}</p>;
   }
@@ -270,6 +287,21 @@ export function TicketDetailPage(): React.ReactElement {
           <h1 className="text-xl font-semibold text-ink">{row.subject}</h1>
           <Badge tone={statusTone(row.status)}>{t(`status.${row.status}`)}</Badge>
           <Badge tone={priorityTone(row.priority)}>{t(`priority.${row.priority}`)}</Badge>
+          {can('tickets.update') && (
+            <select
+              aria-label={t('priority.change')}
+              className="h-8 rounded-md border border-strong bg-surface-2 px-2 text-sm text-ink focus:border-primary-400 focus:outline-none"
+              value={row.priority}
+              onChange={(event) => changePriority.mutate(event.target.value)}
+              disabled={changePriority.isPending}
+            >
+              {(['low', 'normal', 'high', 'urgent'] as const).map((value) => (
+                <option key={value} value={value}>
+                  {t(`priority.${value}`)}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
           <Isolate>{row.ticketNumber}</Isolate>

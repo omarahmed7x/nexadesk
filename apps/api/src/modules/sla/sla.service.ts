@@ -106,6 +106,83 @@ export class SlaService {
   }
 
   /**
+   * BRL-03 / SLA-T06-T07: a new priority re-plans both deadlines from the ticket's own creation
+   * time under the policy that now matches, because the customer has been waiting since then and
+   * not since the change. Two things are deliberately not rewritten: a breach already recorded
+   * (history, not current state) and the paused time already accumulated (the team did not work
+   * through it, so it moves the new targets forward the same way resume() does).
+   */
+  async replanForPriority(
+    tenant: TenantContext,
+    ticket: { id: string; priority: string; createdAt: Date }
+  ): Promise<'replanned' | 'created' | 'removed' | 'kept'> {
+    const row = await this.prisma.scoped.slaTracking.findFirst({
+      where: { ticketId: ticket.id, organizationId: tenant.organizationId },
+      select: {
+        id: true,
+        firstResponseAt: true,
+        resolvedAt: true,
+        pausedAt: true,
+        totalPausedSeconds: true,
+        _count: { select: { breaches: true } }
+      }
+    });
+    const policy = await this.policyFor(tenant, ticket.priority);
+
+    // No policy for the new priority and no default: the ticket has no target any more. The row
+    // is only dropped when it carries no breach history, because that history is not ours to lose.
+    if (!policy) {
+      if (!row) return 'kept';
+      if (row._count.breaches > 0) return 'kept';
+      await this.prisma.scoped.slaTracking.delete({ where: { id: row.id } });
+      return 'removed';
+    }
+
+    const calendar = await this.calendarFor(tenant, policy.id);
+    const pausedMs = row ? row.totalPausedSeconds * 1000 : 0;
+    const firstResponseDueAt = new Date(
+      addWorkingMinutes(calendar, ticket.createdAt, policy.firstResponseMinutes).dueAt.getTime() + pausedMs
+    );
+    const resolutionDueAt = new Date(
+      addWorkingMinutes(calendar, ticket.createdAt, policy.resolutionMinutes).dueAt.getTime() + pausedMs
+    );
+
+    if (!row) {
+      await this.prisma.scoped.slaTracking.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketId: ticket.id,
+          slaPolicyId: policy.id,
+          firstResponseDueAt,
+          resolutionDueAt,
+          state: 'ok',
+          nextCheckAt: firstResponseDueAt
+        }
+      });
+      return 'created';
+    }
+
+    // A finished ticket keeps its verdict; everything else is re-evaluated against the new targets.
+    const evaluation = evaluateSla(
+      { firstResponseDueAt, resolutionDueAt, firstResponseAt: row.firstResponseAt, resolvedAt: row.resolvedAt },
+      new Date()
+    );
+    const state = row.resolvedAt ? 'met' : row.pausedAt ? 'ok' : evaluation.state;
+
+    await this.prisma.scoped.slaTracking.update({
+      where: { id: row.id },
+      data: {
+        slaPolicyId: policy.id,
+        firstResponseDueAt,
+        resolutionDueAt,
+        state,
+        nextCheckAt: row.pausedAt || row.resolvedAt ? null : evaluation.nextCheckAt
+      }
+    });
+    return 'replanned';
+  }
+
+  /**
    * The team's first public reply stops the first-response clock. Called from the same
    * transaction that records the message, so the clock and the message cannot disagree.
    */

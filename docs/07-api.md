@@ -381,6 +381,10 @@ Headers: X-Signature: t=<ts>,v1=<hmac_sha256(ts + "." + rawBody, secret)>
 بيثبت `app.customer_id`، فسياسات RLS التقييدية بتقفل الصفوف على العميل نفسه كطبقة تانية.
 صلاحيات العميل بتيجي من دور `portal_customer` بتاع المؤسسة، ومفيش عضوية خالص.
 
+**أولوية التذكرة (١١ ديسمبر ٢٠٢٦):** `PATCH /tickets/:id/priority` بقى منفّذ (`tickets.update`،
+جسم `{ priority, version }`): بيحدّث الأولوية، بيسجل `priority_changed` في سجل نشاط التذكرة،
+وبيعيد حساب الاستحقاقين من وقت الإنشاء بالسياسة الجديدة. تعارض `version` بيرجع `TICKET_CONFLICT`.
+
 **محرّك SLA (١٠ ديسمبر ٢٠٢٦):** الحالة بتتحسب في `sla-state.ts` (دالة نقية: ok / at_risk /
 breached / met، و`at_risk` في آخر ٦٠ دقيقة)، والمسح بيكتب صف التجاوز مرة واحدة لكل نوع
 (`unique(ticket_id, breach_type)`) فالمسح التاني ما بيكتبش حاجة. الاستحقاق بيتبع التذكرة:

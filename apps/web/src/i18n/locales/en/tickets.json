@@ -35,7 +35,8 @@
     "low": "Low",
     "normal": "Normal",
     "high": "High",
-    "urgent": "Urgent"
+    "urgent": "Urgent",
+    "change": "Change priority"
   },
   "actions": {
     "open": "Open",
@@ -92,7 +93,8 @@
     "created": "Ticket {{number}} was opened.",
     "statusChanged": "Status updated.",
     "assigned": "Ticket assigned to you.",
-    "uploaded": "File attached."
+    "uploaded": "File attached.",
+    "priorityChanged": "Priority updated; the SLA targets were re-planned from when the ticket was opened."
   },
   "errors": {
     "customerRequired": "Pick a customer first.",
