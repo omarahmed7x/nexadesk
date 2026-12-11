@@ -14,7 +14,11 @@
     "noValue": "No replies yet",
     "minutes": "{{count}} min",
     "hours": "{{count}} h",
-    "hoursMinutes": "{{hours}}h {{minutes}}m"
+    "hoursMinutes": "{{hours}}h {{minutes}}m",
+    "csat": "Customer satisfaction",
+    "csatHint": "Average of {{count}} ratings, {{percent}}% of them 4 or 5.",
+    "csatEmpty": "No ratings yet.",
+    "csatHintEmpty": "The average of the last 30 days' ratings."
   },
   "status": {
     "title": "Tickets by status"

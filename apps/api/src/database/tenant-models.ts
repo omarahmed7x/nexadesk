@@ -34,6 +34,7 @@ export const TENANT_MODELS = [
   'Holiday',
   'Notification',
   'UsageNotice',
+  'CustomerSatisfaction',
   'KnowledgeCategory',
   'KnowledgeArticle',
   'ArticleTranslation',

@@ -127,6 +127,7 @@ model Organization {
   conversations            Conversation[]
   notifications            Notification[]
   usageNotices             UsageNotice[]
+  satisfactions            CustomerSatisfaction[]
   knowledgeCategories      KnowledgeCategory[]
   knowledgeArticles        KnowledgeArticle[]
   articleTranslations      ArticleTranslation[]
@@ -449,6 +450,7 @@ model Customer {
   portalUser          User?                  @relation("CustomerPortalUser", fields: [userId], references: [id], onDelete: SetNull)
   notes               CustomerNote[]
   accountTokens       CustomerAccountToken[]
+  satisfactions       CustomerSatisfaction[]
   tickets             Ticket[]
   conversations       Conversation[]
 
@@ -612,6 +614,7 @@ model Ticket {
   conversations Conversation[]
   slaTracking   SlaTracking?
   slaBreaches   SlaBreach[]
+  satisfaction  CustomerSatisfaction?
 
   @@unique([organizationId, ticketNumber])
   @@index([organizationId, status, lastActivityAt])
@@ -1359,4 +1362,33 @@ model UsageNotice {
   @@unique([organizationId, limitKind, level, periodStart])
   @@index([organizationId, notifiedAt])
   @@map("usage_notices")
+}
+
+/// Customer satisfaction (docs/06 §6): one row per ticket, created when the ticket is resolved
+/// and answered at most once from the portal. The unique key on `ticketId` is both the
+/// "one rating per ticket" rule and the reason a reopened-then-resolved ticket is not asked again.
+model CustomerSatisfaction {
+  id               String    @id @default(uuid()) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  ticketId         String    @unique @map("ticket_id") @db.Uuid
+  customerId       String    @map("customer_id") @db.Uuid
+  /// 1..5, null until the customer answers. The check constraint in the migration holds the range.
+  rating           Int?
+  comment          String?
+  submittedAt      DateTime? @map("submitted_at") @db.Timestamptz(6)
+  /// sha256 of the token in the mailed link; the token itself is never stored.
+  requestTokenHash String?   @unique @map("request_token_hash")
+  requestSentAt    DateTime? @map("request_sent_at") @db.Timestamptz(6)
+  requestExpiresAt DateTime? @map("request_expires_at") @db.Timestamptz(6)
+  /// Set when an owner hides an abusive rating; the row is kept and the audit log says who.
+  hiddenAt         DateTime? @map("hidden_at") @db.Timestamptz(6)
+  hiddenByUserId   String?   @map("hidden_by_user_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticket       Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, submittedAt(sort: Desc)])
+  @@map("customer_satisfaction")
 }

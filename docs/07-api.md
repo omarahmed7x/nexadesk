@@ -279,7 +279,8 @@
 | POST | `/portal/tickets` | `portal.tickets.create` | تذكرة جديدة |
 | GET | `/portal/tickets/:id` | `portal.tickets.view.own` | التفاصيل (بدون داخلي) |
 | POST | `/portal/tickets/:id/replies` | `portal.tickets.reply` | رد |
-| POST | `/portal/tickets/:id/rate` | `portal.csat.submit` | تقييم |
+| GET | `/portal/tickets/:id/rating` | `portal.tickets.view.own` | حالة التقييم: موجود/متاح/تم ✅ منفذ |
+| POST | `/portal/tickets/:id/rate` | `portal.csat.submit` | تقييم ١..٥ مع تعليق اختياري، مرة واحدة ✅ منفذ |
 | GET | `/portal/conversations` | `portal.conversations.view.own` | محادثاتي |
 | GET | `/portal/knowledge` | `portal.knowledge.view` | المقالات |
 | PATCH | `/portal/profile` | `portal.profile.manage` | بياناتي |

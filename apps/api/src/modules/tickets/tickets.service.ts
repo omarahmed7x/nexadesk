@@ -1,7 +1,8 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { EntitlementsService } from '../billing/entitlements.service';
+import { CsatService } from '../csat/csat.service';
 import { SlaService, type TicketSla } from '../sla/sla.service';
 import { StorageService } from '../storage/storage.service';
 import type { TenantContext } from '../../database/tenant-context';
@@ -87,11 +88,14 @@ export interface TicketMessageRow {
 
 @Injectable()
 export class TicketsService {
+  private readonly logger = new Logger(TicketsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly sla: SlaService,
-    private readonly entitlements: EntitlementsService
+    private readonly entitlements: EntitlementsService,
+    private readonly csat: CsatService
   ) {}
 
   /**
@@ -639,6 +643,15 @@ export class TicketsService {
         await this.sla.resume(tenant, ticketId);
       }
     });
+
+    // A rating request goes out on `resolved`, not `closed` (docs/06 §6). It is best effort: a
+    // mail problem must not turn a successful status change into an error for the agent, and the
+    // unique key on the ticket means a reopened-then-resolved ticket is not asked twice.
+    if (input.status === 'resolved') {
+      await this.csat.requestFor(tenant, ticketId).catch((caught: Error) => {
+        this.logger.warn(`Could not open the rating request for ticket ${ticketId}: ${caught.message}`);
+      });
+    }
 
     return this.get(tenant, ticketId);
   }

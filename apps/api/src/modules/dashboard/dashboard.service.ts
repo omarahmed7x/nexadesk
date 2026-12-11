@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { CsatService } from '../csat/csat.service';
 import type { TenantContext } from '../../database/tenant-context';
 
 export interface DashboardSummary {
@@ -8,6 +9,8 @@ export interface DashboardSummary {
   breachingNow: number;
   resolvedToday: number;
   byStatus: Array<{ status: string; count: number }>;
+  /** The rating answers of the last 30 days (docs/09 §5, CSAT-05). Null average means nobody answered. */
+  csat: { responses: number; average: number | null; satisfactionPercent: number | null };
   recentActivity: Array<{ id: string; ticketId: string; ticketNumber: string; subject: string; action: string; field: string | null; fromValue: string | null; toValue: string | null; at: Date }>;
 }
 
@@ -20,7 +23,10 @@ const OPEN_STATUSES = ['open', 'in_progress', 'pending', 'reopened'] as const;
  */
 @Injectable()
 export class DashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly csat: CsatService
+  ) {}
 
   async summary(tenant: TenantContext): Promise<DashboardSummary> {
     const startOfDay = new Date();
@@ -52,6 +58,9 @@ export class DashboardService {
       .map((row) => (row.firstResponseAt ? (row.firstResponseAt.getTime() - row.ticket.createdAt.getTime()) / 60000 : null))
       .filter((value): value is number => value !== null && value >= 0);
 
+    const to = new Date();
+    const csat = await this.csat.summary(tenant, { from: new Date(to.getTime() - 30 * 24 * 60 * 60 * 1000), to });
+
     return {
       openTickets,
       resolvedToday,
@@ -60,6 +69,7 @@ export class DashboardService {
       byStatus: statusRows
         .map((row) => ({ status: row.status as string, count: row._count._all }))
         .sort((left, right) => right.count - left.count),
+      csat,
       recentActivity: activity.map((row) => ({
         id: row.id,
         ticketId: row.ticketId,

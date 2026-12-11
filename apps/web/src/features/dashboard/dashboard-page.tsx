@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CheckCircle2, Inbox, Timer } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Inbox, Star, Timer } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { apiGet } from '@/lib/api';
@@ -25,6 +25,7 @@ interface Summary {
     toValue: string | null;
     at: string;
   }>;
+  csat: { responses: number; average: number | null; satisfactionPercent: number | null };
 }
 
 const tone = (status: string): 'success' | 'warning' | 'danger' | 'neutral' =>
@@ -54,7 +55,19 @@ export function DashboardPage(): React.ReactElement {
     { key: 'openTickets', icon: Inbox, value: summary ? String(summary.openTickets) : '…', hint: t('dashboard:kpi.openTicketsHint') },
     { key: 'firstResponse', icon: Timer, value: summary ? duration(summary.averageFirstResponseMinutes) : '…', hint: t('dashboard:kpi.firstResponseHint') },
     { key: 'breaching', icon: AlertTriangle, value: summary ? String(summary.breachingNow) : '…', hint: t('dashboard:kpi.breachingHint') },
-    { key: 'resolvedToday', icon: CheckCircle2, value: summary ? String(summary.resolvedToday) : '…', hint: t('dashboard:kpi.resolvedTodayHint') }
+    { key: 'resolvedToday', icon: CheckCircle2, value: summary ? String(summary.resolvedToday) : '…', hint: t('dashboard:kpi.resolvedTodayHint') },
+    {
+      key: 'csat',
+      icon: Star,
+      // The average of the answers, and how many answers it is an average of: a 5 out of one
+      // answer must not look like a 5 out of fifty.
+      value: summary ? (summary.csat.average === null ? t('dashboard:kpi.noValue') : `${summary.csat.average} / 5`) : '…',
+      hint: summary
+        ? summary.csat.responses === 0
+          ? t('dashboard:kpi.csatEmpty')
+          : t('dashboard:kpi.csatHint', { count: summary.csat.responses, percent: summary.csat.satisfactionPercent })
+        : t('dashboard:kpi.csatHintEmpty')
+    }
   ] as const;
 
   const total = summary ? summary.byStatus.reduce((sum, row) => sum + row.count, 0) : 0;

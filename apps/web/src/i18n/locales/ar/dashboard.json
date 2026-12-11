@@ -14,7 +14,11 @@
     "noValue": "لسه مفيش ردود",
     "minutes": "{{count}} دقيقة",
     "hours": "{{count}} ساعة",
-    "hoursMinutes": "{{hours}} س {{minutes}} د"
+    "hoursMinutes": "{{hours}} س {{minutes}} د",
+    "csat": "رضا العملاء",
+    "csatHint": "متوسط {{count}} تقييم، و{{percent}}٪ منها ٤ أو ٥.",
+    "csatEmpty": "مفيش تقييمات لسه.",
+    "csatHintEmpty": "متوسط تقييمات آخر ٣٠ يوم."
   },
   "status": {
     "title": "التذاكر حسب الحالة"

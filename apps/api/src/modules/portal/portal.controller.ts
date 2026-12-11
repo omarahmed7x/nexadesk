@@ -14,6 +14,7 @@ import { PortalAuthService, type PortalSession } from './portal-auth.service';
 import { PortalTicketsService, type PortalTicketDetail, type PortalTicketRow } from './portal-tickets.service';
 import { PortalKnowledgeService, type PortalArticleDetail, type PortalArticleRow } from './portal-knowledge.service';
 import { PortalService, type PortalInviteResult } from './portal.service';
+import { CsatService, type CsatRow } from '../csat/csat.service';
 import { RateLimitService } from '../../common/rate-limit.service';
 
 const customerParamsSchema = z.object({ id: z.string().uuid() });
@@ -25,6 +26,10 @@ const acceptSchema = z.object({
 const createTicketSchema = z.object({
   subject: z.string().min(3).max(200),
   description: z.string().min(1).max(5000)
+});
+const rateSchema = z.object({
+  rating: z.coerce.number().int().min(1).max(5),
+  comment: z.string().max(2000).nullish()
 });
 const replySchema = z.object({ body: z.string().min(1).max(5000) });
 const feedbackSchema = z.object({
@@ -46,6 +51,7 @@ export class PortalController {
     private readonly auth: PortalAuthService,
     private readonly tickets: PortalTicketsService,
     private readonly knowledge: PortalKnowledgeService,
+    private readonly csat: CsatService,
     private readonly rateLimit: RateLimitService
   ) {}
 
@@ -197,6 +203,26 @@ export class PortalController {
     @Body(new ZodValidationPipe(replySchema)) body: { body: string }
   ): Promise<{ id: string; createdAt: Date }> {
     return this.tickets.reply(tenant, params.id, body.body);
+  }
+
+  @PortalScope()
+  @RequirePermissions('portal.tickets.view.own')
+  @Get('portal/tickets/:id/rating')
+  rating(@CurrentTenant() tenant: TenantContext, @Param(new ZodValidationPipe(ticketParamsSchema)) params: { id: string }): Promise<CsatRow> {
+    return this.csat.forTicket(tenant, params.id);
+  }
+
+  /** One rating per ticket, only on a resolved ticket of the customer's own (docs/06 §6). */
+  @PortalScope()
+  @RequirePermissions('portal.csat.submit')
+  @Post('portal/tickets/:id/rate')
+  @HttpCode(201)
+  rate(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(ticketParamsSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(rateSchema)) body: { rating: number; comment?: string | null }
+  ): Promise<CsatRow> {
+    return this.csat.submit(tenant, params.id, body);
   }
 
   @PortalScope()
