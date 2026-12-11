@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { csvFilename, toCsv } from './csv';
 import type { TenantContext } from '../../database/tenant-context';
+import { ticketScopeAnd } from '../tickets/ticket-scope';
 
 export interface ReportRange {
   from: Date;
@@ -41,14 +42,22 @@ export class ReportsService {
     const where = {
       organizationId: tenant.organizationId,
       deletedAt: null,
-      createdAt: { gte: range.from, lte: range.to }
+      createdAt: { gte: range.from, lte: range.to },
+      // The report counts the tickets the caller may see, not the whole organization
+      // (docs/05 §3: the scope applies to reports and counters, not only to the list).
+      ...ticketScopeAnd(tenant)
     };
     const rows = await this.prisma.scoped.ticket.findMany({
       where,
       select: { status: true, priority: true, createdAt: true, resolvedAt: true }
     });
     const resolvedRows = await this.prisma.scoped.ticket.findMany({
-      where: { organizationId: tenant.organizationId, deletedAt: null, resolvedAt: { gte: range.from, lte: range.to } },
+      where: {
+        organizationId: tenant.organizationId,
+        deletedAt: null,
+        resolvedAt: { gte: range.from, lte: range.to },
+        ...ticketScopeAnd(tenant)
+      },
       select: { resolvedAt: true }
     });
 
@@ -94,7 +103,12 @@ export class ReportsService {
    */
   async sla(tenant: TenantContext, range: ReportRange): Promise<SlaReport> {
     const tracked = await this.prisma.scoped.slaTracking.findMany({
-      where: { organizationId: tenant.organizationId, createdAt: { lte: range.to } },
+      // The SLA report is a ticket report: the same scope applies to it (docs/05 §3).
+      where: {
+        organizationId: tenant.organizationId,
+        createdAt: { lte: range.to },
+        ticket: { ...ticketScopeAnd(tenant) }
+      },
       select: {
         state: true,
         ticketId: true,
@@ -106,7 +120,11 @@ export class ReportsService {
     const live = tracked.filter((row) => row.ticket.deletedAt === null);
 
     const breaches = await this.prisma.scoped.slaBreach.findMany({
-      where: { organizationId: tenant.organizationId, breachedAt: { gte: range.from, lte: range.to } },
+      where: {
+        organizationId: tenant.organizationId,
+        breachedAt: { gte: range.from, lte: range.to },
+        ticket: { ...ticketScopeAnd(tenant) }
+      },
       select: { breachType: true, ticketId: true }
     });
     const breachedTicketIds = new Set(breaches.map((row) => row.ticketId));

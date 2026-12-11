@@ -9,6 +9,7 @@ export const TENANT_MODELS = [
   'UserSession',
   'Invitation',
   'Department',
+  'MembershipDepartment',
   'Customer',
   'CustomerNote',
   'CustomerAccountToken',

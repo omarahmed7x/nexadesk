@@ -94,7 +94,8 @@ describe('ticket assign self (e2e)', () => {
   }
 
   it('lets a holder of tickets.assign.self take the ticket, but not hand it to somebody else', async () => {
-    const member = await joinWithRole(['tickets.view', 'tickets.assign.self']);
+    // `tickets.view.all` keeps this test about the assign right, not about the data scope.
+    const member = await joinWithRole(['tickets.view', 'tickets.view.all', 'tickets.assign.self']);
 
     const mine = await request(server())
       .patch(`/api/v1/tickets/${ticketId}/assign`)
@@ -112,7 +113,7 @@ describe('ticket assign self (e2e)', () => {
   });
 
   it('still lets a holder of tickets.assign hand the ticket to anybody', async () => {
-    const manager = await joinWithRole(['tickets.view', 'tickets.assign']);
+    const manager = await joinWithRole(['tickets.view', 'tickets.view.all', 'tickets.assign']);
     const assigned = await request(server())
       .patch(`/api/v1/tickets/${ticketId}/assign`)
       .set(auth(manager))
@@ -122,7 +123,7 @@ describe('ticket assign self (e2e)', () => {
   });
 
   it('refuses a member with neither right', async () => {
-    const viewer = await joinWithRole(['tickets.view']);
+    const viewer = await joinWithRole(['tickets.view', 'tickets.view.all']);
     await request(server())
       .patch(`/api/v1/tickets/${ticketId}/assign`)
       .set(auth(viewer))

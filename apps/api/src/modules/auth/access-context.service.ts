@@ -68,13 +68,35 @@ export class AccessContextService {
       include: { permission: true }
     });
 
+    // The departments this member belongs to and the ones they manage. The ticket scope needs
+    // them on every request, and a member moved between departments must see the change at once,
+    // so they are read here rather than cached.
+    const departments = await this.prisma.withTenantTransaction(
+      { organizationId: membership.organizationId, userId: payload.sub },
+      async (tx) => {
+        const [links, managed] = await Promise.all([
+          tx.membershipDepartment.findMany({ where: { membershipId: membership.id }, select: { departmentId: true } }),
+          tx.department.findMany({
+            where: { managerMembershipId: membership.id, deletedAt: null },
+            select: { id: true }
+          })
+        ]);
+        return {
+          departmentIds: links.map((link) => link.departmentId),
+          managedDepartmentIds: managed.map((department) => department.id)
+        };
+      }
+    );
+
     return {
       organizationId: membership.organizationId,
       userId: payload.sub,
       membershipId: membership.id,
       sessionId: payload.sid,
       roleKey: membership.role.key,
-      permissions: new Set(grants.map((grant) => grant.permission.key))
+      permissions: new Set(grants.map((grant) => grant.permission.key)),
+      departmentIds: departments.departmentIds,
+      managedDepartmentIds: departments.managedDepartmentIds
     };
   }
 

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { CsatService } from '../csat/csat.service';
 import type { TenantContext } from '../../database/tenant-context';
+import { ticketScopeAnd } from '../tickets/ticket-scope';
 
 export interface DashboardSummary {
   openTickets: number;
@@ -31,17 +32,26 @@ export class DashboardService {
   async summary(tenant: TenantContext): Promise<DashboardSummary> {
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
-    const where = { organizationId: tenant.organizationId, deletedAt: null };
+    const where = { organizationId: tenant.organizationId, deletedAt: null, ...ticketScopeAnd(tenant) };
 
     const [openTickets, resolvedToday, breachingNow, statusRows, responded, activity] = await Promise.all([
       this.prisma.scoped.ticket.count({ where: { ...where, status: { in: [...OPEN_STATUSES] } } }),
       this.prisma.scoped.ticket.count({ where: { ...where, resolvedAt: { gte: startOfDay } } }),
       this.prisma.scoped.slaTracking.count({
-        where: { organizationId: tenant.organizationId, state: 'breached', resolvedAt: null, ticket: { deletedAt: null } }
+        where: {
+          organizationId: tenant.organizationId,
+          state: 'breached',
+          resolvedAt: null,
+          ticket: { deletedAt: null, ...ticketScopeAnd(tenant) }
+        }
       }),
       this.prisma.scoped.ticket.groupBy({ by: ['status'], where, _count: { _all: true } }),
       this.prisma.scoped.slaTracking.findMany({
-        where: { organizationId: tenant.organizationId, firstResponseAt: { not: null }, ticket: { deletedAt: null } },
+        where: {
+          organizationId: tenant.organizationId,
+          firstResponseAt: { not: null },
+          ticket: { deletedAt: null, ...ticketScopeAnd(tenant) }
+        },
         select: { ticket: { select: { createdAt: true } }, firstResponseAt: true },
         orderBy: { firstResponseAt: 'desc' },
         take: 500

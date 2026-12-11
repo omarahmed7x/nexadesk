@@ -50,7 +50,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<string, readonly string[]> = {
     'roles.view', 'departments.view', 'departments.update', 'departments.members.manage',
     'customers.view', 'customers.create', 'customers.update', 'customers.export',
     'customers.note.create', 'customers.note.view',
-    'tickets.view', 'tickets.view.all', 'tickets.create', 'tickets.update', 'tickets.assign',
+    // No `tickets.view.all`: a manager sees the departments they manage (docs/05 §3), so the
+    // scope decides, not the permission. Only owner and admin hold the organization-wide view.
+    'tickets.view', 'tickets.create', 'tickets.update', 'tickets.assign',
     'tickets.transfer', 'tickets.reply', 'tickets.note.internal', 'tickets.attachment.upload',
     'tickets.resolve', 'tickets.close', 'tickets.reopen', 'tickets.export', 'tickets.filters.save', 'tickets.bulk',
     'conversations.view', 'conversations.create', 'conversations.assign', 'conversations.close',

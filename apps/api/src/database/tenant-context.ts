@@ -14,6 +14,12 @@ export interface TenantContext {
   sessionId: string;
   roleKey: string;
   permissions: ReadonlySet<string>;
+  /**
+   * The departments this member belongs to, and the ones they manage (docs/05 §3). Empty for a
+   * session that is not a member (a portal customer) or a platform session.
+   */
+  departmentIds?: string[];
+  managedDepartmentIds?: string[];
   requestId?: string;
   /** Set when the caller already opened a tenant transaction that queries must join. */
   tx?: Prisma.TransactionClient;

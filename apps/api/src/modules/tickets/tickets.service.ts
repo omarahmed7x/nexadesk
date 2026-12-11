@@ -8,6 +8,7 @@ import { SlaService, type TicketSla } from '../sla/sla.service';
 import { StorageService } from '../storage/storage.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { checkTransition, transitionsFrom, type TicketStatus } from './domain/ticket-state.machine';
+import { ticketScopeAnd } from './ticket-scope';
 
 export interface TicketRow {
   id: string;
@@ -190,6 +191,8 @@ export class TicketsService {
     const where: Prisma.TicketWhereInput = {
       organizationId: tenant.organizationId,
       deletedAt: null,
+      // The data scope rides as its own AND clause so the search OR cannot widen it.
+      ...ticketScopeAnd(tenant),
       ...(query.status ? { status: query.status } : {}),
       ...(query.assignedToMe ? { assignedMembershipId: tenant.membershipId } : {}),
       ...(query.tagId ? { tagLinks: { some: { tagId: query.tagId } } } : {}),
@@ -246,7 +249,8 @@ export class TicketsService {
     TicketRow & { description: string; firstResponseAt: Date | null; allowedTransitions: AllowedTransition[]; sla: TicketSla | null }
   > {
     const row = await this.prisma.scoped.ticket.findFirst({
-      where: { id, organizationId: tenant.organizationId, deletedAt: null },
+      // Same scope as the list: an id outside it is a 404, not a hint that the ticket exists.
+      where: { id, organizationId: tenant.organizationId, deletedAt: null, ...ticketScopeAnd(tenant) },
       include: {
         customer: { select: { fullName: true } },
         _count: { select: { messages: true } },
