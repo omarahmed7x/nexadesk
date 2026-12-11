@@ -27,7 +27,8 @@
     "membership": "Member",
     "role": "Role",
     "sla_policy": "SLA policy",
-    "subscription": "Subscription"
+    "subscription": "Subscription",
+    "organization": "Organization"
   },
   "actions": {
     "ticket.status_changed": "Changed the ticket status",
@@ -45,7 +46,9 @@
     "subscription.upgraded": "Upgraded the plan",
     "subscription.downgraded": "Downgraded the plan",
     "subscription.canceled": "Canceled the subscription",
-    "subscription.cancel_scheduled": "Scheduled cancellation at period end"
+    "subscription.cancel_scheduled": "Scheduled cancellation at period end",
+    "organization.suspended": "Platform suspended the organization",
+    "organization.reactivated": "Platform reactivated the organization"
   },
   "fields": {
     "status": "Status",

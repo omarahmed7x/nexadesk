@@ -28,7 +28,7 @@ interface AuditList {
   total: number;
 }
 
-const ENTITY_TYPES = ['ticket', 'customer', 'membership', 'role', 'sla_policy', 'subscription'] as const;
+const ENTITY_TYPES = ['ticket', 'customer', 'membership', 'role', 'sla_policy', 'subscription', 'organization'] as const;
 
 const selectClass =
   'h-8 rounded-md border border-strong bg-surface-2 px-2 text-sm text-ink focus:border-primary-400 focus:outline-none';

@@ -27,7 +27,8 @@
     "membership": "عضو",
     "role": "دور",
     "sla_policy": "سياسة مستوى خدمة",
-    "subscription": "اشتراك"
+    "subscription": "اشتراك",
+    "organization": "المؤسسة"
   },
   "actions": {
     "ticket.status_changed": "غيّر حالة التذكرة",
@@ -45,7 +46,9 @@
     "subscription.upgraded": "رقّى الخطة",
     "subscription.downgraded": "خفّض الخطة",
     "subscription.canceled": "ألغى الاشتراك",
-    "subscription.cancel_scheduled": "جدول إلغاء الاشتراك في نهاية الفترة"
+    "subscription.cancel_scheduled": "جدول إلغاء الاشتراك في نهاية الفترة",
+    "organization.suspended": "أوقفت المنصة المؤسسة",
+    "organization.reactivated": "أعادت المنصة تفعيل المؤسسة"
   },
   "fields": {
     "status": "الحالة",
