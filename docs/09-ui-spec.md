@@ -1,332 +1,372 @@
-# 09 — مواصفة الواجهات صفحة بصفحة
+# 09 — Page-by-page interface specification
 
-**المصدر:** PART 6 (الصفحات العامة)، PART 7 (المصادقة)، PART 11/12 (العملاء والتذاكر)، PART 17 (التقارير)، PART 21 (المنصة)، PART 22 (الإعدادات)، PART 24 (البحث).
-**المرتبط:** القيم البصرية في `08-design-system.md`، الصلاحيات في `05-permissions.md`.
+**Source:** PART 6 (public pages), PART 7 (authentication), PART 11/12 (customers and tickets),
+PART 17 (reports), PART 21 (the platform), PART 22 (settings), PART 24 (search).
+**Related:** visual values in `08-design-system.md`, permissions in `05-permissions.md`.
 
-**قاعدة عامة لكل صفحة:** خمس حالات مصممة (عادي، فاضي، تحميل، خطأ، بلا صلاحية)، واتجاهان، ووضعان، وثلاث نقاط كسر. أي صفحة ناقصة واحدة منها = غير مكتملة.
-
----
-
-## 1. خريطة التنقل
-
-### 1.1 Sidebar للشركة (`/app`)
-
-| المجموعة | العناصر | الصلاحية |
-|----------|---------|----------|
-| الرئيسية | Dashboard | `reports.view` أو `reports.view.own` |
-| الدعم | Tickets، Conversations | `tickets.view`، `conversations.view` |
-| العملاء | Customers | `customers.view` |
-| المعرفة | Knowledge Base | `knowledge.view` |
-| التقارير | Reports | `reports.view` |
-| الإدارة | Users، Departments، Roles، SLA | `users.view`، `departments.view`، `roles.view`، `sla.view` |
-| الشركة | Settings، Billing، Audit Logs | `settings.view`، `billing.view`، `audit_logs.view` |
-
-**قاعدة:** العنصر اللي المستخدم ما عندوش صلاحيته **ما يظهرش** أصلًا (مش يظهر ويتقفل). ولو حاول يفتح المسار مباشرة، 403 بصفحة محترمة مش شاشة بيضاء.
-
-### 1.2 Sidebar للمنصة (`/admin-platform`)
-
-Dashboard، Organizations، Plans، Platform Settings، Audit — وكلها بصلاحيات `platform.*`، ومفيش أي عنصر من عناصر الشركة.
-
-### 1.3 بوابة العميل (`/portal`)
-
-Home، My Tickets، New Ticket، Chat، Help Center، My Profile.
+**A general rule for every page:** five designed states (normal, empty, loading, error, no permission),
+two directions, two themes, and three breakpoints. A page missing one of them is incomplete.
 
 ---
 
-## 2. الصفحات العامة
+## 1. Navigation map
 
-| الصفحة | المسار | المحتوى الأساسي | الإجراءات | الحالات الخاصة |
-|--------|--------|------------------|-----------|-----------------|
-| Landing | `/` | Header (شعار، تنقل، لغة، دخول، CTA) — Hero بعنوان واضح ووصف ولقطة منتج — Product Overview — Features (٦ بطاقات) — Benefits — How It Works (٣ خطوات) — Pricing مختصر — FAQ (٦ أسئلة) — Testimonials (تُخفى لو مفيش محتوى حقيقي) — CTA ختامي — Footer | تجربة مجانية، تسجيل دخول، تبديل اللغة | وضع غامق، RTL كامل، بدون Testimonials مزيّفة |
-| Pricing | `/pricing` | ٤ بطاقات خطط، جدول مقارنة، الأسئلة الشائعة، CTA | اختيار خطة → تسجيل | تمييز الخطة الموصى بها |
-| About | `/about` | من نحن، الرؤية، الفريق | — | — |
-| Contact | `/contact` | فورم (اسم، بريد، موضوع، رسالة) + بيانات تواصل | إرسال (Rate limited) | نجاح/خطأ واضح |
-| Terms | `/terms` | نص قانوني بلغتين | — | تاريخ آخر تحديث |
-| Privacy | `/privacy` | سياسة الخصوصية بلغتين | — | — |
-| 404 | `*` | رقم كبير، رسالة، زر رجوع | رجوع للرئيسية | — |
+### 1.1 The company sidebar (`/app`)
 
-**ملاحظة صريحة:** قسم Testimonials مطلوب في المواصفات، ومفيش عملاء حقيقيين. القرار: يُبنى المكوّن ويُخفى تلقائيًا لما تكون القائمة فاضية، وممنوع كتابة آراء وهمية (قرار C-07).
+| Group | Items | Permission |
+|-------|-------|------------|
+| Home | Dashboard | `reports.view` or `reports.view.own` |
+| Support | Tickets, Conversations | `tickets.view`, `conversations.view` |
+| Customers | Customers | `customers.view` |
+| Knowledge | Knowledge base | `knowledge.view` |
+| Reports | Reports | `reports.view` |
+| Administration | Users, Departments, Roles, SLA | `users.view`, `departments.view`, `roles.view`, `sla.view` |
+| Company | Settings, Billing, Audit logs | `settings.view`, `billing.view`, `audit_logs.view` |
 
----
+**Rule:** an item the user has no permission for **does not appear at all** (it does not appear
+disabled). And if they try to open the route directly, they get a 403 with a decent page, not a blank
+screen.
 
-## 3. صفحات المصادقة
+### 1.2 The platform sidebar (`/admin-platform`)
 
-| الصفحة | المسار | الحقول | ملاحظات التصميم |
-|--------|--------|--------|------------------|
-| Login | `/login` | بريد، كلمة مرور، تذكرني، نسيت كلمة المرور | تخطيط منقسم: فورم + جانب بصري؛ على الموبايل الفورم فقط |
-| Register | `/register` | الاسم، البريد، كلمة المرور، تأكيدها، اسم الشركة، الموافقة على الشروط | مؤشر قوة كلمة المرور، رابط الشروط |
-| Forgot Password | `/forgot-password` | بريد | رسالة نجاح موحدة دائمًا (ما تكشفش وجود البريد) |
-| Reset Password | `/reset-password?token=` | كلمة جديدة + تأكيد | توكن غير صالح = حالة خطأ واضحة مع رابط طلب جديد |
-| Verify Email | `/verify-email?token=` | — | نجاح/فشل + إعادة إرسال |
-| Account Locked | `/account-locked` | — | سبب القفل + وقت الانتهاء + تواصل مع المالك |
-| Session Expired | `/session-expired` | — | "جلستك انتهت" + زر دخول يحفظ الوجهة |
+Dashboard, Organizations, Plans, Platform settings, Audit — all behind `platform.*` permissions, with
+no company item at all.
 
-**تفاصيل مشتركة:** كل الفورمات فيها حالة تحميل، أخطاء على مستوى الحقل، رسالة عامة، ودعم كامل للكيبورد. كلمة المرور فيها زر إظهار/إخفاء. ممنوع أي بريد أو كلمة مرور في الـURL.
+### 1.3 The customer portal (`/portal`)
+
+Home, My tickets, New ticket, Chat, Help centre, My profile.
 
 ---
 
-## 4. هيكل التطبيق (App Shell)
+## 2. Public pages
 
-| العنصر | التفاصيل |
-|--------|-----------|
-| Sidebar | قابل للطي، مجموعات بعناوين، عنصر نشط بخلفية خفيفة وشريط جانبي، شارة عدّاد على التذاكر المتأخرة، RTL يمين |
-| Top bar | Breadcrumbs، بحث شامل (`/`)، Organization Switcher، عدّاد الإشعارات، تبديل الثيم، تبديل اللغة، قائمة المستخدم |
-| Organization Switcher | قائمة الشركات المتاحة للمستخدم + "شركة جديدة"، وتبديل = إعادة تحميل السياق والبيانات |
-| Notification Center | Drawer من جهة النهاية، تبويبات (الكل/غير المقروء)، عناصر بأيقونة ونوع ووقت نسبي، إجراء "تعليم الكل كمقروء" |
-| User Menu | الملف الشخصي، الإعدادات، الجلسات، تسجيل الخروج |
-| Global Search | مفتوح بـ`/` أو `Ctrl+K`، نتائج مجمعة بالنوع، تنقل بالأسهم، لا نتائج = EmptyState |
-| Breadcrumbs | مسار الصفحة، ينعكس في RTL |
-| Banner area | مكان ثابت للتنبيهات: تجاوز الحدود، اشتراك منتهي، بريد غير محقق، صيانة |
+| Page | Route | Core content | Actions | Special states |
+|------|-------|--------------|---------|----------------|
+| Landing | `/` | Header (logo, navigation, language, sign-in, CTA) — a hero with a clear headline, a description and a product shot — product overview — features (six cards) — benefits — how it works (three steps) — short pricing — FAQ (six questions) — testimonials (hidden when there is no real content) — closing CTA — footer | free trial, sign-in, language switch | dark mode, full RTL, no fake testimonials |
+| Pricing | `/pricing` | four plan cards, a comparison table, the FAQ, a CTA | choose a plan then register | the recommended plan highlighted |
+| About | `/about` | who we are, the vision, the team | — | — |
+| Contact | `/contact` | a form (name, email, subject, message) plus contact details | send (rate limited) | clear success and error |
+| Terms | `/terms` | legal text in both languages | — | last updated date |
+| Privacy | `/privacy` | the privacy policy in both languages | — | — |
+| 404 | `*` | a large number, a message, a back button | back to home | — |
+
+**An explicit note:** the requirements ask for a testimonials section and there are no real customers.
+The decision: build the component and hide it automatically when the list is empty, and writing fake
+quotes is forbidden (decision C-07).
+
+---
+
+## 3. Authentication pages
+
+| Page | Route | Fields | Design notes |
+|------|-------|--------|--------------|
+| Login | `/login` | email, password, remember me, forgot password | a split layout: form plus a visual panel; on mobile the form only |
+| Register | `/register` | name, email, password, confirmation, company name, acceptance of the terms | a password strength indicator, a link to the terms |
+| Forgot password | `/forgot-password` | email | always the same success message (never reveals whether the email exists) |
+| Reset password | `/reset-password?token=` | a new password plus confirmation | an invalid token is a clear error state with a link to request a new one |
+| Verify email | `/verify-email?token=` | — | success or failure plus resend |
+| Account locked | `/account-locked` | — | the reason, the expiry time, and contact with the owner |
+| Session expired | `/session-expired` | — | "your session ended" plus a sign-in button that keeps the destination |
+
+**Shared detail:** every form has a loading state, field-level errors, a general message, and full
+keyboard support. The password field has a show and hide button. No email or password in a URL, ever.
+
+---
+
+## 4. The application shell
+
+| Element | Detail |
+|---------|--------|
+| Sidebar | collapsible, grouped with headings, an active item with a light background and a side bar, a counter badge on overdue tickets, on the right in RTL |
+| Top bar | breadcrumbs, global search (`/`), organization switcher, notification counter, theme switch, language switch, user menu |
+| Organization switcher | the companies available to the user plus "new company"; switching reloads the context and the data |
+| Notification centre | a drawer from the end side, tabs (all, unread), items with an icon, a type and a relative time, and a "mark all as read" action |
+| User menu | profile, settings, sessions, sign out |
+| Global search | opened with `/` or `Ctrl+K`, results grouped by type, arrow-key navigation, no results means an EmptyState |
+| Breadcrumbs | the page path, mirrored in RTL |
+| Banner area | a fixed place for notices: limits exceeded, subscription ended, email unverified, maintenance |
 
 ---
 
 ## 5. Dashboard
 
-| المنطقة | المحتوى |
-|---------|---------|
-| رأس | ترحيب بالاسم، فلتر الفترة (اليوم/٧/٣٠/٩٠/مخصص) + القسم + الوكيل |
-| KPI | ٩ كروت: Total، Open، In Progress، Pending، Resolved، Overdue، Avg First Response، Avg Resolution، CSAT — كل كارت فيه قيمة + اتجاه (▲▼) + مقارنة بالفترة السابقة |
-| رسوم | Tickets Over Time (خطي)، by Status (دائري/حلقي)، by Priority (أعمدة)، by Department (أعمدة أفقية) |
-| لوحات | Agent Performance (جدول مختصر)، SLA Compliance (مقياس)، CSAT (مدرج) |
-| قائمة | آخر التذاكر النشطة (٥ صفوف) + "الأقرب لتجاوز SLA" |
+| Area | Content |
+|------|---------|
+| Header | a greeting by name, a period filter (today, 7, 30, 90, custom) plus department and agent |
+| KPIs | nine cards: total, open, in progress, pending, resolved, overdue, average first response, average resolution, CSAT — each card with a value, a trend (up or down) and a comparison with the previous period |
+| Charts | tickets over time (line), by status (pie or donut), by priority (bars), by department (horizontal bars) |
+| Panels | agent performance (a compact table), SLA compliance (a gauge), CSAT (a bar chart) |
+| List | the latest active tickets (five rows) plus "closest to breaching SLA" |
 
-**الصلاحيات:** `reports.view` يشوف الكل، `reports.view.own` يشوف مؤشراته فقط مع رسوم شخصية. البيانات كلها من قاعدة البيانات (PROC-06).
+**Permissions:** `reports.view` sees everything; `reports.view.own` sees only their own metrics with
+personal charts. All the data comes from the database (PROC-06).
 
-**الحالات:** فاضي (شركة جديدة) = EmptyState بيشرح الخطوة الأولى (أضف قسم → أضف عميل → أنشئ تذكرة). تحميل = Skeleton بنفس الشكل. خطأ = ErrorState + إعادة محاولة.
+**States:** empty (a new company) is an EmptyState explaining the first step (add a department, add a
+customer, create a ticket). Loading is a skeleton with the same shape. Error is an ErrorState plus
+retry.
 
 ---
 
-## 6. التذاكر
+## 6. Tickets
 
-### 6.1 قائمة التذاكر `/app/tickets`
+### 6.1 The ticket list `/app/tickets`
 
-| المنطقة | التفاصيل |
-|---------|-----------|
-| شريط علوي | بحث، فلتر سريع (حالة/أولوية/قسم/وكيل/SLA)، "فلاتر متقدمة"، "محفوظاتي"، زر "تذكرة جديدة" |
-| جدول | رقم، موضوع، عميل، قسم، وكيل، أولوية، حالة، SLA (شريط + وقت متبقي)، آخر تحديث |
-| إجراءات الصف | فتح، تعيين لنفسي، تغيير حالة سريع، قائمة (…) |
-| جماعي | تحديد متعدد → شريط إجراءات (تعيين، حالة، أولوية، قسم، تصدير) |
-| أعمدة | إظهار/إخفاء + إعادة ضبط |
-| تصدير | CSV (Job لو كبير) |
-| الجوال | كروت: رقم + موضوع + حالة + SLA + آخر تحديث |
+| Area | Detail |
+|------|--------|
+| Top bar | search, a quick filter (state, priority, department, agent, SLA), "advanced filters", "my saved filters", a "new ticket" button |
+| Table | number, subject, customer, department, agent, priority, state, SLA (a bar plus the remaining time), last update |
+| Row actions | open, assign to me, a quick state change, a (…) menu |
+| Bulk | multi-select then an action bar (assign, state, priority, department, export) |
+| Columns | show and hide plus reset |
+| Export | CSV (a job when large) |
+| Mobile | cards: number, subject, state, SLA, last update |
 
-**الحالات:** فاضي (مفيش تذاكر) ≠ فاضي بسبب فلتر (رسالة "لا نتائج للفلاتر الحالية" + زر مسح). تحميل: Skeleton صفوف. خطأ: رسالة + إعادة محاولة. بلا صلاحية: صفحة 403.
+**States:** empty (no tickets at all) is not the same as empty because of a filter ("no results for the
+current filters" plus a clear button). Loading: row skeletons. Error: a message plus retry. No
+permission: the 403 page.
 
-### 6.2 إنشاء تذكرة `/app/tickets/new`
+### 6.2 Creating a ticket `/app/tickets/new`
 
-حقول: الموضوع، الوصف (RichText)، العميل (Select ببحث + إنشاء سريع)، القسم، التصنيف، الأولوية، مرفقات.
-- العميل إجباري، والقسم افتراضيًا قسم المستخدم.
-- رفع الملفات مع تقدم وحد للحجم.
-- زر "إنشاء" + "إنشاء وإضافة رد".
-- على الموبايل: خطوات (بيانات → تفاصيل → مرفقات) أو فورم واحد طويل، والقرار: فورم واحد بلا خطوات (أسرع).
+Fields: subject, description (rich text), customer (a searchable select with quick create), department,
+category, priority, attachments.
+- The customer is mandatory, and the department defaults to the user's own department.
+- File upload with progress and a size limit.
+- A "create" button plus a "create and add a reply" button.
+- On mobile: steps (details, more details, attachments) or one long form; the decision is one form with
+  no steps (faster).
 
-### 6.3 صفحة التذكرة `/app/tickets/:id`
+### 6.3 The ticket page `/app/tickets/:id`
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│ Header: #ACME-1042 · الموضوع · [حالة] [أولوية] [SLA: ٢س ١٥د] │
-├───────────────────────────────────┬──────────────────────────┤
-│ Thread (رسائل + ملاحظات داخلية)    │ Sidebar                  │
-│  - فاصل "ملاحظة داخلية" بلون مميز  │ العميل (كارت مختصر)      │
-│  - مرفقات تحت كل رسالة            │ الوكيل / القسم / التصنيف  │
-│  - محرر رد (عام / داخلي)          │ الأولوية / الحالة / الاستحقاق│
-│  - مرفقات الرد                    │ إجراءات سريعة            │
-├───────────────────────────────────┴──────────────────────────┤
-│ Tabs: المحادثة | النشاط | المرفقات | SLA                      │
-└──────────────────────────────────────────────────────────────┘
++--------------------------------------------------------------+
+| Header: #ACME-1042 . subject . [state] [priority] [SLA 2h15m] |
++-----------------------------------+--------------------------+
+| Thread (messages and internal      | Sidebar                  |
+|  notes)                            | Customer (compact card)  |
+|  - an "internal note" divider in   | Agent / department / cat. |
+|    a distinct colour               | Priority / state / due    |
+|  - attachments under each message  | Quick actions            |
+|  - a reply editor (public/internal)|                          |
+|  - attachments on the reply        |                          |
++-----------------------------------+--------------------------+
+| Tabs: conversation | activity | attachments | SLA            |
++--------------------------------------------------------------+
 ```
 
-- **الملاحظة الداخلية** خلفية صفراء خفيفة + أيقونة قفل + شارة "داخلي"، ومستحيل تظهر في أي عرض للعميل.
-- **SLA** شريط تقدم بلون دلالي (أخضر/عنبري/أحمر) + الوقت المتبقي + توقيت الاستحقاق.
-- **النشاط** خط زمني: مين عمل إيه وامتى (وقت نسبي + مطلق عند المرور).
-- **إجراءات** Assign to me، تعيين، نقل قسم، أولوية، حالة، حل، إغلاق، إعادة فتح — كلها حسب الصلاحية والانتقالات المسموحة فقط.
-- **المحرر** تبويبان: "رد للعميل" و"ملاحظة داخلية"، مع تحذير واضح قبل إرسال رد (مش داخلي).
-- **الجوال:** Thread كامل العرض، والإجراءات في شريط سفلي ثابت + Drawer للتفاصيل.
+- **An internal note** has a light yellow background, a lock icon and an "internal" badge, and can
+  never appear in any customer-facing view.
+- **SLA** is a progress bar in a semantic colour (green, amber, red) plus the remaining time and the
+  due time.
+- **Activity** is a timeline: who did what and when (a relative time, absolute on hover).
+- **Actions** assign to me, assign, transfer department, priority, state, resolve, close, reopen — only
+  those allowed by the permission and the allowed transitions.
+- **The editor** has two tabs: "reply to the customer" and "internal note", with a clear warning before
+  sending a public reply.
+- **Mobile:** the thread at full width, with actions in a fixed bottom bar plus a drawer for the
+  details.
 
-**الحالات:** تذكرة مغلقة (محرر معطّل + زر إعادة فتح)، تذكرة محلولة (بانر "بانتظار تأكيد العميل")، تعديل متزامن (409 → رسالة "حدّث الصفحة، حد عدّل التذكرة").
-
----
-
-## 7. العملاء
-
-| الصفحة | المسار | المحتوى | الإجراءات |
-|--------|--------|---------|-----------|
-| قائمة العملاء | `/app/customers` | جدول: صورة، اسم، بريد، هاتف، نوع، حالة، عدد التذاكر، تاريخ الإضافة + بحث وفلاتر + تصدير | إنشاء، فتح، تعطيل، تصدير |
-| ملف العميل | `/app/customers/:id` | رأس: صورة + اسم + بريد + هاتف + حالة + أزرار (تعديل، تذكرة جديدة، محادثة). تابات: Overview (ملخص + مؤشرات)، Tickets، Conversations، Activity، Internal Notes | إضافة ملاحظة، تعديل، تعطيل |
-| إنشاء عميل | Drawer أو صفحة | الاسم، البريد، الهاتف، الشركة، النوع، الحالة | حفظ / حفظ وإنشاء تذكرة |
-
-**تفاصيل:** الملاحظات الداخلية في تاب مستقل بعلامة واضحة إنها داخلية. الهاتف والبريد LTR دائمًا. العميل اللي ليه ٥٠ تذكرة ما بيكسرش الصفحة (Pagination داخل التاب).
+**States:** a closed ticket (a disabled editor plus a reopen button), a resolved ticket (a banner saying
+"waiting for the customer to confirm"), a concurrent edit (409 becomes "refresh the page, someone edited
+this ticket").
 
 ---
 
-## 8. المستخدمون والأقسام والأدوار
+## 7. Customers
 
-| الصفحة | المسار | المحتوى | الإجراءات |
-|--------|--------|---------|-----------|
-| المستخدمون | `/app/users` | جدول: صورة، اسم، بريد، دور، قسم، حالة، آخر دخول، تاريخ الإنشاء | دعوة، إضافة، تعديل، تعطيل/تفعيل، تغيير دور، تعيين قسم، عرض نشاط |
-| دعوة مستخدم | Dialog | بريد، دور، قسم (اختياري)، رسالة اختيارية | إرسال، إلغاء، إعادة إرسال |
-| الأقسام | `/app/departments` | كروت أو جدول: اسم، وصف، مدير، عدد الأعضاء، عدد التذاكر النشطة، حالة | إنشاء، تعديل، تفعيل/تعطيل، إدارة الأعضاء |
-| تفاصيل قسم | `/app/departments/:id` | أعضاء + تذاكر القسم + إعدادات | إضافة/إزالة عضو، تعيين مدير |
-| الأدوار | `/app/roles` | قائمة الأدوار مع عدد الصلاحيات وعدد المستخدمين | إنشاء دور، تعديل، حذف/تعطيل |
-| مصفوفة الصلاحيات | `/app/roles/:id` | جدول: موارد × إجراءات، تبديل لكل خلية، تجميع بالموارد، بحث، "تحديد الكل للمورد" | حفظ، إعادة ضبط، مقارنة بدور آخر |
+| Page | Route | Content | Actions |
+|------|-------|---------|---------|
+| Customer list | `/app/customers` | table: avatar, name, email, phone, type, state, ticket count, date added, plus search, filters and export | create, open, deactivate, export |
+| Customer profile | `/app/customers/:id` | header: avatar, name, email, phone, state and buttons (edit, new ticket, conversation). Tabs: overview (a summary plus metrics), tickets, conversations, activity, internal notes | add a note, edit, deactivate |
+| Create a customer | a drawer or a page | name, email, phone, company, type, state | save, or save and create a ticket |
 
-**قواعد الواجهة:** تعطيل آخر مالك = الزر معطّل مع Tooltip يشرح السبب (مش خطأ بعد الضغط). تغيير دور بيطلب تأكيد. تعديل صلاحيات دور مستخدم بيعرض تحذير "التغيير يسري فورًا على N مستخدم".
+**Detail:** internal notes live in their own tab with a clear marker that they are internal. Phone and
+email are always LTR. A customer with 50 tickets does not break the page (pagination inside the tab).
 
 ---
 
-## 9. المحادثات
+## 8. Users, departments and roles
 
-`/app/conversations` — تخطيط ثلاثة أعمدة على الديسكتوب:
+| Page | Route | Content | Actions |
+|------|-------|---------|---------|
+| Users | `/app/users` | table: avatar, name, email, role, department, state, last sign-in, date created | invite, add, edit, deactivate or reactivate, change role, assign a department, view activity |
+| Invite a user | dialog | email, role, department (optional), an optional message | send, cancel, resend |
+| Departments | `/app/departments` | cards or a table: name, description, manager, member count, open ticket count, state | create, edit, activate or deactivate, manage members |
+| Department detail | `/app/departments/:id` | members, the department's tickets, settings | add or remove a member, assign a manager |
+| Roles | `/app/roles` | the role list with the permission count and the user count | create a role, edit, delete or deactivate |
+| The permission matrix | `/app/roles/:id` | a table of resources by actions, a toggle per cell, grouping by resource, search, "select all for a resource" | save, reset, compare with another role |
 
-| العمود | المحتوى |
+**Interface rules:** deactivating the last owner means the button is disabled with a tooltip explaining
+why (not an error after clicking). Changing a role asks for confirmation. Editing a role's permissions
+shows a warning that "the change applies immediately to N users".
+
+---
+
+## 9. Conversations
+
+`/app/conversations` — a three-column layout on desktop:
+
+| Column | Content |
 |--------|---------|
-| قائمة المحادثات | بحث، فلتر (مفتوحة/مغلقة/غير مقروءة)، كل عنصر: اسم، آخر رسالة، وقت، عدّاد غير مقروء |
-| المحادثة | رأس (اسم العميل، حالة، إجراءات)، رسائل (فقاعات، وقت، حالة قراءة)، مؤشر كتابة، محرر مع مرفقات |
-| تفاصيل | العميل، التذكرة المرتبطة، الوكيل، الملاحظات |
+| The conversation list | search, a filter (open, closed, unread), each item with a name, the last message, a time and an unread counter |
+| The conversation | a header (customer name, state, actions), messages (bubbles, times, read state), a typing indicator, an editor with attachments |
+| Details | the customer, the linked ticket, the agent, the notes |
 
-**الجوال:** قائمة فقط، وبالضغط تفتح المحادثة كصفحة كاملة مع زر رجوع.
-**الحالات:** بلا اتصال (بانر "انقطع الاتصال… جاري إعادة المحاولة")، رسالة فاشلة (علامة + إعادة إرسال)، محادثة مغلقة (محرر معطّل).
+**Mobile:** the list only, and tapping opens the conversation as a full page with a back button.
+**States:** offline (a banner saying the connection dropped and retrying), a failed message (a marker
+plus resend), a closed conversation (a disabled editor).
 
 ---
 
-## 10. قاعدة المعرفة
+## 10. Knowledge base
 
-| الصفحة | المسار | المحتوى |
-|--------|--------|---------|
-| الرئيسية | `/app/knowledge` | تصنيفات ككروت + مقالات حديثة + بحث |
-| إدارة المقالات | `/app/knowledge/articles` | جدول: عنوان، تصنيف، حالة لكل لغة، مؤلف، آخر تحديث |
-| محرر المقال | `/app/knowledge/articles/:id/edit` | تبويب لكل لغة (عربي/إنجليزي) — عنوان، ملخص، محتوى غني، slug، تصنيف، وسوم، صورة غلاف، حالة لكل لغة، معاينة |
-| التصنيفات | `/app/knowledge/categories` | شجرة تصنيفات (أب/ابن) |
-| عرض المقال (بوابة) | `/portal/help/:slug` | محتوى + "هل أفادك؟" + مقالات ذات صلة |
+| Page | Route | Content |
+|------|-------|---------|
+| Home | `/app/knowledge` | categories as cards, recent articles, search |
+| Article management | `/app/knowledge/articles` | table: title, category, state per language, author, last updated |
+| The article editor | `/app/knowledge/articles/:id/edit` | one tab per language (Arabic, English): title, summary, rich content, slug, category, tags, cover image, state per language, preview |
+| Categories | `/app/knowledge/categories` | a category tree (parent and child) |
+| Article view (portal) | `/portal/help/:slug` | the content plus "was this helpful?" plus related articles |
 
-**قاعدة أساسية في الواجهة:** كل لغة لها حالة نشر مستقلة تظهر كشارة على التبويب، عشان ما يحصلش لبس بين "مترجم" و"منشور".
+**A core interface rule:** each language has an independent publication state shown as a badge on the
+tab, so "translated" is never confused with "published".
 
 ---
 
 ## 11. SLA
 
-| الصفحة | المسار | المحتوى |
-|--------|--------|---------|
-| السياسات | `/app/sla` | جدول: اسم، أولوية، أول رد، حل، الحالة، افتراضية؟ |
-| محرر سياسة | `/app/sla/:id` | الاسم، الأولوية، أهداف بالدقائق (مع تحويل لعرض مقروء "ساعة و٣٠ دقيقة")، إيقاف عند Pending، تقويم العمل (٧ أيام، كل يوم فتح/إغلاق)، الإجازات (قائمة تواريخ)، المنطقة الزمنية |
-| التجاوزات | `/app/sla/breaches` | جدول التجاوزات بفلتر (نوع، فترة، قسم، وكيل) |
+| Page | Route | Content |
+|------|-------|---------|
+| Policies | `/app/sla` | table: name, priority, first response, resolution, state, default? |
+| Policy editor | `/app/sla/:id` | name, priority, targets in minutes (with a readable rendering such as "1 hour 30 minutes"), pause on pending, the working calendar (seven days, open and close per day), holidays (a list of dates), time zone |
+| Breaches | `/app/sla/breaches` | the breach table with filters (type, period, department, agent) |
 
-**تفاصيل:** تقويم العمل بشكل شبكة أسبوعية بأزرار فتح/إغلاق لكل يوم، وحقول وقت تظهر فقط في الأيام المفتوحة. الإجازات كقائمة مع منتقي تاريخ. عند الحفظ: تحذير إن التغيير يعيد حساب التذاكر المفتوحة.
-
----
-
-## 12. التقارير
-
-| الصفحة | المسار | المحتوى |
-|--------|--------|---------|
-| نظرة عامة | `/app/reports` | نفس مؤشرات الـDashboard بفلاتر أوسع |
-| تقرير التذاكر | `/app/reports/tickets` | جدول مفصّل + تصدير |
-| أداء الوكلاء | `/app/reports/agents` | جدول: وكيل، مُعيَّن، محلول، متوسط أول رد، متوسط حل، التزام SLA، تقييم |
-| التزام SLA | `/app/reports/sla` | نسب الالتزام لكل أولوية وقسم، والتجاوزات |
-| العملاء | `/app/reports/customers` | عملاء نشطون، تذاكر لكل عميل، متوسط الرضا |
-| الأقسام | `/app/reports/departments` | توزيع التذاكر والأداء |
-
-**التصدير:** زر واحد يفتح قائمة (CSV/XLSX/PDF) → طلب Job → إشعار عند الجاهزية + رابط في "تصديراتي" صالح ٣٠ يومًا.
+**Detail:** the working calendar is a weekly grid with open and close toggles per day, and time fields
+that appear only on open days. Holidays are a list with a date picker. On save: a warning that the
+change recalculates the open tickets.
 
 ---
 
-## 13. الإعدادات
+## 12. Reports
 
-| التاب | المسار | المحتوى |
-|-------|--------|---------|
-| الملف الشخصي | `/app/settings/profile` | الاسم، الصورة، البريد، الهاتف، اللغة، الثيم، المنطقة الزمنية |
-| الأمان | `/app/settings/security` | تغيير كلمة المرور، الجلسات النشطة (جهاز، IP، آخر استخدام) + إلغاء، سجل الدخول |
-| الإشعارات | `/app/settings/notifications` | جدول: حدث × (داخلي/بريد)، تبديلات، "إشعارات الأمان لا يمكن إيقافها" |
-| الشركة | `/app/settings/organization` | اسم، شعار، وصف، بريد، هاتف، موقع، عنوان، لغة افتراضية، منطقة زمنية، ساعات العمل، بادئة رقم التذكرة |
-| الاشتراك | `/app/settings/billing` | الخطة الحالية، الاستهلاك بأشرطة تقدم، ترقية/تخفيض/إلغاء، الفواتير |
+| Page | Route | Content |
+|------|-------|---------|
+| Overview | `/app/reports` | the same metrics as the dashboard with wider filters |
+| Ticket report | `/app/reports/tickets` | a detailed table plus export |
+| Agent performance | `/app/reports/agents` | table: agent, assigned, resolved, average first response, average resolution, SLA compliance, rating |
+| SLA compliance | `/app/reports/sla` | compliance percentages per priority and department, plus the breaches |
+| Customers | `/app/reports/customers` | active customers, tickets per customer, average satisfaction |
+| Departments | `/app/reports/departments` | the distribution of tickets and performance |
 
-**تفاصيل:** صفحة الإعدادات تابات أفقية على الديسكتوب، وقائمة على الموبايل. تعديل الشعار فيه معاينة فورية. أي تغيير في اللغة أو الثيم بيسري فورًا بدون حفظ منفصل.
-
----
-
-## 14. الفوترة (داخل الشركة)
-
-| الصفحة | المسار | المحتوى |
-|--------|--------|---------|
-| الخطط | `/app/settings/billing/plans` | ٤ كروت + مقارنة + "الخطة الحالية" |
-| الاشتراك | `/app/settings/billing` | الحالة، الفترة، التجديد، الاستهلاك مقابل الحدود |
-| الفواتير | `/app/settings/billing/invoices` | جدول + تنزيل PDF |
-| الدفع (محاكاة) | Dialog | شاشة محاكاة واضحة مكتوب عليها "بيئة تجريبية — لا يتم تحصيل مبالغ" |
+**Export:** one button opens a menu (CSV/XLSX/PDF) then requests a job, then a notification when it is
+ready plus a link in "my exports" valid for 30 days.
 
 ---
 
-## 15. التدقيق
+## 13. Settings
 
-`/app/settings/audit` — جدول: الوقت، المستخدم، العملية، الكيان، التفاصيل. فلاتر: نوع العملية، المستخدم، الفترة، الكيان. عند فتح صف: Drawer يعرض `before/after` كفرق (diff) بلونين. التصدير متاح. مفيش أي إجراء تعديل أو حذف.
+| Tab | Route | Content |
+|-----|-------|---------|
+| Profile | `/app/settings/profile` | name, avatar, email, phone, language, theme, time zone |
+| Security | `/app/settings/security` | change the password, active sessions (device, IP, last used) with revoke, sign-in history |
+| Notifications | `/app/settings/notifications` | a table of events by channel (in-app, email), toggles, and "security notifications cannot be turned off" |
+| Organization | `/app/settings/organization` | name, logo, description, email, phone, website, address, default language, time zone, working hours, ticket number prefix |
+| Subscription | `/app/settings/billing` | the current plan, usage as progress bars, upgrade, downgrade or cancel, invoices |
 
----
-
-## 16. لوحة المنصة (Super Admin)
-
-| الصفحة | المسار | المحتوى |
-|--------|--------|---------|
-| Dashboard | `/admin-platform` | الشركات (كل/نشطة/موقوفة)، المستخدمون، الاشتراكات النشطة/التجريبية، MRR (موسوم "تقديري — محاكاة")، نشاط المنصة |
-| الشركات | `/admin-platform/organizations` | جدول + بحث + فلتر حالة + فتح التفاصيل |
-| تفاصيل شركة | `/admin-platform/organizations/:id` | البيانات، الاشتراك، الاستهلاك، الأعضاء، النشاط، إيقاف/إعادة تفعيل |
-| الخطط | `/admin-platform/plans` | إنشاء/تعديل، الحدود، الميزات، تفعيل/تعطيل |
-| الإعدادات | `/admin-platform/settings` | عام، بريد، لغة افتراضية، ثيم افتراضي، سياسات أمان، وضع الصيانة |
-| التدقيق | `/admin-platform/audit` | كل عمليات المنصة |
-
-**قاعدة:** لوحة المنصة بتصميم مختلف بصريًا (شريط جانبي غامق داكن مع تمييز لوني) عشان ما يحصلش لبس بينها وبين مساحة الشركة.
+**Detail:** the settings page uses horizontal tabs on desktop and a list on mobile. The logo edit has a
+live preview. Any change to the language or theme applies immediately with no separate save.
 
 ---
 
-## 17. بوابة العميل
+## 14. Billing (inside the company)
 
-| الصفحة | المسار | المحتوى |
-|--------|--------|---------|
-| الرئيسية | `/portal` | ترحيب، تذاكري المفتوحة، زر تذكرة جديدة، مقالات مقترحة |
-| تذاكري | `/portal/tickets` | قائمة بسيطة: رقم، موضوع، حالة، آخر تحديث |
-| تفاصيل تذكرة | `/portal/tickets/:id` | المحادثة العامة فقط، الرد، المرفقات، حالة SLA مبسطة، زر تقييم عند الحل |
-| تذكرة جديدة | `/portal/tickets/new` | موضوع، وصف، قسم (اختياري)، مرفقات |
-| المحادثة | `/portal/chat` | محادثة مباشرة مع الفريق |
-| مركز المساعدة | `/portal/help` | تصنيفات + بحث + مقالات |
-| تقييم | `/portal/rate/:token` | ٥ نجوم + تعليق اختياري + شكر |
-| ملفي | `/portal/profile` | الاسم، البريد، الهاتف، كلمة المرور |
-
-**قواعد صارمة:** البوابة ما تعرضش أي ملاحظة داخلية، ولا أي بيانات عن عملاء آخرين، ولا أي معلومة عن الفريق غير الاسم الظاهر. الـSLA معروض بشكل مبسط ("الرد المتوقع خلال ساعة") مش بتفاصيل داخلية.
+| Page | Route | Content |
+|------|-------|---------|
+| Plans | `/app/settings/billing/plans` | four cards plus a comparison plus "current plan" |
+| Subscription | `/app/settings/billing` | state, period, renewal, usage against the limits |
+| Invoices | `/app/settings/billing/invoices` | a table plus PDF download |
+| Payment (simulated) | a dialog | a clearly labelled simulation screen reading "test environment, no money is collected" |
 
 ---
 
-## 18. الحالات العامة (تُبنى مرة واحدة)
+## 15. Audit
 
-| الحالة | الشكل | أين |
-|--------|-------|-----|
-| فاضي | أيقونة + عنوان + وصف + إجراء أساسي | كل القوائم والتابات |
-| تحميل | Skeleton مطابق للشكل النهائي | كل القوائم والكروت |
-| خطأ | رسالة مفهومة + `requestId` + إعادة محاولة | كل الطلبات |
-| بلا صلاحية | صفحة 403 برسالة + زر رجوع | كل المسارات |
-| غير موجود | 404 داخل التطبيق | التفاصيل |
-| بلا اتصال | بانر أعلى + إعادة محاولة تلقائية | المحادثات والجداول الحية |
-| تجاوز حد الخطة | بانر + تعطيل أزرار الإنشاء + رابط ترقية | عند ١٠٠٪ |
-| اشتراك منتهي | بانر ثابت + وضع قراءة فقط | كل التطبيق |
+`/app/settings/audit` — a table: time, user, operation, entity, details. Filters: action type, user,
+period, entity. Opening a row shows a drawer with `before` and `after` as a diff in two colours. Export
+is available. There is no edit or delete action at all.
 
 ---
 
-## 19. الموبايل — قواعد ملموسة
+## 16. The platform area (Super Admin)
 
-- التنقل: Sidebar يتحول Drawer، ويفتح بزر واحد، ويقفل بالضغط خارجه.
-- الجداول: كروت، أو تمرير أفقي مع عمود أول مثبت.
-- الفورم: عمود واحد، أزرار بحجم كامل العرض، ولوحة مفاتيح مناسبة لكل حقل (`tel`, `email`, `numeric`).
-- التفاصيل: أقسام قابلة للطي، والإجراءات في شريط سفلي ثابت (Safe Area).
-- المحادثات: صفحة واحدة في كل مرة.
-- ممنوع أي تمرير أفقي على مستوى الصفحة (UI-17).
-- أهداف اللمس ≥ 44px، والمسافة بين الأزرار المتجاورة ≥ 8px.
+| Page | Route | Content |
+|------|-------|---------|
+| Dashboard | `/admin-platform` | companies (all, active, suspended), users, active and trial subscriptions, MRR (labelled "estimated, simulated"), platform activity |
+| Organizations | `/admin-platform/organizations` | a table plus search, a state filter, and opening the detail |
+| Organization detail | `/admin-platform/organizations/:id` | the record, the subscription, usage, members, activity, suspend and reactivate |
+| Plans | `/admin-platform/plans` | create and edit, limits, features, activate or deactivate |
+| Settings | `/admin-platform/settings` | general, mail, default language, default theme, security policies, maintenance mode |
+| Audit | `/admin-platform/audit` | every platform operation |
+
+**Note on the design:** this document originally asked for the platform area to look visually different
+(a dark sidebar with a colour distinction) so it could not be confused with the company workspace. The
+implemented screens use the same design system as the rest of the product, on the project owner's
+instruction that the platform screens keep the existing visual identity and are not redesigned.
 
 ---
 
-## 20. قائمة الصفحات (الإجمالي)
+## 17. The customer portal
 
-| المجموعة | العدد |
-|----------|-------|
-| عامة | ٧ |
-| مصادقة | ٧ |
-| تطبيق الشركة | ٢٥ |
-| بوابة العميل | ٨ |
-| لوحة المنصة | ٦ |
-| **الإجمالي** | **٥٣ صفحة** (بعضها تابات داخل صفحة واحدة) |
+| Page | Route | Content |
+|------|-------|---------|
+| Home | `/portal` | a greeting, my open tickets, a new ticket button, suggested articles |
+| My tickets | `/portal/tickets` | a simple list: number, subject, state, last update |
+| Ticket detail | `/portal/tickets/:id` | public messages only, reply, attachments, a simplified SLA state, a rating button on resolution |
+| New ticket | `/portal/tickets/new` | subject, description, department (optional), attachments |
+| Chat | `/portal/chat` | a live conversation with the team |
+| Help centre | `/portal/help` | categories, search, articles |
+| Rating | `/portal/rate/:token` | five stars plus an optional comment plus thanks |
+| My profile | `/portal/profile` | name, email, phone, password |
+
+**Strict rules:** the portal shows no internal note, no data about other customers, and nothing about
+the team beyond the displayed name. The SLA is shown simply ("expected reply within an hour") rather
+than with internal detail.
+
+---
+
+## 18. Global states (built once)
+
+| State | Shape | Where |
+|-------|-------|-------|
+| Empty | an icon plus a title plus a description plus a primary action | every list and tab |
+| Loading | a skeleton shaped like the final content | every list and card |
+| Error | an understandable message plus `requestId` plus retry | every request |
+| No permission | a 403 page with a message and a back button | every route |
+| Not found | a 404 inside the application | detail pages |
+| Offline | a banner at the top plus automatic retry | conversations and live tables |
+| Plan limit reached | a banner plus disabled create buttons plus an upgrade link | at 100% |
+| Subscription ended | a permanent banner plus read-only mode | the whole application |
+
+---
+
+## 19. Mobile — concrete rules
+
+- Navigation: the sidebar becomes a drawer, opened with one button, closed by tapping outside it.
+- Tables: cards, or horizontal scrolling with the first column pinned.
+- Forms: one column, full-width buttons, and the right keyboard per field (`tel`, `email`, `numeric`).
+- Detail pages: collapsible sections, with actions in a fixed bottom bar (safe area).
+- Conversations: one page at a time.
+- No page-level horizontal scrolling, ever (UI-17).
+- Touch targets at least 44px, with at least 8px between adjacent buttons.
+
+---
+
+## 20. The page count
+
+| Group | Count |
+|-------|-------|
+| Public | 7 |
+| Authentication | 7 |
+| Company application | 25 |
+| Customer portal | 8 |
+| Platform area | 6 |
+| **Total** | **53 pages** (some are tabs inside one page) |
