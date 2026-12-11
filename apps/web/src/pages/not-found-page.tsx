@@ -13,7 +13,7 @@ export function NotFoundPage(): React.ReactElement {
       <EmptyState
         icon={<Compass className="size-5" aria-hidden="true" />}
         title="404"
-        body={t('dashboard.noData')}
+        body={t('notFound.body')}
         action={
           <Button variant="secondary" onClick={() => navigate('/')}>
             {t('actions.backToDashboard')}

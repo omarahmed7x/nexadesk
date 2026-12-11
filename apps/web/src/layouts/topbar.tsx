@@ -51,7 +51,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }): React.ReactE
         {query.trim() && (
           <div className="absolute top-[calc(100%+4px)] z-20 w-full rounded-lg border border-subtle bg-elevated p-1 shadow-lg">
             {results.length === 0 ? (
-              <p className="px-2.5 py-2 text-sm text-ink-muted">{t('dashboard.noData')}</p>
+              <p className="px-2.5 py-2 text-sm text-ink-muted">{t('search.noResults')}</p>
             ) : (
               results.map((item) => (
                 <button

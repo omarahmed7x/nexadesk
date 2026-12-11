@@ -32,6 +32,7 @@
     "tags_changed": "Updated the tags",
     "priority_changed": "Changed the priority",
     "attachment_added": "Added an attachment",
-    "resolved": "Resolved the ticket"
+    "resolved": "Resolved the ticket",
+    "unassigned": "Unassigned the ticket"
   }
 }

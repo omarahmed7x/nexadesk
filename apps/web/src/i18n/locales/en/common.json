@@ -72,5 +72,11 @@
   },
   "footer": {
     "version": "Version {{version}}"
+  },
+  "notFound": {
+    "body": "The page you're looking for doesn't exist. It may have been removed, or the address is wrong."
+  },
+  "search": {
+    "noResults": "No matching results"
   }
 }

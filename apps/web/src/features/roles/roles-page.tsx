@@ -89,7 +89,7 @@ export function RolesPage(): React.ReactElement {
               {(roles.data ?? []).map((role) => (
                 <li key={role.id} className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-ink">{role.name}</span>
+                    <span className="text-sm font-medium text-ink">{t(`roleNames.${role.key}`, role.name)}</span>
                     <Badge tone={role.isSystem ? 'info' : 'neutral'}>{role.isSystem ? t('system') : t('custom')}</Badge>
                     <Badge tone="neutral">{t('members', { count: role.memberCount })}</Badge>
                     <Badge tone="neutral">{t('permissions', { count: role.permissionKeys.length })}</Badge>
@@ -111,7 +111,7 @@ export function RolesPage(): React.ReactElement {
 
         <Card>
           <CardHeader
-            title={selected ? selected.name : t('detail.title')}
+            title={selected ? t(`roleNames.${selected.key}`, selected.name) : t('detail.title')}
             description={selected ? t('detail.body') : t('detail.pick')}
           />
           <CardBody>
@@ -121,7 +121,7 @@ export function RolesPage(): React.ReactElement {
               <div className="flex flex-wrap gap-1.5">
                 {selected.permissionKeys.map((key) => (
                   <Badge key={key} tone="neutral">
-                    {key}
+                    {t(`permissionLabels.${key}`, key)}
                   </Badge>
                 ))}
               </div>
@@ -155,7 +155,7 @@ export function RolesPage(): React.ReactElement {
               <div className="max-h-64 space-y-2 overflow-y-auto rounded-md border border-subtle p-2">
                 {grouped.map(([resource, permissions]) => (
                   <div key={resource}>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{resource}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t(`resourceLabels.${resource}`, resource)}</p>
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       {permissions.map((permission) => (
                         <label
@@ -167,7 +167,7 @@ export function RolesPage(): React.ReactElement {
                             checked={permissionKeys.includes(permission.key)}
                             onChange={() => toggle(permission.key)}
                           />
-                          {permission.key}
+                          {t(`permissionLabels.${permission.key}`, permission.key)}
                         </label>
                       ))}
                     </div>

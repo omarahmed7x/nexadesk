@@ -32,6 +32,7 @@
     "tags_changed": "حدّث الوسوم",
     "priority_changed": "غيّر الأولوية",
     "attachment_added": "أضاف مرفق",
-    "resolved": "حل التذكرة"
+    "resolved": "حل التذكرة",
+    "unassigned": "أُزيل إسناد التذكرة"
   }
 }

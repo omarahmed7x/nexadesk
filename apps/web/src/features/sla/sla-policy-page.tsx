@@ -104,7 +104,7 @@ export function SlaPolicyPage(): React.ReactElement {
   }, [hours.data]);
 
   const describe = (caught: unknown): string => {
-    if (caught instanceof ApiError) return caught.code === 'SLA_POLICY_NOT_FOUND' ? t('errors.notFound') : caught.message;
+    if (caught instanceof ApiError) return caught.code === 'SLA_POLICY_NOT_FOUND' ? t('errors.notFound') : t('errors.unexpected');
     return t('errors.unexpected');
   };
 

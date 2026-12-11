@@ -174,7 +174,7 @@ export function TicketDetailPage(): React.ReactElement {
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
-        throw new ApiError(payload?.error?.message ?? t('errors.upload'), response.status, payload?.error?.code);
+        throw new ApiError(t('errors.upload'), response.status, payload?.error?.code);
       }
       return response.json();
     },

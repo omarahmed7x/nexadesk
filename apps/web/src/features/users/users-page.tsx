@@ -193,7 +193,7 @@ export function UsersPage(): React.ReactElement {
                           >
                             {roleOptions.map((role) => (
                               <option key={role.id} value={role.id}>
-                                {role.name}
+                                {t(`roles:roleNames.${role.key}`, role.name)}
                               </option>
                             ))}
                           </select>
@@ -266,7 +266,7 @@ export function UsersPage(): React.ReactElement {
                 >
                   {roleOptions.map((role) => (
                     <option key={role.id} value={role.id}>
-                      {role.name}
+                      {t(`roles:roleNames.${role.key}`, role.name)}
                     </option>
                   ))}
                 </select>
