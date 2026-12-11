@@ -172,6 +172,10 @@ Effective Permission(user) =
 
 **قاعدة:** صلاحيات `platform.*` ممنوعة تمامًا على أي دور داخل شركة، وصلاحيات الشركة ممنوعة على Super Admin (ADM-07).
 
+**ملاحظة تنفيذ (١١ ديسمبر ٢٠٢٦):** الكتالوج موجود في `packages/shared/src/permissions.ts`، ولسه
+مفيش دور بيمنح `platform.*` — ولا هيكون، لأن الأدوار كلها جوّه شركة. جلسة المنصة (`scope: 'platform'`)
+بتاخد الستة من `users.is_platform_admin` مباشرة، وده يتسجل في docs/07 §3.10.
+
 ---
 
 ## 3. نطاق البيانات (Data Scope)

@@ -275,6 +275,23 @@
 | GET/POST/PATCH | `/platform/plans` `/platform/plans/:id` | `platform.plans.manage` | الخطط |
 | GET/PATCH | `/platform/settings` | `platform.settings.manage` | إعدادات المنصة |
 | GET | `/platform/audit-logs` | `platform.audit.view` | تدقيق المنصة |
+**خطة مسار المنصة (١١ ديسمبر ٢٠٢٦، تصميم قبل التنفيذ):** مسارات `/platform/*` لسه مش منفذة.
+الشكل المتفق عليه مع قواعد docs/04 (T-21) وdocs/05 (§2.13):
+
+- **جلسة منفصلة:** `POST /platform/auth/login` بيمنح access token بـ`scope: 'platform'`، من غير
+  `org` ولا `mem`. صف الجلسة في `user_sessions` بيتسجل بـ`organization_id = NULL` (العمود nullable
+  أصلًا، وسياسة RLS بتقبل الصف لأن `user_id = app.user_id`). التوكن ده مرفوض على أي مسار شركة
+  (`PLATFORM_SESSION_ON_TEAM_ROUTE`)، وتوكن الشركة مرفوض على مسار المنصة — ISO-16.
+- **الصلاحيات:** `PLATFORM_PERMISSIONS` الستة بتتاح لمستخدم واحد بس شرطه `users.is_platform_admin = true`،
+  لأن أي دور جوّه شركة ممنوع عليه `platform.*` (ADM-07). كل مسار لسه بيعلن مفتاحه، فلو بقى فيه
+  مستويات إدارة بعدين التغيير سطر واحد.
+- **الوصول للبيانات:** `PlatformPrismaService` جوّه `platform-admin` module بس، وهو اللي بيملك
+  الكلاينت الخام و`withOrganization(id)` للكتابة جوه نطاق الشركة المستهدفة.
+- **التدقيق:** كل عملية كتابة (إيقاف/إعادة تفعيل) بتتسجل في سجل تدقيق الشركة المستهدفة نفسها
+  (`organization.suspended` / `organization.reactivated`) بنوع `user` والمستخدم هو مدير المنصة،
+  فالأثر بيبان للشركة وللمنصة.
+- **الواجهة:** مفيش شاشة منصة في السلايس دي؛ الشاشات محتاجة مراجعة تصميم من عمر الأول.
+
 | GET | `/portal/tickets` | `portal.tickets.view.own` | تذاكري |
 | POST | `/portal/tickets` | `portal.tickets.create` | تذكرة جديدة |
 | GET | `/portal/tickets/:id` | `portal.tickets.view.own` | التفاصيل (بدون داخلي) |
