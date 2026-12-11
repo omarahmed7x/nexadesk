@@ -1,469 +1,506 @@
-# 07 — تصميم الـAPI
+# 07 — API design
 
-**المصدر:** PART 27 (المواصفات المرجعية)، PART 26 (الطبقات)، PART 13 (Socket.IO)، PART 20 (Webhooks).
-**المرتبط:** الصلاحيات في `05-permissions.md`، القواعد في `06-business-rules.md`.
-
----
-
-## 1. الاتفاقيات
-
-| البند | القرار |
-|-------|--------|
-| المسار الأساسي | `/api/v1` |
-| النقل | JSON فقط (`application/json`)، ما عدا الرفع (`multipart/form-data`) |
-| المصادقة | كوكي `access_token` (HttpOnly) + ترويسة `X-CSRF-Token` للطلبات المعدّلة |
-| الشركة | من التوكن، وممنوع تمريرها في المسار أو الـBody |
-| التقسيم | `?page=1&pageSize=20` (حد أقصى ١٠٠) |
-| الترتيب | `?sort=-created_at,priority` (سالب = تنازلي) |
-| الفلترة | `?filter[status]=open&filter[priority]=high,critical&filter[created_at][gte]=2026-12-01` |
-| البحث | `?q=` على الموارد اللي ليها بحث |
-| الحقول | `?include=customer,assignee` لتحميل العلاقات المطلوبة فقط |
-| التوقيت | ISO 8601 بـUTC، والعرض بيتم على العميل بمنطقة المستخدم |
-| اللغة | ترويسة `Accept-Language: ar` أو `en` لرسائل الأخطاء والقوالب |
-| الأخطاء | `{ error: { code, message, details?, requestId } }` |
-| Idempotency | ترويسة `Idempotency-Key` إجبارية على مسارات الإنشاء الحساسة والمالية |
-| الحالة | 200/201/204 للنجاح، 400/401/403/404/409/422/429/500 للأخطاء |
-| التوثيق | Swagger على `/api/docs` (مقفول في الإنتاج إلا للمنصة) |
-
-**قاعدة 404 مش 403:** أي كيان مش موجود **أو** مش في نطاق المستخدم بيرجّع 404. السبب: 403 بيأكد وجود الصف، وده تسريب معلومة (T-02).
+**Source:** PART 27 (the reference specification), PART 26 (layers), PART 13 (Socket.IO), PART 20
+(webhooks).
+**Related:** permissions in `05-permissions.md`, rules in `06-business-rules.md`.
 
 ---
 
-## 2. كتالوج أكواد الأخطاء
+## 1. Conventions
 
-| الكود | HTTP | المعنى |
-|-------|------|--------|
-| `AUTH_INVALID_CREDENTIALS` | 401 | بريد أو كلمة مرور غلط |
-| `AUTH_TOKEN_EXPIRED` | 401 | التوكن منتهي |
-| `AUTH_REFRESH_REUSED` | 401 | إعادة استخدام Refresh — كل الجلسات اتلغت |
-| `AUTH_ACCOUNT_LOCKED` | 423 | الحساب مقفول مؤقتًا |
-| `AUTH_EMAIL_NOT_VERIFIED` | 403 | البريد غير محقق |
-| `TENANT_REQUIRED` | 400 | مسار شركة بلا شركة في السياق |
-| `TENANT_FORBIDDEN` | 403 | العضوية غير نشطة أو الشركة موقوفة |
-| `PERMISSION_DENIED` | 403 | الصلاحية غير موجودة |
-| `PLAN_LIMIT_REACHED` | 403 | الكتابة دي هتعدّي حد الخطة. الرد فيه `details: { kind, used, limit, plan }` — `kind` واحد من `users`/`customers`/`tickets`/`storage`. المؤسسة اللي ملهاش اشتراك نشط مش بتترفض |
-| `NOT_FOUND` | 404 | غير موجود أو خارج النطاق |
-| `VALIDATION_FAILED` | 422 | مدخلات غير صالحة + تفاصيل الحقول |
-| `TICKET_INVALID_TRANSITION` | 409 | انتقال حالة غير مسموح |
-| `TICKET_CONFLICT` | 409 | تعديل متزامن (Optimistic Lock) |
-| `DEPARTMENT_HAS_ACTIVE_TICKETS` | 409 | منع حذف قسم |
-| `LAST_OWNER_PROTECTED` | 409 | منع تعطيل آخر مالك |
-| `PLAN_LIMIT_EXCEEDED` | 402 | تجاوز حد الخطة |
-| `SUBSCRIPTION_READ_ONLY` | 402 | الاشتراك منتهي |
-| `FILE_TYPE_NOT_ALLOWED` | 422 | نوع ملف ممنوع |
-| `FILE_TOO_LARGE` | 413 | حجم زائد |
-| `FILE_NOT_READY` | 409 | الملف لسه بيتفحص |
-| `IDEMPOTENCY_CONFLICT` | 409 | نفس المفتاح بطلب مختلف |
-| `RATE_LIMITED` | 429 | تجاوز الحد |
-| `CSRF_INVALID` | 403 | توكن CSRF غير صالح |
-| `SLA_POLICY_MISSING` | 409 | أولوية بلا سياسة نشطة |
-| `INVITATION_INVALID` | 410 | دعوة منتهية/ملغاة/مستخدمة |
-| `WEBHOOK_SIGNATURE_INVALID` | 400 | توقيع Webhook غلط |
-| `INTERNAL_ERROR` | 500 | خطأ غير متوقع (بتفاصيل في اللوج فقط) |
+| Item | Decision |
+|------|----------|
+| Base path | `/api/v1` |
+| Transport | JSON only (`application/json`), except uploads (`multipart/form-data`) |
+| Authentication | an `access_token` cookie (HttpOnly) plus an `X-CSRF-Token` header on mutating requests |
+| Company | from the token; passing it in the path or the body is forbidden |
+| Pagination | `?page=1&pageSize=20` (maximum 100) |
+| Sorting | `?sort=-created_at,priority` (a minus sign means descending) |
+| Filtering | `?filter[status]=open&filter[priority]=high,critical&filter[created_at][gte]=2026-12-01` |
+| Search | `?q=` on resources that have search |
+| Fields | `?include=customer,assignee` to load only the relations asked for |
+| Time | ISO 8601 in UTC, displayed on the client in the user's time zone |
+| Language | an `Accept-Language: ar` or `en` header for error messages and templates |
+| Errors | `{ error: { code, message, details?, requestId } }` |
+| Idempotency | an `Idempotency-Key` header required on sensitive and money creation routes |
+| Status | 200/201/204 for success, 400/401/403/404/409/422/429/500 for errors |
+| Documentation | Swagger at `/api/docs` (closed in production except to a platform account) |
+
+**The 404-not-403 rule:** any entity that does not exist **or** is outside the user's scope returns
+404. The reason: 403 confirms the row exists, and that is an information leak (T-02).
 
 ---
 
-## 3. المسارات
+## 2. Error code catalogue
 
-**العمود "صلاحية":** الصلاحية المطلوبة؛ `—` = مسار عام أو مصادقة فقط.
-
-### 3.1 المصادقة
-
-| Method | Path | صلاحية | الغرض |
-|--------|------|--------|-------|
-| POST | `/auth/register` | — | تسجيل شركة + مالك (٩ خطوات في Transaction) |
-| POST | `/auth/login` | — | دخول + كوكيز |
-| POST | `/auth/logout` | مصادقة | إنهاء الجلسة |
-| POST | `/auth/refresh` | كوكي Refresh | تجديد مع Rotation |
-| POST | `/auth/forgot-password` | — | رد موحد دائمًا |
-| POST | `/auth/reset-password` | توكن | تعيين كلمة جديدة + إلغاء الجلسات |
-| POST | `/auth/verify-email` | توكن | تحقق البريد |
-| POST | `/auth/resend-verification` | مصادقة | إعادة إرسال |
-| GET | `/auth/sessions` | مصادقة | الجلسات النشطة |
-| DELETE | `/auth/sessions/:id` | مصادقة | إلغاء جلسة |
-| GET | `/auth/me` | مصادقة | المستخدم + الشركات + الصلاحيات |
-
-### 3.2 الشركة والعضوية والدعوات
-
-| Method | Path | صلاحية | الغرض |
-|--------|------|--------|-------|
-| GET | `/organizations/current` | `settings.view` | بيانات الشركة |
-| PATCH | `/organizations/current` | `settings.manage` | تعديل البيانات |
-| GET | `/organizations/current/settings` | `settings.view` | الإعدادات |
-| PATCH | `/organizations/current/settings` | `settings.manage` | تعديل الإعدادات |
-| GET | `/organizations/members` | `memberships.view` | الأعضاء |
-| POST | `/organizations/invitations` | `users.invite` | دعوة |
-| GET | `/organizations/invitations` | `users.invite` | الدعوات المعلقة |
-| POST | `/organizations/invitations/:id/resend` | `users.invite` | إعادة إرسال |
-| DELETE | `/organizations/invitations/:id` | `users.invite` | إلغاء |
-| POST | `/invitations/:token/accept` | — | قبول دعوة |
-| GET | `/organizations/usage` | `billing.view` | الاستهلاك مقابل الحدود |
-
-### 3.3 المستخدمون والأدوار
-
-| Method | Path | صلاحية | الغرض |
-|--------|------|--------|-------|
-| GET | `/users` | `users.view` | القائمة + فلاتر |
-| POST | `/users` | `users.create` | إنشاء |
-| GET | `/users/:id` | `users.view` | التفاصيل |
-| PATCH | `/users/:id` | `users.update` | تعديل |
-| PATCH | `/users/:id/status` | `users.deactivate` | تعطيل/تفعيل |
-| PATCH | `/users/:id/role` | `users.role.assign` | تغيير الدور |
-| PATCH | `/users/:id/departments` | `users.department.assign` | الأقسام |
-| GET | `/users/:id/activity` | `users.activity.view` | النشاط |
-| GET | `/roles` | `roles.view` | الأدوار |
-| POST | `/roles` | `roles.create` | دور مخصص |
-| PATCH | `/roles/:id` | `roles.update` | تعديل |
-| DELETE | `/roles/:id` | `roles.delete` | حذف/تعطيل |
-| GET | `/permissions` | `permissions.view` | كتالوج الصلاحيات |
-
-### 3.4 الأقسام والعملاء
-
-| Method | Path | صلاحية | الغرض |
-|--------|------|--------|-------|
-| GET | `/departments` | `departments.view` | القائمة |
-| POST | `/departments` | `departments.create` | إنشاء |
-| GET | `/departments/:id` | `departments.view` | التفاصيل + الأعضاء |
-| PATCH | `/departments/:id` | `departments.update` | تعديل |
-| DELETE | `/departments/:id` | `departments.delete` | تعطيل (بفحص التذاكر) |
-| POST | `/departments/:id/members` | `departments.members.manage` | إضافة عضو |
-| DELETE | `/departments/:id/members/:membershipId` | `departments.members.manage` | إزالة عضو |
-| GET | `/customers` | `customers.view` | القائمة |
-| POST | `/customers` | `customers.create` | إنشاء |
-| GET | `/customers/:id` | `customers.view` | الملف |
-| PATCH | `/customers/:id` | `customers.update` | تعديل |
-| PATCH | `/customers/:id/status` | `customers.deactivate` | تعطيل |
-| GET | `/customers/:id/tickets` | `tickets.view` | تذاكر العميل |
-| GET | `/customers/:id/conversations` | `conversations.view` | محادثاته |
-| GET | `/customers/:id/activity` | `customers.view` | النشاط |
-| GET | `/customers/:id/notes` | `customers.note.view` | الملاحظات |
-| POST | `/customers/:id/notes` | `customers.note.create` | ملاحظة |
-| GET | `/customers/export` | `customers.export` | تصدير (Job) |
-
-### 3.5 التذاكر
-
-| Method | Path | صلاحية | الغرض |
-|--------|------|--------|-------|
-| GET | `/tickets` | `tickets.view` | القائمة + فلاتر + ترتيب |
-| POST | `/tickets` | `tickets.create` | إنشاء |
-| GET | `/tickets/:id` | `tickets.view` | التفاصيل |
-| PATCH | `/tickets/:id` | `tickets.update` | تعديل (بـ`version`) |
-| PATCH | `/tickets/:id/status` | `tickets.update` | تغيير حالة (بمرور على المصفوفة) |
-| PATCH | `/tickets/:id/priority` | `tickets.update` | أولوية + إعادة SLA |
-| POST | `/tickets/:id/assign` | `tickets.assign` | تعيين |
-| POST | `/tickets/:id/assign-me` | `tickets.assign.self` | تعيين لنفسي |
-| POST | `/tickets/:id/transfer` | `tickets.transfer` | نقل قسم |
-| POST | `/tickets/:id/replies` | `tickets.reply` | رد عام |
-| POST | `/tickets/:id/internal-notes` | `tickets.note.internal` | ملاحظة داخلية |
-| GET | `/tickets/:id/messages` | `tickets.view` | الرسائل (مع فلترة داخلية) |
-| GET | `/tickets/:id/activities` | `tickets.view` | النشاط |
-| POST | `/tickets/:id/attachments` | `tickets.attachment.upload` | مرفق |
-| POST | `/tickets/:id/resolve` | `tickets.resolve` | حل |
-| POST | `/tickets/:id/close` | `tickets.close` | إغلاق |
-| POST | `/tickets/:id/reopen` | `tickets.reopen` | إعادة فتح |
-| GET | `/tickets/:id/sla` | `sla.view` | حالة SLA + المتبقي |
-| POST | `/tickets/bulk` | `tickets.bulk` | إجراء جماعي |
-| GET | `/tickets/export` | `tickets.export` | تصدير CSV |
-| GET | `/tickets/filters` | `tickets.view` | الفلاتر المحفوظة |
-| POST | `/tickets/filters` | `tickets.filters.save` | حفظ فلتر |
-| DELETE | `/tickets/filters/:id` | `tickets.filters.save` | حذف فلتر |
-
-### 3.6 المحادثات
-
-| Method | Path | صلاحية | الغرض |
-|--------|------|--------|-------|
-| GET | `/conversations` | `conversations.view` | القائمة |
-| POST | `/conversations` | `conversations.create` | بدء محادثة |
-| GET | `/conversations/:id` | `conversations.view` | التفاصيل |
-| GET | `/conversations/:id/messages` | `conversations.view` | الرسائل (Pagination) |
-| POST | `/conversations/:id/messages` | `conversations.create` | إرسال (مع `clientMessageId`) |
-| POST | `/conversations/:id/read` | `conversations.view` | تعليم كمقروء |
-| POST | `/conversations/:id/assign` | `conversations.assign` | تعيين |
-| POST | `/conversations/:id/close` | `conversations.close` | إغلاق |
-
-### 3.7 الإشعارات والإعدادات الشخصية
-
-| Method | Path | صلاحية | الغرض |
-|--------|------|--------|-------|
-| GET | `/notifications` | مصادقة | القائمة + غير المقروء |
-| GET | `/notifications/unread-count` | مصادقة | العدّاد |
-| PATCH | `/notifications/:id/read` | مصادقة | مقروء |
-| POST | `/notifications/read-all` | مصادقة | الكل مقروء |
-| DELETE | `/notifications/:id` | مصادقة | حذف |
-| GET | `/me/preferences` | مصادقة | تفضيلات الإشعارات |
-| PATCH | `/me/preferences` | مصادقة | تعديل التفضيلات |
-| PATCH | `/me/profile` | مصادقة | الاسم/الصورة/الهاتف |
-| PATCH | `/me/password` | مصادقة | كلمة المرور |
-| PATCH | `/me/locale` | مصادقة | اللغة والمنطقة الزمنية |
-
-### 3.8 SLA وقاعدة المعرفة
-
-| Method | Path | صلاحية | الغرض |
-|--------|------|--------|-------|
-| GET | `/sla/policies` | `sla.view` | السياسات |
-| POST | `/sla/policies` | `sla.manage` | إنشاء |
-| PATCH | `/sla/policies/:id` | `sla.manage` | تعديل (يعيد حساب المفتوح) |
-| DELETE | `/sla/policies/:id` | `sla.manage` | تعطيل |
-| GET/PUT | `/sla/policies/:id/business-hours` | `sla.manage` | تقويم العمل |
-| GET/POST | `/sla/policies/:id/holidays` | `sla.manage` | الإجازات |
-| DELETE | `/sla/policies/:id/holidays/:holidayId` | `sla.manage` | حذف إجازة |
-| GET | `/sla/breaches` | `sla.view` | التجاوزات ✅ منفذ |
-| POST | `/customers/:id/portal/invite` | `customers.update` | دعوة العميل لحساب بوابة حقيقي (D-10) ✅ منفذ |
-| POST | `/portal/accept` | عام | تعيين كلمة السر من لينك الدعوة، مرة واحدة ✅ منفذ |
-| POST | `/portal/login` | عام | دخول العميل، توكن بصلاحية `scope=portal` + `customer` ✅ منفذ |
-| POST | `/portal/password-reset` | عام | طلب لينك استعادة كلمة السر (نفس الرد سواء الإيميل له حساب أو لا) ✅ منفذ |
-| POST | `/portal/password-reset/confirm` | عام | تعيين كلمة سر جديدة بالتوكن، مرة واحدة، وبيبطّل الجلسات القديمة ✅ منفذ |
-| GET | `/portal/me` | جلسة بوابة | العميل والمؤسسة والصلاحيات ✅ منفذ |
-| POST | `/portal/logout` | جلسة بوابة | إنهاء الجلسة ✅ منفذ |
-| GET | `/portal/tickets` | `portal.tickets.view.own` | تذاكر العميل نفسه ✅ منفذ |
-| POST | `/portal/tickets` | `portal.tickets.create` | فتح تذكرة من البوابة ✅ منفذ |
-| GET | `/portal/tickets/:id` | `portal.tickets.view.own` | التذكرة + المحادثة العامة فقط ✅ منفذ |
-| POST | `/portal/tickets/:id/messages` | `portal.tickets.reply` | رد العميل ✅ منفذ |
-| POST | `/sla/sweep` | `tickets.update` | تشغيل المسح فورًا (نفس اللي الـWorker هيعمله) ✅ منفذ |
-| GET | `/sla/sweep/status` | `sla.view` | آخر دورة مسح بأرقامها + القفل + مكان الاستكمال + `usageCursor` و`usageOrganizations`/`usageNotices` لفحص حدود الخطط اللي بيشتغل في نفس الـpass ✅ منفذ |
-| GET | `/knowledge/articles` | `knowledge.view` | المقالات |
-| POST | `/knowledge/articles` | `knowledge.create` | إنشاء |
-| GET | `/knowledge/articles/:id` | `knowledge.view` | تفاصيل + ترجمات |
-| PATCH | `/knowledge/articles/:id` | `knowledge.update` | تعديل |
-| DELETE | `/knowledge/articles/:id` | `knowledge.delete` | حذف ناعم |
-| POST | `/knowledge/articles/:id/publish` | `knowledge.publish` | نشر لغة معينة |
-| GET/POST | `/knowledge/categories` | `knowledge.view` / `knowledge.create` | التصنيفات |
-| POST | `/knowledge/articles/:id/feedback` | `knowledge.feedback` | تقييم مقال |
-
-### 3.9 التقارير والفوترة والتدقيق والبحث والملفات
-
-| Method | Path | صلاحية | الغرض |
-|--------|------|--------|-------|
-| GET | `/reports/overview` | `reports.view` | KPI + رسوم |
-| GET | `/reports/tickets/export.csv` | `reports.export` | تقرير التذاكر كـCSV: صف `ALL` بالإجمالي ثم صف لكل يوم فيه نشاط. UTF-8 بـBOM وCRLF عشان Excel يقرا العربي صح ✅ منفذ |
-| GET | `/reports/sla/export.csv` | `reports.export` | تقرير الـSLA كـCSV: صف `ALL` بالإجمالي ثم صف لكل أولوية ✅ منفذ |
-| GET | `/reports/tickets` | `reports.view` | تقرير التذاكر |
-| GET | `/reports/agents` | `reports.view` | أداء الوكلاء |
-| GET | `/reports/sla` | `reports.view` | التزام SLA |
-| GET | `/reports/customers` | `reports.view` | تقرير العملاء |
-| GET | `/reports/departments` | `reports.view` | تقرير الأقسام |
-| POST | `/reports/exports` | `reports.export` | طلب تصدير (Job) |
-| GET | `/reports/exports/:id` | `reports.export` | حالة/رابط التصدير |
-| GET | `/billing/plans` | `billing.view` | الخطط |
-| GET | `/billing/subscription` | `billing.view` | الاشتراك الحالي |
-| POST | `/billing/subscribe` | `billing.manage` | اشتراك |
-| POST | `/billing/upgrade` | `billing.manage` | ترقية |
-| POST | `/billing/downgrade` | `billing.manage` | تخفيض |
-| POST | `/billing/cancel` | `billing.manage` | إلغاء |
-| GET | `/billing/invoices` | `billing.view` | الفواتير |
-| GET | `/billing/invoices/:id/pdf` | `billing.view` | PDF (متولّد على السيرفر بخط عربي مضمّن، بيتحفظ مرة ويتقدّم بعدها؛ اللغة من `Accept-Language`) |
-| POST | `/billing/simulate-payment` | `billing.manage` | محاكاة دفع (موضحة كمحاكاة) |
-| POST | `/webhooks/payments/:provider` | توقيع | Webhook |
-| GET | `/audit-logs` | `audit_logs.view` | السجل |
-| GET | `/audit-logs/export` | `audit_logs.view` | تصدير |
-| GET | `/search` | مصادقة | بحث شامل واعٍ بالصلاحيات |
-| POST | `/files` | `files.upload` | رفع |
-| GET | `/files/:id` | مصادقة + ملكية | بيانات وصفية |
-| GET | `/files/:id/url` | مصادقة + ملكية | رابط موقع |
-| DELETE | `/files/:id` | `files.delete` | حذف ناعم |
-| GET | `/health` `/health/live` `/health/ready` | — | فحص الصحة |
-
-### 3.10 المنصة (Super Admin) والبوابة
-
-| Method | Path | صلاحية | الغرض |
-|--------|------|--------|-------|
-| GET | `/platform/metrics` | `platform.metrics.view` | مؤشرات المنصة |
-| GET | `/platform/organizations` | `platform.organizations.view` | الشركات |
-| GET | `/platform/organizations/:id` | `platform.organizations.view` | التفاصيل + الاستهلاك |
-| POST | `/platform/organizations/:id/suspend` | `platform.organizations.manage` | إيقاف |
-| POST | `/platform/organizations/:id/reactivate` | `platform.organizations.manage` | إعادة تفعيل |
-| GET/POST/PATCH | `/platform/plans` `/platform/plans/:id` | `platform.plans.manage` | الخطط |
-| GET/PATCH | `/platform/settings` | `platform.settings.manage` | إعدادات المنصة |
-| GET | `/settings` | `settings.view` | إعدادات المؤسسة المنفذة فعلًا (`csatEnabled`) ✅ منفذ |
-| PATCH | `/settings` | `settings.manage` | تعديل إعداد مؤسسة ✅ منفذ |
-| GET | `/platform/audit-logs` | `platform.audit.view` | تدقيق المنصة |
-**مسارات المنصة (١١ ديسمبر ٢٠٢٦، منفذة):** `POST /platform/auth/login`، `GET /platform/metrics`،
-`GET /platform/organizations`، `GET /platform/organizations/:id`،
-`POST /platform/organizations/:id/suspend`، `POST /platform/organizations/:id/reactivate`،
-`GET /platform/plans`، `POST /platform/plans`، `PATCH /platform/plans/:id`،
-`GET /platform/audit-logs`، `GET /platform/audit-logs/actions`،
-`GET /platform/settings`، `PATCH /platform/settings`.
-كل مسارات الجدول فوق بقت منفذة ما عدا الشاشات. الشكل المتفق عليه مع قواعد docs/04 (T-21) وdocs/05 (§2.13):
-
-- **جلسة منفصلة:** `POST /platform/auth/login` بيمنح access token بـ`scope: 'platform'`، من غير
-  `org` ولا `mem`. صف الجلسة في `user_sessions` بيتسجل بـ`organization_id = NULL` (العمود nullable
-  أصلًا، وسياسة RLS بتقبل الصف لأن `user_id = app.user_id`). التوكن ده مرفوض على أي مسار شركة
-  (`PLATFORM_SESSION_ON_TEAM_ROUTE`)، وتوكن الشركة مرفوض على مسار المنصة — ISO-16.
-- **الصلاحيات:** `PLATFORM_PERMISSIONS` الستة بتتاح لمستخدم واحد بس شرطه `users.is_platform_admin = true`،
-  لأن أي دور جوّه شركة ممنوع عليه `platform.*` (ADM-07). كل مسار لسه بيعلن مفتاحه، فلو بقى فيه
-  مستويات إدارة بعدين التغيير سطر واحد.
-- **الوصول للبيانات:** `PlatformPrismaService` جوّه `platform-admin` module بس، وهو اللي بيملك
-  الكلاينت الخام و`withOrganization(id)` للكتابة جوه نطاق الشركة المستهدفة.
-- **التدقيق:** كل عملية كتابة (إيقاف/إعادة تفعيل) بتتسجل مرتين: في سجل تدقيق الشركة المستهدفة
-  (`organization.suspended` / `organization.reactivated`) فالأثر بيبان للشركة نفسها، وفي
-  `platform_audit_logs` مع تغييرات الخطط (`plan.created` / `plan.updated`) اللي مالهاش شركة واحدة.
-- **بيانات الاختبار والخطط الموقوفة (١١ ديسمبر ٢٠٢٦):** `GET /platform/organizations` بيرجّع
-  الشركات الحقيقية بس؛ شركات الاختبار (`organizations.is_test = true`) مستبعدة افتراضيًا وبتظهر
-  بـ`?includeTest=true` من مفتاح «إظهار مؤسسات الاختبار» في الشاشة. `GET /platform/plans` بيستبعد
-  الخطط الموقوفة افتراضيًا (`isActive = false`) وبتظهر بـ`?includeInactive=true`. أعداد الشركات في
-  شاشة الخطط ومؤشرات `/platform/metrics` بتتحسب من الشركات غير الاختبارية بس، وكل عدد جوه شركة
-  (أعضاء/عملاء/تذاكر/فواتير) بيتقرأ عبر `withOrganization` لأن جداول الشركة محمية بـRLS.
-- **عمود التغيير في سجل المنصة:** الشاشة بتترجم `before`/`after` لجملة عربية قصيرة لكل عملية
-  (إيقاف/إعادة تفعيل/خطة/إعدادات) وبتحل الحقول الكائنية (`securityPolicy`، `mailSettings`) مستوى
-  واحد بأسماء عربية للقيم اللي اتغيرت، من غير ما تطبع jsonb خام.
-- **قفل الدخول:** `POST /platform/auth/login` عليه نفس قاعدة دخول الفريق — ٥ كلمات مرور غلط تقفل
-  الحساب ١٥ دقيقة. كلمة المرور الصح من حساب مش مدير منصة بترفض من غير ما تزوّد عدّاد القفل،
-  فمستخدم عادي بيدخل غلط على مسار المنصة ما بيتقفلش حسابه في شركته.
-- **الإعدادات:** `platform_settings` صف واحد فيه `default_locale`, `default_theme`,
-  `maintenance_mode`, `maintenance_note`, `security_policy` (jsonb), `mail_settings` (jsonb),
-  `updated_by`. الحقول الـjsonb بتتدمج مش بتستبدل: طلب بيغيّر حقل واحد بيسيب الباقي. ومؤسسة جديدة
-  بتاخد `default_locale` و`default_theme` من الإعدادات وقت التسجيل (`auth.service.register`).
-- **حدود الخطة بتتقرأ لايف:** `PATCH /platform/plans/:id` بيغيّر اللي كل المؤسسات على الخطة مسموح
-  تعمله من الطلب اللي بعده، عشان كده قبل/بعد بيتسجلوا في سجل المنصة.
-- **الواجهة:** مفيش شاشة منصة في السلايس دي؛ الشاشات محتاجة مراجعة تصميم من عمر الأول.
-- **الإيقاف:** بيحوّل حالة الشركة لـ`suspended` وبيقطع كل جلساتها الحالية (`user_sessions`)،
-  فالوصول بيقف فورًا من غير ما حد يستنى انتهاء التوكن.
-- **التوكن:** جلسة المنصة من غير refresh token عن قصد (15 دقيقة وتنتهي) — مفيش شاشة لسه تحتاج دوران.
-- **الاختبارات:** `test/platform-admin.e2e-spec.ts` بيغطي الفصل بين النطاقين في الاتجاهين، القائمة
-  والتفاصيل، الإيقاف وإعادة التفعيل، والأثر في سجل تدقيق الشركة.
-- **أول مدير منصة (تشغيلي):** مفيش واجهة بتمنح الفلاج، وده مقصود — أول حساب بيتعمل بأمر واحد
-  على قاعدة البيانات: `UPDATE users SET is_platform_admin = true WHERE email = '<email>';`
-  الحساب لازم يكون بريده متأكد (`email_verified_at` مش null)، وإلا الدخول بيرجع `INVALID_CREDENTIALS`
-  زي أي بيانات غلط. في التشغيل الحقيقي: تسجّل حساب، تأكد البريد من الرابط، وبعدها تحوّله platform admin.
-  وبعد كده كل إضافة أو سحب للصلاحية بيتم بنفس الأمر المسجل، ومبيتاحش من التطبيق خالص.
-
-| GET | `/portal/tickets` | `portal.tickets.view.own` | تذاكري |
-| POST | `/portal/tickets` | `portal.tickets.create` | تذكرة جديدة |
-| GET | `/portal/tickets/:id` | `portal.tickets.view.own` | التفاصيل (بدون داخلي) |
-| POST | `/portal/tickets/:id/replies` | `portal.tickets.reply` | رد |
-| GET | `/portal/tickets/:id/rating` | `portal.tickets.view.own` | حالة التقييم: موجود/متاح/تم ✅ منفذ |
-| POST | `/portal/tickets/:id/rate` | `portal.csat.submit` | تقييم ١..٥ مع تعليق اختياري، مرة واحدة ✅ منفذ |
-| GET | `/portal/conversations` | `portal.conversations.view.own` | محادثاتي |
-| GET | `/portal/knowledge` | `portal.knowledge.view` | المقالات |
-| PATCH | `/portal/profile` | `portal.profile.manage` | بياناتي |
-
-**الإجمالي:** ١٥٠ مسارًا تقريبًا. PART 27 ذكرت ٤٥ كمرجع، والباقي مشتق من الوظائف المطلوبة في الأجزاء التانية (زي bulk، الفلاتر المحفوظة، الجلسات، الاستهلاك).
+| Code | HTTP | Meaning |
+|------|------|---------|
+| `AUTH_INVALID_CREDENTIALS` | 401 | wrong email or password |
+| `AUTH_TOKEN_EXPIRED` | 401 | the token has expired |
+| `AUTH_REFRESH_REUSED` | 401 | refresh reuse — every session was revoked |
+| `AUTH_ACCOUNT_LOCKED` | 423 | the account is temporarily locked |
+| `AUTH_EMAIL_NOT_VERIFIED` | 403 | the email is not verified |
+| `TENANT_REQUIRED` | 400 | a company route with no company in the context |
+| `TENANT_FORBIDDEN` | 403 | the membership is inactive or the company is suspended |
+| `PERMISSION_DENIED` | 403 | the permission is missing |
+| `PLAN_LIMIT_REACHED` | 403 | this write would exceed a plan limit. The response carries `details: { kind, used, limit, plan }` where `kind` is one of `users`/`customers`/`tickets`/`storage`. An organization with no active subscription is not refused |
+| `NOT_FOUND` | 404 | not found, or out of scope |
+| `VALIDATION_FAILED` | 422 | invalid input plus field details |
+| `TICKET_INVALID_TRANSITION` | 409 | a state transition that is not allowed |
+| `TICKET_CONFLICT` | 409 | a concurrent edit (optimistic lock) |
+| `DEPARTMENT_HAS_ACTIVE_TICKETS` | 409 | department deletion refused |
+| `LAST_OWNER_PROTECTED` | 409 | deactivating the last owner is refused |
+| `PLAN_LIMIT_EXCEEDED` | 402 | a plan limit was exceeded |
+| `SUBSCRIPTION_READ_ONLY` | 402 | the subscription has ended |
+| `FILE_TYPE_NOT_ALLOWED` | 422 | a forbidden file type |
+| `FILE_TOO_LARGE` | 413 | the file is too large |
+| `FILE_NOT_READY` | 409 | the file is still being scanned |
+| `IDEMPOTENCY_CONFLICT` | 409 | the same key with a different request |
+| `RATE_LIMITED` | 429 | a rate limit was exceeded |
+| `CSRF_INVALID` | 403 | an invalid CSRF token |
+| `SLA_POLICY_MISSING` | 409 | a priority with no active policy |
+| `INVITATION_INVALID` | 410 | an invitation that expired, was revoked, or was used |
+| `WEBHOOK_SIGNATURE_INVALID` | 400 | a wrong webhook signature |
+| `INTERNAL_ERROR` | 500 | an unexpected error (details in the log only) |
 
 ---
 
-## 4. عقد الـWebSocket
+## 3. Routes
 
-**الاتصال:** `io("/realtime", { auth: { token } })`. التوكن يُتحقق منه قبل الانضمام لأي غرفة، وأي فشل = قطع فوري.
+**The "permission" column:** the permission required; `—` means a public route or authentication
+only.
 
-### 4.1 من العميل للسيرفر
+### 3.1 Authentication
 
-| الحدث | الحمولة | الرد (Ack) |
-|-------|---------|-------------|
-| `conversation:join` | `{ conversationId }` | `{ ok, lastEventId }` أو `{ ok:false, code }` |
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| POST | `/auth/register` | — | register a company and its owner (nine steps in one transaction) |
+| POST | `/auth/login` | — | sign in plus cookies |
+| POST | `/auth/logout` | authenticated | end the session |
+| POST | `/auth/refresh` | refresh cookie | rotate the token pair |
+| POST | `/auth/forgot-password` | — | always the same response |
+| POST | `/auth/reset-password` | token | set a new password and revoke sessions |
+| POST | `/auth/verify-email` | token | confirm the address |
+| POST | `/auth/resend-verification` | authenticated | send the link again |
+| GET | `/auth/sessions` | authenticated | active sessions |
+| DELETE | `/auth/sessions/:id` | authenticated | revoke a session |
+| GET | `/auth/me` | authenticated | the user, the companies and the permissions |
+
+### 3.2 Organization, membership and invitations
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/organizations/current` | `settings.view` | the company record |
+| PATCH | `/organizations/current` | `settings.manage` | edit the company record |
+| GET | `/organizations/current/settings` | `settings.view` | the settings |
+| PATCH | `/organizations/current/settings` | `settings.manage` | edit the settings |
+| GET | `/organizations/members` | `memberships.view` | members |
+| POST | `/organizations/invitations` | `users.invite` | invite |
+| GET | `/organizations/invitations` | `users.invite` | pending invitations |
+| POST | `/organizations/invitations/:id/resend` | `users.invite` | send again |
+| DELETE | `/organizations/invitations/:id` | `users.invite` | revoke |
+| POST | `/invitations/:token/accept` | — | accept an invitation |
+| GET | `/organizations/usage` | `billing.view` | usage against the limits |
+
+### 3.3 Users and roles
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/users` | `users.view` | the list plus filters |
+| POST | `/users` | `users.create` | create |
+| GET | `/users/:id` | `users.view` | detail |
+| PATCH | `/users/:id` | `users.update` | edit |
+| PATCH | `/users/:id/status` | `users.deactivate` | deactivate or reactivate |
+| PATCH | `/users/:id/role` | `users.role.assign` | change the role |
+| PATCH | `/users/:id/departments` | `users.department.assign` | departments |
+| GET | `/users/:id/activity` | `users.activity.view` | activity |
+| GET | `/roles` | `roles.view` | roles |
+| POST | `/roles` | `roles.create` | a custom role |
+| PATCH | `/roles/:id` | `roles.update` | edit |
+| DELETE | `/roles/:id` | `roles.delete` | delete or deactivate |
+| GET | `/permissions` | `permissions.view` | the permission catalogue |
+
+### 3.4 Departments and customers
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/departments` | `departments.view` | the list |
+| POST | `/departments` | `departments.create` | create |
+| GET | `/departments/:id` | `departments.view` | detail plus members |
+| PATCH | `/departments/:id` | `departments.update` | edit |
+| DELETE | `/departments/:id` | `departments.delete` | deactivate (after checking tickets) |
+| POST | `/departments/:id/members` | `departments.members.manage` | add a member |
+| DELETE | `/departments/:id/members/:membershipId` | `departments.members.manage` | remove a member |
+| GET | `/customers` | `customers.view` | the list |
+| POST | `/customers` | `customers.create` | create |
+| GET | `/customers/:id` | `customers.view` | the profile |
+| PATCH | `/customers/:id` | `customers.update` | edit |
+| PATCH | `/customers/:id/status` | `customers.deactivate` | deactivate |
+| GET | `/customers/:id/tickets` | `tickets.view` | the customer's tickets |
+| GET | `/customers/:id/conversations` | `conversations.view` | their conversations |
+| GET | `/customers/:id/activity` | `customers.view` | activity |
+| GET | `/customers/:id/notes` | `customers.note.view` | notes |
+| POST | `/customers/:id/notes` | `customers.note.create` | a note |
+| GET | `/customers/export` | `customers.export` | export (a job) |
+
+### 3.5 Tickets
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/tickets` | `tickets.view` | the list plus filters and sorting |
+| POST | `/tickets` | `tickets.create` | create |
+| GET | `/tickets/:id` | `tickets.view` | detail |
+| PATCH | `/tickets/:id` | `tickets.update` | edit (with `version`) |
+| PATCH | `/tickets/:id/status` | `tickets.update` | change state (through the matrix) |
+| PATCH | `/tickets/:id/priority` | `tickets.update` | priority plus SLA recalculation |
+| POST | `/tickets/:id/assign` | `tickets.assign` | assign |
+| POST | `/tickets/:id/assign-me` | `tickets.assign.self` | assign to me |
+| POST | `/tickets/:id/transfer` | `tickets.transfer` | move to another department |
+| POST | `/tickets/:id/replies` | `tickets.reply` | a public reply |
+| POST | `/tickets/:id/internal-notes` | `tickets.note.internal` | an internal note |
+| GET | `/tickets/:id/messages` | `tickets.view` | messages (with internal filtering) |
+| GET | `/tickets/:id/activities` | `tickets.view` | activity |
+| POST | `/tickets/:id/attachments` | `tickets.attachment.upload` | an attachment |
+| POST | `/tickets/:id/resolve` | `tickets.resolve` | resolve |
+| POST | `/tickets/:id/close` | `tickets.close` | close |
+| POST | `/tickets/:id/reopen` | `tickets.reopen` | reopen |
+| GET | `/tickets/:id/sla` | `sla.view` | SLA state plus the remaining time |
+| POST | `/tickets/bulk` | `tickets.bulk` | a bulk action |
+| GET | `/tickets/export` | `tickets.export` | CSV export |
+| GET | `/tickets/filters` | `tickets.view` | saved filters |
+| POST | `/tickets/filters` | `tickets.filters.save` | save a filter |
+| DELETE | `/tickets/filters/:id` | `tickets.filters.save` | delete a filter |
+
+### 3.6 Conversations
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/conversations` | `conversations.view` | the list |
+| POST | `/conversations` | `conversations.create` | start a conversation |
+| GET | `/conversations/:id` | `conversations.view` | detail |
+| GET | `/conversations/:id/messages` | `conversations.view` | messages (paginated) |
+| POST | `/conversations/:id/messages` | `conversations.create` | send (with `clientMessageId`) |
+| POST | `/conversations/:id/read` | `conversations.view` | mark as read |
+| POST | `/conversations/:id/assign` | `conversations.assign` | assign |
+| POST | `/conversations/:id/close` | `conversations.close` | close |
+
+### 3.7 Notifications and personal settings
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/notifications` | authenticated | the list plus the unread count |
+| GET | `/notifications/unread-count` | authenticated | the counter |
+| PATCH | `/notifications/:id/read` | authenticated | mark one as read |
+| POST | `/notifications/read-all` | authenticated | mark all as read |
+| DELETE | `/notifications/:id` | authenticated | delete |
+| GET | `/me/preferences` | authenticated | notification preferences |
+| PATCH | `/me/preferences` | authenticated | edit the preferences |
+| PATCH | `/me/profile` | authenticated | name, avatar, phone |
+| PATCH | `/me/password` | authenticated | password |
+| PATCH | `/me/locale` | authenticated | language and time zone |
+
+### 3.8 SLA and knowledge base
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/sla/policies` | `sla.view` | policies |
+| POST | `/sla/policies` | `sla.manage` | create |
+| PATCH | `/sla/policies/:id` | `sla.manage` | edit (recalculates the open tickets) |
+| DELETE | `/sla/policies/:id` | `sla.manage` | deactivate |
+| GET/PUT | `/sla/policies/:id/business-hours` | `sla.manage` | the working calendar |
+| GET/POST | `/sla/policies/:id/holidays` | `sla.manage` | holidays |
+| DELETE | `/sla/policies/:id/holidays/:holidayId` | `sla.manage` | delete a holiday |
+| GET | `/sla/breaches` | `sla.view` | breaches — implemented |
+| POST | `/customers/:id/portal/invite` | `customers.update` | invite the customer to a real portal account (D-10) — implemented |
+| POST | `/portal/accept` | public | set the password from the invitation link, once — implemented |
+| POST | `/portal/login` | public | customer sign-in, a token with `scope=portal` plus `customer` — implemented |
+| POST | `/portal/password-reset` | public | request a reset link (the same response whether the email has an account or not) — implemented |
+| POST | `/portal/password-reset/confirm` | public | set a new password with the token, once, revoking older sessions — implemented |
+| GET | `/portal/me` | portal session | the customer, the company and the permissions — implemented |
+| POST | `/portal/logout` | portal session | end the session — implemented |
+| GET | `/portal/tickets` | `portal.tickets.view.own` | the customer's own tickets — implemented |
+| POST | `/portal/tickets` | `portal.tickets.create` | open a ticket from the portal — implemented |
+| GET | `/portal/tickets/:id` | `portal.tickets.view.own` | the ticket plus public messages only — implemented |
+| POST | `/portal/tickets/:id/messages` | `portal.tickets.reply` | the customer's reply — implemented |
+| POST | `/sla/sweep` | `tickets.update` | run the sweep now (the same work the worker does) — implemented |
+| GET | `/sla/sweep/status` | `sla.view` | the last sweep with its numbers, the lock, the resume point, and `usageCursor` with `usageOrganizations`/`usageNotices` for the plan-limit check that runs in the same pass — implemented |
+| GET | `/knowledge/articles` | `knowledge.view` | articles |
+| POST | `/knowledge/articles` | `knowledge.create` | create |
+| GET | `/knowledge/articles/:id` | `knowledge.view` | detail plus translations |
+| PATCH | `/knowledge/articles/:id` | `knowledge.update` | edit |
+| DELETE | `/knowledge/articles/:id` | `knowledge.delete` | soft delete |
+| POST | `/knowledge/articles/:id/publish` | `knowledge.publish` | publish one language |
+| GET/POST | `/knowledge/categories` | `knowledge.view` / `knowledge.create` | categories |
+| POST | `/knowledge/articles/:id/feedback` | `knowledge.feedback` | rate an article |
+
+### 3.9 Reports, billing, auditing, search and files
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/reports/overview` | `reports.view` | KPIs and charts |
+| GET | `/reports/tickets/export.csv` | `reports.export` | the ticket report as CSV: an `ALL` row with the total, then one row per day with activity. UTF-8 with a BOM and CRLF so Excel reads Arabic correctly — implemented |
+| GET | `/reports/sla/export.csv` | `reports.export` | the SLA report as CSV: an `ALL` row with the total, then one row per priority — implemented |
+| GET | `/reports/tickets` | `reports.view` | the ticket report |
+| GET | `/reports/agents` | `reports.view` | agent performance |
+| GET | `/reports/sla` | `reports.view` | SLA compliance |
+| GET | `/reports/customers` | `reports.view` | the customer report |
+| GET | `/reports/departments` | `reports.view` | the department report |
+| POST | `/reports/exports` | `reports.export` | request an export (a job) |
+| GET | `/reports/exports/:id` | `reports.export` | the export status or link |
+| GET | `/billing/plans` | `billing.view` | plans |
+| GET | `/billing/subscription` | `billing.view` | the current subscription |
+| POST | `/billing/subscribe` | `billing.manage` | subscribe |
+| POST | `/billing/upgrade` | `billing.manage` | upgrade |
+| POST | `/billing/downgrade` | `billing.manage` | downgrade |
+| POST | `/billing/cancel` | `billing.manage` | cancel |
+| GET | `/billing/invoices` | `billing.view` | invoices |
+| GET | `/billing/invoices/:id/pdf` | `billing.view` | PDF (generated on the server with an embedded Arabic font, stored once and served after that; the language comes from `Accept-Language`) |
+| POST | `/billing/simulate-payment` | `billing.manage` | simulate a payment (labelled as a simulation) |
+| POST | `/webhooks/payments/:provider` | signature | the webhook |
+| GET | `/audit-logs` | `audit_logs.view` | the log |
+| GET | `/audit-logs/export` | `audit_logs.view` | export |
+| GET | `/search` | authenticated | permission-aware global search |
+| POST | `/files` | `files.upload` | upload |
+| GET | `/files/:id` | authenticated plus ownership | metadata |
+| GET | `/files/:id/url` | authenticated plus ownership | a signed link |
+| DELETE | `/files/:id` | `files.delete` | soft delete |
+| GET | `/health` `/health/live` `/health/ready` | — | health checks |
+
+### 3.10 Platform (Super Admin) and the portal
+
+| Method | Path | Permission | Purpose |
+|--------|------|------------|---------|
+| GET | `/platform/metrics` | `platform.metrics.view` | platform metrics |
+| GET | `/platform/organizations` | `platform.organizations.view` | companies |
+| GET | `/platform/organizations/:id` | `platform.organizations.view` | detail plus usage |
+| POST | `/platform/organizations/:id/suspend` | `platform.organizations.manage` | suspend |
+| POST | `/platform/organizations/:id/reactivate` | `platform.organizations.manage` | reactivate |
+| GET/POST/PATCH | `/platform/plans` `/platform/plans/:id` | `platform.plans.manage` | plans |
+| GET/PATCH | `/platform/settings` | `platform.settings.manage` | platform settings |
+| GET | `/settings` | `settings.view` | the organization settings that actually exist (`csatEnabled`) — implemented |
+| PATCH | `/settings` | `settings.manage` | edit the organization settings — implemented |
+| GET | `/platform/audit-logs` | `platform.audit.view` | platform audit |
+
+**Platform routes (11 December 2026, implemented):** `POST /platform/auth/login`,
+`GET /platform/metrics`, `GET /platform/organizations`, `GET /platform/organizations/:id`,
+`POST /platform/organizations/:id/suspend`, `POST /platform/organizations/:id/reactivate`,
+`GET /platform/plans`, `POST /platform/plans`, `PATCH /platform/plans/:id`,
+`GET /platform/audit-logs`, `GET /platform/audit-logs/actions`, `GET /platform/settings`,
+`PATCH /platform/settings`.
+Every route in the table above is implemented except the screens. The agreed shape follows the rules
+in docs/04 (T-21) and docs/05 (§2.13):
+
+- **A separate session:** `POST /platform/auth/login` grants an access token with
+  `scope: 'platform'`, with no `org` and no `mem`. The session row in `user_sessions` is written with
+  `organization_id = NULL` (the column is nullable anyway, and the RLS policy accepts the row because
+  `user_id = app.user_id`). That token is refused on any company route
+  (`PLATFORM_SESSION_ON_TEAM_ROUTE`), and a company token is refused on a platform route — ISO-16.
+- **Permissions:** the six `PLATFORM_PERMISSIONS` are granted to one kind of user only, the one with
+  `users.is_platform_admin = true`, because any role inside a company is forbidden `platform.*`
+  (ADM-07). Every route still declares its key, so adding management levels later is a one-line
+  change.
+- **Data access:** `PlatformPrismaService` lives inside the `platform-admin` module alone, and it owns
+  the raw client and `withOrganization(id)` for writing inside the target company's scope.
+- **Auditing:** every write (suspend, reactivate) is recorded twice: in the target company's audit log
+  (`organization.suspended` / `organization.reactivated`) so the trace is visible to the company
+  itself, and in `platform_audit_logs` along with plan changes (`plan.created` / `plan.updated`),
+  which belong to no single company.
+- **Test data and inactive plans (11 December 2026):** `GET /platform/organizations` returns real
+  companies only; test companies (`organizations.is_test = true`) are excluded by default and appear
+  with `?includeTest=true` from the "show test organizations" switch in the screen.
+  `GET /platform/plans` excludes inactive plans by default (`isActive = false`) and they appear with
+  `?includeInactive=true`. Company counts in the plans screen and the `/platform/metrics` numbers are
+  computed from non-test companies only, and every count inside a company (members, customers,
+  tickets, invoices) is read through `withOrganization` because company tables are protected by RLS.
+- **The change column in the platform log:** the screen turns `before`/`after` into one short Arabic
+  sentence per action (suspend, reactivate, plan, settings) and opens object fields
+  (`securityPolicy`, `mailSettings`) one level deep with Arabic names for the values that changed,
+  without printing raw jsonb. The application interface is Arabic; the repository prose is English.
+- **Sign-in lockout:** `POST /platform/auth/login` follows the same rule as team sign-in: five wrong
+  passwords lock the account for 15 minutes. A correct password from an account that is not a
+  platform admin is refused without incrementing the lockout counter, so an ordinary user mistyping
+  on the platform route does not lock their company account.
+- **Settings:** `platform_settings` is one row carrying `default_locale`, `default_theme`,
+  `maintenance_mode`, `maintenance_note`, `security_policy` (jsonb), `mail_settings` (jsonb) and
+  `updated_by`. The jsonb fields are merged rather than replaced: a request that changes one field
+  leaves the rest alone. A new organization takes `default_locale` and `default_theme` from the
+  settings at registration (`auth.service.register`).
+- **Plan limits are read live:** `PATCH /platform/plans/:id` changes what every organization on that
+  plan may do from the next request, which is why the before and after are recorded in the platform
+  log.
+- **The interface:** there is no platform screen in that slice; the screens need a design review from
+  Omar first.
+- **Suspension:** it moves the company to `suspended` and cuts all of its current sessions
+  (`user_sessions`), so access stops immediately instead of waiting for a token to expire.
+- **The token:** a platform session has no refresh token on purpose (15 minutes and it ends) — no
+  screen needs rotation yet.
+- **Tests:** `test/platform-admin.e2e-spec.ts` covers the separation between the two scopes in both
+  directions, the list and the detail, suspension and reactivation, and the trace in the company audit
+  log.
+- **The first platform admin (operational):** no interface grants the flag, and that is deliberate —
+  the first account is created with one command on the database:
+  `UPDATE users SET is_platform_admin = true WHERE email = '<email>';`
+  The account's address must be verified (`email_verified_at` not null), otherwise sign-in returns
+  `INVALID_CREDENTIALS` like any wrong credential. In real operation: register an account, confirm the
+  address from the link, then make it a platform admin. After that, every grant or removal of the flag
+  happens with the same recorded command and is never available from the application.
+
+| GET | `/portal/tickets` | `portal.tickets.view.own` | my tickets |
+| POST | `/portal/tickets` | `portal.tickets.create` | a new ticket |
+| GET | `/portal/tickets/:id` | `portal.tickets.view.own` | detail (without internal notes) |
+| POST | `/portal/tickets/:id/replies` | `portal.tickets.reply` | a reply |
+| GET | `/portal/tickets/:id/rating` | `portal.tickets.view.own` | the rating state: present, available, done — implemented |
+| POST | `/portal/tickets/:id/rate` | `portal.csat.submit` | a rating from 1 to 5 with an optional comment, once — implemented |
+| GET | `/portal/conversations` | `portal.conversations.view.own` | my conversations |
+| GET | `/portal/knowledge` | `portal.knowledge.view` | articles |
+| PATCH | `/portal/profile` | `portal.profile.manage` | my details |
+
+**Total:** about 150 routes. PART 27 listed 45 as a reference, and the rest come from the functions
+required in the other parts (bulk actions, saved filters, sessions, usage).
+
+---
+
+## 4. The WebSocket contract
+
+**Connecting:** `io("/realtime", { auth: { token } })`. The token is verified before joining any
+room, and any failure means an immediate disconnect.
+
+### 4.1 Client to server
+
+| Event | Payload | Acknowledgement |
+|-------|---------|-----------------|
+| `conversation:join` | `{ conversationId }` | `{ ok, lastEventId }` or `{ ok:false, code }` |
 | `conversation:leave` | `{ conversationId }` | `{ ok }` |
-| `message:send` | `{ conversationId, clientMessageId, body, attachmentIds[] }` | `{ ok, message }` بعد الحفظ |
+| `message:send` | `{ conversationId, clientMessageId, body, attachmentIds[] }` | `{ ok, message }` after the write |
 | `message:read` | `{ conversationId, lastMessageId }` | `{ ok }` |
 | `typing:start` / `typing:stop` | `{ conversationId }` | — |
 | `presence:ping` | `{}` | `{ online: [...] }` |
 
-### 4.2 من السيرفر للعميل
+### 4.2 Server to client
 
-| الحدث | الغرفة | الحمولة |
-|-------|--------|---------|
-| `message:new` | `conv:{id}` | الرسالة كاملة + `eventId` |
+| Event | Room | Payload |
+|-------|------|---------|
+| `message:new` | `conv:{id}` | the full message plus `eventId` |
 | `message:read` | `conv:{id}` | `{ userId, lastMessageId }` |
 | `typing` | `conv:{id}` | `{ userId, isTyping }` |
 | `presence` | `org:{id}` | `{ userId, status }` |
 | `ticket:updated` | `org:{id}` | `{ ticketId, changes }` |
-| `notification:new` | `user:{id}` | الإشعار |
+| `notification:new` | `user:{id}` | the notification |
 | `sla:warning` | `org:{id}` | `{ ticketId, remainingSeconds }` |
 
-**قواعد:** كل حدث له `eventId` متزايد لكل محادثة (لإعادة الاتصال)، وممنوع بث بيانات كيان لمستخدم مش منضم لغرفته، وأي حدث بيحمل `organizationId` لازم يطابق غرفة الشركة.
+**Rules:** every event carries an `eventId` that increases per conversation (for reconnection), an
+entity's data is never broadcast to a user who has not joined its room, and any event carrying an
+`organizationId` must match the company room.
 
 ---
 
-## 5. الـWebhooks (الدفع)
+## 5. Webhooks (payments)
 
 ```
 POST /api/v1/webhooks/payments/:provider
 Headers: X-Signature: t=<ts>,v1=<hmac_sha256(ts + "." + rawBody, secret)>
 ```
 
-| البند | القرار |
-|-------|--------|
-| التحقق | توقيع HMAC على الـbody الخام + نافذة زمنية ٥ دقائق |
-| الرد | 200 فورًا بعد التسجيل، والمعالجة في Queue |
-| التكرار | `unique(provider, provider_ref)` + `idempotency_key` |
-| المصدر | ممنوع اعتبار الدفع ناجحًا من رد الواجهة (BIL-14) |
-| الأحداث | `payment.succeeded`, `payment.failed`, `payment.refunded`, `subscription.renewed` |
-| الحالة الآن | محاكاة: مسار `POST /billing/simulate-payment` بيولّد نفس الحدث داخليًا بنفس العقد |
+| Item | Decision |
+|------|----------|
+| Verification | an HMAC signature over the raw body plus a five-minute window |
+| Response | 200 immediately after recording, with processing in a queue |
+| Duplicates | `unique(provider, provider_ref)` plus `idempotency_key` |
+| Source | a payment is never treated as successful because of a frontend response (BIL-14) |
+| Events | `payment.succeeded`, `payment.failed`, `payment.refunded`, `subscription.renewed` |
+| State now | simulated: `POST /billing/simulate-payment` generates the same event internally under the same contract |
 
 ---
 
 ## 6. Swagger
 
-- كل مسار له `summary`, `description`, `tags`, `security`, و`request/response` schema مولّدة من نفس Zod DTOs.
-- أمثلة (Examples) لكل مسار بالعربي والإنجليزي للرسائل.
-- تصدير `openapi.json` في CI، ومقارنة التغييرات (كسر عقد = فشل).
-- صفحة `/api/docs` مقفولة في الإنتاج إلا لحساب منصة.
+- Every route has `summary`, `description`, `tags`, `security`, and a request and response schema
+  generated from the same Zod DTOs.
+- Examples for every route, in Arabic and English for the messages.
+- `openapi.json` is exported in CI and the diff is compared (breaking the contract fails the build).
+- The `/api/docs` page is closed in production except to a platform account.
 
 ---
 
-## 7. قرارات API مفتوحة
+## 7. Open API decisions
 
-| # | النقطة | المقترح | تحتاج موافقة؟ |
-|---|--------|---------|----------------|
-| APIQ-01 | REST ولا GraphQL للموبايل | REST | ❌ |
-| APIQ-02 | Pagination رقم صفحات ولا Cursor للرسائل | صفحات للقوائم، Cursor للرسائل | ❌ |
-| APIQ-03 | إتاحة API عامة (Public API للعملاء) | لاحقًا، خارج النسخة الأولى | ✅ |
-| APIQ-04 | إصدار v2 عند تغيير كاسر | نعم، مع دعم v1 لـ٦ أشهر | ❌ |
+| # | Point | Proposal | Needs approval? |
+|---|-------|----------|-----------------|
+| APIQ-01 | REST or GraphQL for mobile | REST | no |
+| APIQ-02 | page-number pagination or a cursor for messages | pages for lists, a cursor for messages | no |
+| APIQ-03 | a public API for customers | later, outside the first version | yes |
+| APIQ-04 | a v2 on a breaking change | yes, with v1 supported for six months | no |
 
 ---
 
-**سجل التدقيق (١١ ديسمبر ٢٠٢٦):** `GET /audit-logs` (`audit_logs.view`) بيرجّع السجل الأحدث
-الأول بفلاتر `action`, `entityType`, `entityId`, `actorUserId`, `from`, `to`, `limit`, `offset`
-ومعاه `total`، و`GET /audit-logs/actions` بيرجّع العمليات الموجودة فعلًا في المؤسسة عشان الفلتر
-ما يعرضش اختيارات فاضية. الكتابة في `AuditService.record` من تذاكر (حالة/أولوية/إسناد)، عملاء
-(إنشاء/تعديل/تعطيل)، أعضاء (دور/حالة)، أدوار (إنشاء)، وسياسات SLA (تعديل)، والاشتراك
-(`subscription.started`, `subscription.upgraded`, `subscription.downgraded`,
-`subscription.canceled`, `subscription.cancel_scheduled` — بالخطة قبل وبعد)؛ والكتابة مش بتفشّل
-الطلب اللي سببها — لو الجدول وقع بيتسجل تحذير والطلب بيكمل.
+**The audit log (11 December 2026):** `GET /audit-logs` (`audit_logs.view`) returns the newest first
+with the filters `action`, `entityType`, `entityId`, `actorUserId`, `from`, `to`, `limit`, `offset`
+plus `total`, and `GET /audit-logs/actions` returns the actions that actually exist in the company so
+the filter never offers empty choices. Writing happens in `AuditService.record` from tickets
+(state, priority, assignment), customers (create, edit, deactivate), members (role, status), roles
+(create) and SLA policies (edit), and from the subscription (`subscription.started`,
+`subscription.upgraded`, `subscription.downgraded`, `subscription.canceled`,
+`subscription.cancel_scheduled`, with the plan before and after). The write never fails the request
+that caused it: if the table is down a warning is logged and the request continues.
 
-## 5. حالة التنفيذ (٩–١٠ ديسمبر ٢٠٢٦)
+## 5. Implementation state (9–10 December 2026)
 
-الجزء الأول من عقد الـWebSocket منفذ في `apps/api/src/gateways/realtime.gateway.ts`:
-`conversation:join`, `conversation:leave`, `message:send`, `message:read`, `typing:start`,
-`typing:stop`, `presence:ping`، والأحداث `message:new`, `message:read`, `typing`, `presence`
-و`conversation:updated`.
+The first part of the WebSocket contract is implemented in
+`apps/api/src/gateways/realtime.gateway.ts`: `conversation:join`, `conversation:leave`,
+`message:send`, `message:read`, `typing:start`, `typing:stop`, `presence:ping`, and the events
+`message:new`, `message:read`, `typing`, `presence` and `conversation:updated`.
 
-قواعد التنفيذ اللي اتبنت واتغطت باختبارات في `test/realtime.e2e-spec.ts`:
-- السوكت بيتحقق بنفس مسار الطلب (`AccessContextService`): جلسة حية، عضوية نشطة، مؤسسة نشطة، وصلاحيات مقروءة من نفس الجداول.
-- كل handler بيشتغل جوه سياق الشركة بتاع السوكت، فمحادثة مؤسسة تانية بترجع `CONVERSATION_NOT_FOUND` عند الانضمام.
-- `message:send` بيمر على نفس خدمة المحادثات، فإعادة الإرسال بنفس `clientMessageId` بعد إعادة الاتصال بترجع الرسالة المحفوظة وما بتبثش حدث جديد.
-- `typing` بيحمل اسم العضو (`userName`) عشان المؤشر يعرض اسم حقيقي.
+The rules built and covered by tests in `test/realtime.e2e-spec.ts`:
+- the socket verifies through the same path as a request (`AccessContextService`): a live session, an
+  active membership, an active company, and permissions read from the same tables;
+- every handler runs inside the socket's company context, so another company's conversation returns
+  `CONVERSATION_NOT_FOUND` on join;
+- `message:send` goes through the same conversations service, so resending with the same
+  `clientMessageId` after a reconnect returns the stored message and does not broadcast a new event;
+- `typing` carries the member's name (`userName`) so the indicator shows a real name.
 
-**منفذ (١٠ ديسمبر ٢٠٢٦):** `ticket:updated` و`sla:warning` بقوا بينبعتوا من محرّك SLA
-(`apps/api/src/modules/sla/sla-sweep.service.ts`) لغرفة المؤسسة لما حالة الاستحقاق تتغير.
-المحرّك بيشتغل من الـscheduler الدوري جوه الـAPI (قفل Redis + سقف زمني + كورسور + سجل آخر تشغيل)، و`POST /sla/sweep` بيشغّل نفس الدورة على الطلب. الـworker المستقل لسه مش متوصل.
+**Implemented (10 December 2026):** `ticket:updated` and `sla:warning` are now sent by the SLA engine
+(`apps/api/src/modules/sla/sla-sweep.service.ts`) to the company room when the entitlement state
+changes. The engine runs from the periodic scheduler inside the API (a Redis lock, a time ceiling, a
+cursor, and a record of the last run), and `POST /sla/sweep` runs the same pass on demand. The
+separate worker is not wired yet.
 
-**جلسة البوابة (١٠ ديسمبر ٢٠٢٦):** التوكن بقى بيحمل `scope` (`team` أو `portal`) و`customer` للعميل.
-`JwtAuthGuard` بيرفض الاتجاهين: جلسة عميل على مسار فريق بـ`PORTAL_SESSION_ON_TEAM_ROUTE`، وجلسة
-فريق على مسار بوابة بـ`TEAM_SESSION_ON_PORTAL_ROUTE`. سياق الطلب بقى بيحمل `customerId`، والـtransaction
-بيثبت `app.customer_id`، فسياسات RLS التقييدية بتقفل الصفوف على العميل نفسه كطبقة تانية.
-صلاحيات العميل بتيجي من دور `portal_customer` بتاع المؤسسة، ومفيش عضوية خالص.
+**The portal session (10 December 2026):** the token now carries `scope` (`team` or `portal`) and
+`customer` for a customer. `JwtAuthGuard` refuses both directions: a customer session on a team route
+with `PORTAL_SESSION_ON_TEAM_ROUTE`, and a team session on a portal route with
+`TEAM_SESSION_ON_PORTAL_ROUTE`. The request context now carries `customerId`, and the transaction sets
+`app.customer_id`, so the restrictive RLS policies close the rows to the customer themself as a second
+layer. Customer permissions come from the company's `portal_customer` role, and there is no membership
+at all.
 
-**أولوية التذكرة (١١ ديسمبر ٢٠٢٦):** `PATCH /tickets/:id/priority` بقى منفّذ (`tickets.update`،
-جسم `{ priority, version }`): بيحدّث الأولوية، بيسجل `priority_changed` في سجل نشاط التذكرة،
-وبيعيد حساب الاستحقاقين من وقت الإنشاء بالسياسة الجديدة. تعارض `version` بيرجع `TICKET_CONFLICT`.
+**Ticket priority (11 December 2026):** `PATCH /tickets/:id/priority` is implemented
+(`tickets.update`, body `{ priority, version }`): it updates the priority, records
+`priority_changed` in the ticket activity log, and recalculates both due times from the creation time
+under the new policy. A `version` conflict returns `TICKET_CONFLICT`.
 
-**محرّك SLA (١٠ ديسمبر ٢٠٢٦):** الحالة بتتحسب في `sla-state.ts` (دالة نقية: ok / at_risk /
-breached / met، و`at_risk` في آخر ٦٠ دقيقة)، والمسح بيكتب صف التجاوز مرة واحدة لكل نوع
-(`unique(ticket_id, breach_type)`) فالمسح التاني ما بيكتبش حاجة. الاستحقاق بيتبع التذكرة:
-أول رد عمومي بيوقف عدّاد أول رد، الحل/الإغلاق بيخليها `met`، إعادة الفتح بترجّعها للتقييم،
-و`pending` بيوقف العدّاد لو `pause_on_pending` مفعّل والوقت الموقوف بيتضاف على الاستحقاقين عند
-الاستئناف (SLA-T04/T05). ساعات العمل لسه بتعد كل دقيقة، والـWorker الدوري لسه مش متوصل.
+**The SLA engine (10 December 2026):** the state is computed in `sla-state.ts` (a pure function:
+ok / at_risk / breached / met, with `at_risk` in the last 60 minutes), and the sweep writes the breach
+row once per type (`unique(ticket_id, breach_type)`), so a second sweep writes nothing. The due time
+follows the ticket: the first public reply stops the first-response clock, resolving or closing makes
+it `met`, reopening returns it to evaluation, and `pending` pauses the clock when `pause_on_pending`
+is on, with the paused time added back to both due times on resume (SLA-T04/T05). Business hours are
+still counted per minute, and the periodic worker is not wired yet.
 
-**تعدد النسخ (١٠ ديسمبر ٢٠٢٦):** الغرف والحضور بقت مشتركة عبر Redis بـ`@socket.io/redis-adapter`،
-وحضور العضو بقى مجموعة `socketId` في Redis (`nexadesk:presence:user:{org}:{user}`) ومجموعة أعضاء
-في المؤسسة (`nexadesk:presence:org:{org}`)، مش Map جوه العملية. المفاتيح بتنتهي بعد ١٢ ساعة
-وبتتجدد مع كل `presence:ping`، فنسخة وقعت مش بتسيب عضو "متصل" للأبد. الإثبات بنسختين شغالين:
-`apps/api/scripts/cross-instance-proof.mjs` بيفتح سوكت على نسخة ويكتب الرسالة عبر النسخة التانية.
+**Multiple replicas (10 December 2026):** rooms and presence are shared through Redis with
+`@socket.io/redis-adapter`, and a member's presence is a set of `socketId`s in Redis
+(`nexadesk:presence:user:{org}:{user}`) plus a set of members in the company
+(`nexadesk:presence:org:{org}`), not a map inside the process. The keys expire after 12 hours and are
+refreshed on every `presence:ping`, so a crashed replica does not leave a member "online" forever. The
+proof with two running replicas: `apps/api/scripts/cross-instance-proof.mjs` opens a socket on one
+replica and writes the message through the other.
 
-كمان `message:new` و`conversation:updated` بقوا بيتنشروا من خدمة المحادثات مش من handler السوكت،
-فالرسالة المكتوبة عبر REST بتوصل للشاشات المفتوحة كمان؛ قبل التعديل كانت بتتحفظ في صمت.
+`message:new` and `conversation:updated` are also published from the conversations service rather than
+from the socket handler, so a message written over REST reaches the open screens too; before that
+change it was stored silently.
 
-**الإشعارات (١٠ ديسمبر ٢٠٢٦):** `GET /notifications`, `GET /notifications/unread-count`,
-`PATCH /notifications/:id/read`, `POST /notifications/read-all`, `DELETE /notifications/:id` منفذة.
-الراوتس دي محتاجة جلسة بس مش صلاحية محددة (`@RequireAuth`)، لأن كل استعلام مقيد بالمستلم نفسه
-والسياسة على مستوى قاعدة البيانات بتكرر القيد. إنشاء الإشعار بيحصل جوه إرسال رسالة المحادثة،
-والبث بيتم على غرفة المستخدم `user:{id}` بحدث `notification:new`.
+**Notifications (10 December 2026):** `GET /notifications`, `GET /notifications/unread-count`,
+`PATCH /notifications/:id/read`, `POST /notifications/read-all` and `DELETE /notifications/:id` are
+implemented. These routes need a session but no specific permission (`@RequireAuth`), because every
+query is confined to the recipient and the database policy repeats the constraint. A notification is
+created inside the conversation message send, and the broadcast goes to the user room `user:{id}` as
+`notification:created` with the event `notification:new`.
