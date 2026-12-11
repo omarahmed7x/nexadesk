@@ -96,6 +96,9 @@ prisma.$extends({
 - كل جدول tenant **لازم** يكون في `TENANT_MODELS`. جدول جديد بينسى = اختبار آلي بيفشل (بيقرا قائمة الجداول من الـSchema ويقارنها بالمجموعة).
 - أي استعلام خام (`$queryRaw`) لازم يكون جوه `withTenantTransaction` اللي بيعمل `SET LOCAL app.organization_id`.
 - عمليات المنصة (Super Admin) بتمر من `PlatformPrismaService` منفصل، استخدامه محصور في `platform-admin` module، وكل استدعاء له بيتسجل في التدقيق.
+- **مفيش مسار من غير صلاحية (١١ ديسمبر ٢٠٢٦):** الحارس بيرفض أي مسار محمي مش معلن صلاحيته، لكن ده
+  بيحصل وقت الطلب بس. الاختبار `test/route-permissions.e2e-spec.ts` بيقرا ميتاداتا المسارات نفسها
+  وبيفشل لو أي مسار نسي `@RequirePermissions` أو `@Public`، وبيمنع كمان إن مسار بيكتب يبقى `@Public`.
 - **الـappend-only محفوظ بgrant حقيقي (١١ ديسمبر ٢٠٢٦):** صلاحيات الداتابيز الافتراضية كانت بتدي دور
   التطبيق `UPDATE` و`DELETE` على كل جدول جديد، فالـ`GRANT SELECT, INSERT` لوحده مكانش كافي. الـmigration
   `20261211095000_append_only_grants` بيسحب الحقوق الزيادة من `audit_logs` و`platform_audit_logs`
