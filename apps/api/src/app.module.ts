@@ -28,6 +28,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { PlatformModule } from './modules/platform-admin/platform.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor';
 import { redactUrl } from './common/logging/redact-url';
@@ -77,6 +78,7 @@ import { redactUrl } from './common/logging/redact-url';
     ReportsModule,
     BillingModule,
     PlatformModule,
+    SettingsModule,
     RolesModule,
     InvitationsModule,
     CustomersModule,

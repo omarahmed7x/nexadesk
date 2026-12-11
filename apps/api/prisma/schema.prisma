@@ -98,6 +98,8 @@ model Organization {
   name            String
   slug            String             @unique
   status          OrganizationStatus @default(active)
+  /// Whether the organization asks customers for a rating (docs/06 §6). Off means no request.
+  csatEnabled     Boolean            @default(true) @map("csat_enabled")
   ownerUserId     String?            @map("owner_user_id") @db.Uuid
   suspendedAt     DateTime?          @map("suspended_at") @db.Timestamptz(6)
   suspendedReason String?            @map("suspended_reason")

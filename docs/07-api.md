@@ -274,6 +274,8 @@
 | POST | `/platform/organizations/:id/reactivate` | `platform.organizations.manage` | إعادة تفعيل |
 | GET/POST/PATCH | `/platform/plans` `/platform/plans/:id` | `platform.plans.manage` | الخطط |
 | GET/PATCH | `/platform/settings` | `platform.settings.manage` | إعدادات المنصة |
+| GET | `/settings` | `settings.view` | إعدادات المؤسسة المنفذة فعلًا (`csatEnabled`) ✅ منفذ |
+| PATCH | `/settings` | `settings.manage` | تعديل إعداد مؤسسة ✅ منفذ |
 | GET | `/platform/audit-logs` | `platform.audit.view` | تدقيق المنصة |
 **مسارات المنصة (١١ ديسمبر ٢٠٢٦، منفذة):** `POST /platform/auth/login`، `GET /platform/metrics`،
 `GET /platform/organizations`، `GET /platform/organizations/:id`،

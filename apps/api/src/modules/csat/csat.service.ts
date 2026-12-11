@@ -1,9 +1,10 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { MailService } from '../mail/mail.service';
+import { SettingsService } from '../settings/settings.service';
 
 /** The rating request lives 30 days, and the token in the link is stored only as a hash. */
 const REQUEST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -15,6 +16,8 @@ export interface CsatRow {
   submittedAt: Date | null;
   requestSentAt: Date | null;
   canRate: boolean;
+  /** False when the organization turned the feature off: the portal shows no rating box. */
+  enabled: boolean;
 }
 
 export interface CsatSummary {
@@ -42,7 +45,8 @@ export class CsatService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
-    private readonly config: ConfigService
+    private readonly config: ConfigService,
+    private readonly settings: SettingsService
   ) {}
 
   /**
@@ -50,6 +54,10 @@ export class CsatService {
    * is a no-op by design, so the caller can run it on every resolve without asking first.
    */
   async requestFor(tenant: TenantContext, ticketId: string): Promise<{ created: boolean }> {
+    // The organization can turn the feature off (Omar's decision, 11 Dec 2026). Off means no row
+    // and no email, so nothing reaches the customer and nothing waits to be answered later.
+    if (!(await this.settings.csatEnabled(tenant.organizationId))) return { created: false };
+
     const ticket = await this.prisma.scoped.ticket.findFirst({
       where: { id: ticketId, organizationId: tenant.organizationId, deletedAt: null },
       select: { id: true, ticketNumber: true, subject: true, status: true, customerId: true }
@@ -108,13 +116,15 @@ export class CsatService {
     if (!ticket) throw new NotFoundException({ code: 'TICKET_NOT_FOUND', message: 'Ticket not found' });
 
     const row = await this.prisma.scoped.customerSatisfaction.findUnique({ where: { ticketId } });
+    const enabled = await this.settings.csatEnabled(tenant.organizationId);
     return {
       ticketId,
       rating: row?.rating ?? null,
       comment: row?.comment ?? null,
       submittedAt: row?.submittedAt ?? null,
       requestSentAt: row?.requestSentAt ?? null,
-      canRate: row !== null && row.rating === null && ticket.status === 'resolved'
+      canRate: enabled && row !== null && row.rating === null && ticket.status === 'resolved',
+      enabled
     };
   }
 
@@ -130,6 +140,9 @@ export class CsatService {
     });
     if (!ticket) throw new NotFoundException({ code: 'TICKET_NOT_FOUND', message: 'Ticket not found' });
 
+    if (!(await this.settings.csatEnabled(tenant.organizationId))) {
+      throw new ForbiddenException({ code: 'CSAT_DISABLED', message: 'This organization does not collect ratings' });
+    }
     const row = await this.prisma.scoped.customerSatisfaction.findUnique({ where: { ticketId } });
     if (!row) throw new BadRequestException({ code: 'CSAT_NOT_REQUESTED', message: 'This ticket was not rated-requested yet' });
     if (row.rating !== null) throw new ConflictException({ code: 'CSAT_ALREADY_RATED', message: 'This ticket already has a rating' });
