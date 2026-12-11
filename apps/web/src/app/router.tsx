@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from '@/layouts/app-layout';
 import { DashboardPage } from '@/features/dashboard/dashboard-page';
 import { TicketsPage } from '@/features/tickets/tickets-page';
@@ -23,6 +23,13 @@ import { AcceptInvitationPage } from '@/features/auth/accept-invitation-page';
 import { VerifyEmailPage } from '@/features/auth/verify-email-page';
 import { SessionsPage } from '@/features/auth/sessions-page';
 import { AuditLogPage } from '@/features/audit/audit-log-page';
+import { PlatformAuditPage } from '@/features/platform/platform-audit-page';
+import { PlatformLayout } from '@/features/platform/platform-layout';
+import { PlatformLoginPage } from '@/features/platform/platform-login-page';
+import { PlatformOrganizationsPage } from '@/features/platform/platform-organizations-page';
+import { PlatformPlansPage } from '@/features/platform/platform-plans-page';
+import { PlatformSettingsPage } from '@/features/platform/platform-settings-page';
+import { PlatformSessionProvider, usePlatformSession } from '@/features/platform/platform-session';
 import { RequireAuth } from '@/features/auth/session';
 import { PhasePlaceholderPage } from '@/pages/phase-placeholder-page';
 import { NotFoundPage } from '@/pages/not-found-page';
@@ -35,6 +42,16 @@ import { PortalTicketsPage } from '@/features/portal/portal-tickets-page';
 import { PortalTicketPage } from '@/features/portal/portal-ticket-page';
 import { PortalProfilePage } from '@/features/portal/portal-profile-page';
 import { PortalHelpArticlePage, PortalHelpPage } from '@/features/portal/portal-help-pages';
+
+/**
+ * A platform route is reachable only with a platform token: the guard checks the separate session
+ * the login screen stores, not the organization session (docs/04 T-21, ISO-16).
+ */
+function RequirePlatform({ children }: { children: React.ReactElement }): React.ReactElement {
+  const { token } = usePlatformSession();
+  if (!token) return <Navigate to="/platform/login" replace />;
+  return children;
+}
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -82,6 +99,31 @@ export const router = createBrowserRouter([
         <PortalResetPage />
       </PortalSessionProvider>
     )
+  },
+  {
+    path: '/platform/login',
+    element: (
+      <PlatformSessionProvider>
+        <PlatformLoginPage />
+      </PlatformSessionProvider>
+    )
+  },
+  {
+    path: '/platform',
+    element: (
+      <PlatformSessionProvider>
+        <RequirePlatform>
+          <PlatformLayout />
+        </RequirePlatform>
+      </PlatformSessionProvider>
+    ),
+    children: [
+      { index: true, element: <Navigate to="/platform/organizations" replace /> },
+      { path: 'organizations', element: <PlatformOrganizationsPage /> },
+      { path: 'plans', element: <PlatformPlansPage /> },
+      { path: 'settings', element: <PlatformSettingsPage /> },
+      { path: 'audit-logs', element: <PlatformAuditPage /> }
+    ]
   },
   {
     path: '/',

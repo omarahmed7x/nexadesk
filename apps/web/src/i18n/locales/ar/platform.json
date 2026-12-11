@@ -1,0 +1,128 @@
+{
+  "app": {
+    "name": "إدارة المنصة",
+    "subtitle": "وصول عبر المؤسسات — نطاق منفصل تمامًا عن جلسات الشركات"
+  },
+  "nav": {
+    "group": "المنصة",
+    "organizations": "المؤسسات",
+    "plans": "الخطط",
+    "settings": "الإعدادات",
+    "audit": "سجل المنصة",
+    "signOut": "خروج"
+  },
+  "login": {
+    "title": "دخول إدارة المنصة",
+    "subtitle": "الحساب لازم يكون مدير منصة معتمد. الجلسة دي منفصلة عن أي شركة.",
+    "email": "البريد",
+    "password": "كلمة المرور",
+    "submit": "دخول",
+    "busy": "جارٍ الدخول…",
+    "invalid": "البريد أو كلمة المرور غير صحيحة، أو الحساب مش مدير منصة."
+  },
+  "loading": "جارٍ التحميل…",
+  "save": "حفظ",
+  "saving": "جارٍ الحفظ…",
+  "saved": "اتحفظ",
+  "organizations": {
+    "title": "المؤسسات",
+    "subtitle": "كل الشركات على المنصة، مع الاستهلاك الحقيقي لكل واحدة.",
+    "count": "{{count}} مؤسسة",
+    "search": "بحث بالاسم أو الـslug",
+    "allStatuses": "كل الحالات",
+    "empty": "مفيش مؤسسات",
+    "emptyBody": "أول شركة تتسجل هتظهر هنا.",
+    "suspend": "إيقاف",
+    "reactivate": "إعادة تفعيل",
+    "suspendReason": "إيقاف إداري من إدارة المنصة",
+    "status": {
+      "active": "نشطة",
+      "suspended": "موقوفة",
+      "trial": "تجريبية",
+      "expired": "منتهية",
+      "deleted": "محذوفة"
+    },
+    "columns": {
+      "name": "المؤسسة",
+      "status": "الحالة",
+      "plan": "الخطة",
+      "members": "الأعضاء",
+      "tickets": "التذاكر",
+      "created": "تاريخ الإنشاء",
+      "action": "إجراء"
+    }
+  },
+  "plans": {
+    "title": "الخطط",
+    "subtitle": "حدود كل خطة بتتقرأ لحظيًا، فأي تعديل هنا بيسري على كل المؤسسات على الخطة.",
+    "empty": "مفيش خطط",
+    "emptyBody": "الخطط بتتزرع مع أول تشغيل.",
+    "inactive": "موقوفة",
+    "subscribers": "{{count}} مشترك",
+    "fields": {
+      "maxUsers": "حد المستخدمين",
+      "maxCustomers": "حد العملاء",
+      "maxTicketsPerMonth": "حد التذاكر شهريًا",
+      "storageLimitMb": "التخزين (ميجابايت)"
+    },
+    "names": {
+      "starter": "المبتدئ",
+      "growth": "النمو",
+      "scale": "التوسع",
+      "enterprise": "المؤسسات"
+    }
+  },
+  "settings": {
+    "title": "إعدادات المنصة",
+    "subtitle": "الإعدادات دي بتتطبق فعلًا: اللغة والثيم لمؤسسة جديدة، سياسة الأمان، وهوية المُرسل في البريد.",
+    "defaults": "الافتراضيات",
+    "defaultLocale": "اللغة الافتراضية",
+    "defaultTheme": "الثيم الافتراضي",
+    "theme": {
+      "system": "حسب النظام",
+      "light": "فاتح",
+      "dark": "غامق"
+    },
+    "maintenance": "وضع الصيانة",
+    "maintenanceHint": "بيتعرض للمستخدمين كإشعار صيانة، ومش بيوقف الـAPI.",
+    "maintenanceMode": "الصيانة مفعّلة",
+    "maintenanceNote": "نص الصيانة",
+    "security": "سياسة الأمان",
+    "passwordMinLength": "أقل طول لكلمة المرور",
+    "maxFailedLogins": "أقصى محاولات دخول",
+    "lockMinutes": "مدة القفل (دقيقة)",
+    "sessionIdleMinutes": "مدة الخمول (دقيقة، ٠ = بدون)",
+    "mail": "هوية المُرسل",
+    "mailHint": "دي الهوية اللي كل رسالة بتتبعت بيها. محتاجة دومين موثّق في Resend (SPF و DKIM) قبل الإرسال الحقيقي.",
+    "fromName": "اسم المُرسل",
+    "fromEmail": "بريد المُرسل",
+    "replyTo": "بريد الرد"
+  },
+  "audit": {
+    "title": "سجل المنصة",
+    "subtitle": "كل عملية إدارية عبر المؤسسات: مين عملها وامتى، بالسجل للإضافة فقط.",
+    "count": "{{count}} صف",
+    "all": "الكل",
+    "empty": "مفيش عمليات لسه",
+    "emptyBody": "أول إيقاف أو تعديل خطة هيظهر هنا.",
+    "columns": {
+      "time": "الوقت",
+      "actor": "المستخدم",
+      "action": "العملية",
+      "entity": "الكيان",
+      "change": "التغيير"
+    },
+    "actions": {
+      "organization.suspended": "أوقف مؤسسة",
+      "organization.reactivated": "أعاد تفعيل مؤسسة",
+      "plan.created": "أضاف خطة",
+      "plan.updated": "عدّل خطة",
+      "settings.updated": "عدّل إعدادات المنصة"
+    },
+    "entities": {
+      "organization": "مؤسسة",
+      "plan": "خطة",
+      "platform_settings": "إعدادات المنصة"
+    }
+  }
+}

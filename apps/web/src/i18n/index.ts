@@ -18,6 +18,7 @@ import arAuth from './locales/ar/auth.json';
 import arValidation from './locales/ar/validation.json';
 import arPortal from './locales/ar/portal.json';
 import arAudit from './locales/ar/audit.json';
+import arPlatform from './locales/ar/platform.json';
 import enCommon from './locales/en/common.json';
 import enDashboard from './locales/en/dashboard.json';
 import enTickets from './locales/en/tickets.json';
@@ -36,6 +37,7 @@ import enAuth from './locales/en/auth.json';
 import enValidation from './locales/en/validation.json';
 import enPortal from './locales/en/portal.json';
 import enAudit from './locales/en/audit.json';
+import enPlatform from './locales/en/platform.json';
 
 export const NAMESPACES = [
   'common',
@@ -55,7 +57,8 @@ export const NAMESPACES = [
   'sla',
   'validation',
   'portal',
-  'audit'
+  'audit',
+  'platform'
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];
@@ -82,7 +85,8 @@ export const resources = {
     sla: arSla,
     validation: arValidation,
     portal: arPortal,
-    audit: arAudit
+    audit: arAudit,
+    platform: arPlatform
   },
   en: {
     common: enCommon,
@@ -102,7 +106,8 @@ export const resources = {
     sla: enSla,
     validation: enValidation,
     portal: enPortal,
-    audit: enAudit
+    audit: enAudit,
+    platform: enPlatform
   }
 } as const;
 

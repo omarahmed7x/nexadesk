@@ -1,0 +1,128 @@
+{
+  "app": {
+    "name": "Platform admin",
+    "subtitle": "Cross-tenant access — a scope of its own, separate from every organization session"
+  },
+  "nav": {
+    "group": "Platform",
+    "organizations": "Organizations",
+    "plans": "Plans",
+    "settings": "Settings",
+    "audit": "Platform log",
+    "signOut": "Sign out"
+  },
+  "login": {
+    "title": "Platform sign-in",
+    "subtitle": "The account must be a platform administrator. This session is separate from any organization.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "busy": "Signing in…",
+    "invalid": "Wrong email or password, or the account is not a platform administrator."
+  },
+  "loading": "Loading…",
+  "save": "Save",
+  "saving": "Saving…",
+  "saved": "Saved",
+  "organizations": {
+    "title": "Organizations",
+    "subtitle": "Every company on the platform, with its real usage.",
+    "count": "{{count}} organizations",
+    "search": "Search by name or slug",
+    "allStatuses": "All statuses",
+    "empty": "No organizations",
+    "emptyBody": "The first company to sign up appears here.",
+    "suspend": "Suspend",
+    "reactivate": "Reactivate",
+    "suspendReason": "Administrative suspension from platform administration",
+    "status": {
+      "active": "Active",
+      "suspended": "Suspended",
+      "trial": "Trial",
+      "expired": "Expired",
+      "deleted": "Deleted"
+    },
+    "columns": {
+      "name": "Organization",
+      "status": "Status",
+      "plan": "Plan",
+      "members": "Members",
+      "tickets": "Tickets",
+      "created": "Created",
+      "action": "Action"
+    }
+  },
+  "plans": {
+    "title": "Plans",
+    "subtitle": "A plan's limits are read live, so a change here applies to every organization on it.",
+    "empty": "No plans",
+    "emptyBody": "Plans are seeded on first run.",
+    "inactive": "Inactive",
+    "subscribers": "{{count}} subscribers",
+    "fields": {
+      "maxUsers": "User limit",
+      "maxCustomers": "Customer limit",
+      "maxTicketsPerMonth": "Tickets per month",
+      "storageLimitMb": "Storage (MB)"
+    },
+    "names": {
+      "starter": "Starter",
+      "growth": "Growth",
+      "scale": "Scale",
+      "enterprise": "Enterprise"
+    }
+  },
+  "settings": {
+    "title": "Platform settings",
+    "subtitle": "These settings are applied: the locale and theme a new organization starts with, the security floor, and the sender identity.",
+    "defaults": "Defaults",
+    "defaultLocale": "Default locale",
+    "defaultTheme": "Default theme",
+    "theme": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "maintenance": "Maintenance mode",
+    "maintenanceHint": "Shown to users as a maintenance notice; it does not stop the API.",
+    "maintenanceMode": "Maintenance on",
+    "maintenanceNote": "Maintenance message",
+    "security": "Security policy",
+    "passwordMinLength": "Minimum password length",
+    "maxFailedLogins": "Failed logins before lock",
+    "lockMinutes": "Lock minutes",
+    "sessionIdleMinutes": "Idle minutes (0 = off)",
+    "mail": "Sender identity",
+    "mailHint": "Every message leaves with this identity. A verified domain in Resend (SPF and DKIM) is needed before real sending.",
+    "fromName": "Sender name",
+    "fromEmail": "Sender address",
+    "replyTo": "Reply-to"
+  },
+  "audit": {
+    "title": "Platform log",
+    "subtitle": "Every administrative action across organizations: who did it and when. Append-only.",
+    "count": "{{count}} rows",
+    "all": "All",
+    "empty": "Nothing recorded yet",
+    "emptyBody": "The first suspension or plan change shows up here.",
+    "columns": {
+      "time": "Time",
+      "actor": "User",
+      "action": "Action",
+      "entity": "Entity",
+      "change": "Change"
+    },
+    "actions": {
+      "organization.suspended": "Suspended an organization",
+      "organization.reactivated": "Reactivated an organization",
+      "plan.created": "Created a plan",
+      "plan.updated": "Edited a plan",
+      "settings.updated": "Changed platform settings"
+    },
+    "entities": {
+      "organization": "Organization",
+      "plan": "Plan",
+      "platform_settings": "Platform settings"
+    }
+  }
+}
