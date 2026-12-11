@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { EntitlementsService } from '../billing/entitlements.service';
 import { SlaService, type TicketSla } from '../sla/sla.service';
 import { StorageService } from '../storage/storage.service';
 import type { TenantContext } from '../../database/tenant-context';
@@ -89,7 +90,8 @@ export class TicketsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
-    private readonly sla: SlaService
+    private readonly sla: SlaService,
+    private readonly entitlements: EntitlementsService
   ) {}
 
   /**
@@ -98,6 +100,8 @@ export class TicketsService {
    * numbers; MAX() + 1 would hand both of them the same one.
    */
   async create(tenant: TenantContext, input: CreateTicketInput): Promise<TicketRow> {
+    // The plan's monthly ticket allowance is enforced here, before any row is written.
+    await this.entitlements.assertWithin(tenant, 'tickets');
     const customer = await this.prisma.scoped.customer.findFirst({
       where: { id: input.customerId, organizationId: tenant.organizationId, deletedAt: null },
       select: { id: true }
@@ -318,6 +322,7 @@ export class TicketsService {
     file: { originalName: string; mimeType: string; body: Buffer }
   ): Promise<TicketAttachmentRow> {
     await this.get(tenant, ticketId);
+    await this.entitlements.assertWithin(tenant, 'storage', file.body.byteLength);
     const extension = /\.([A-Za-z0-9]{1,8})$/.exec(file.originalName)?.[0] ?? '';
     const stored = await this.storage.put(tenant.organizationId, file.body, extension);
 

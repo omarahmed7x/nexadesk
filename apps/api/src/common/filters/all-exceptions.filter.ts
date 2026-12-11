@@ -57,7 +57,9 @@ function normalise(
     return {
       code: typeof body.code === 'string' ? body.code : defaultCode(status),
       message,
-      details: Array.isArray(rawMessage) ? rawMessage : undefined
+      // A validation failure carries the field list; any other thrown payload may carry its own
+      // structured details (the plan-limit refusal sends used/limit/plan).
+      details: Array.isArray(rawMessage) ? rawMessage : (body.details as unknown)
     };
   }
   return {

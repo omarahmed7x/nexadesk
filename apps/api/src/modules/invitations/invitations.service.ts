@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { MailService } from '../mail/mail.service';
 import { absoluteLink } from '../mail/mail.provider';
 import { PasswordService } from '../auth/password.service';
+import { EntitlementsService } from '../billing/entitlements.service';
 import { TokenService } from '../auth/token.service';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -17,10 +18,13 @@ export class InvitationsService {
     private readonly tokens: TokenService,
     private readonly passwords: PasswordService,
     private readonly mail: MailService,
-    private readonly config: ConfigService
+    private readonly config: ConfigService,
+    private readonly entitlements: EntitlementsService
   ) {}
 
   async invite(tenant: TenantContext, input: { email: string; roleId: string }) {
+    // Seats are the plan's user limit: members plus invitations nobody has accepted yet.
+    await this.entitlements.assertWithin(tenant, 'users');
     const role = await this.prisma.scoped.role.findFirst({
       where: { id: input.roleId, organizationId: tenant.organizationId }
     });

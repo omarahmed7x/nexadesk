@@ -70,6 +70,8 @@ services:
       # bypasses row-level security and would hide every isolation bug.
       DATABASE_URL: postgresql://${POSTGRES_APP_USER:-nexadesk_app}:${POSTGRES_APP_PASSWORD:-nexadesk_app}@postgres:5432/${POSTGRES_DB:-nexadesk}?schema=public
       REDIS_URL: redis://redis:6379
+      # Required and at least 32 characters; the API refuses to boot without it (src/config/env.ts).
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env, at least 32 characters}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DEFAULT_LOCALE: ${DEFAULT_LOCALE:-ar}

@@ -41,6 +41,7 @@
 | `TENANT_REQUIRED` | 400 | مسار شركة بلا شركة في السياق |
 | `TENANT_FORBIDDEN` | 403 | العضوية غير نشطة أو الشركة موقوفة |
 | `PERMISSION_DENIED` | 403 | الصلاحية غير موجودة |
+| `PLAN_LIMIT_REACHED` | 403 | الكتابة دي هتعدّي حد الخطة. الرد فيه `details: { kind, used, limit, plan }` — `kind` واحد من `users`/`customers`/`tickets`/`storage`. المؤسسة اللي ملهاش اشتراك نشط مش بتترفض |
 | `NOT_FOUND` | 404 | غير موجود أو خارج النطاق |
 | `VALIDATION_FAILED` | 422 | مدخلات غير صالحة + تفاصيل الحقول |
 | `TICKET_INVALID_TRANSITION` | 409 | انتقال حالة غير مسموح |

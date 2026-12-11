@@ -3,10 +3,11 @@
 Multi-tenant helpdesk platform for support teams. Arabic-first with a full English interface,
 RTL and LTR as equal first-class directions, light and dark themes.
 
-This repository is being built phase by phase. **Phase 3 (Support foundation)** is what exists
-today: identity and multi-tenancy from Phase 2, plus customers, departments, tickets, ticket
-messages, internal notes, attachments and the activity feed. Product areas still missing are
-listed at the bottom of this file.
+This repository is being built phase by phase. What exists today: identity and multi-tenancy,
+customers, departments, tickets with messages, notes and attachments, conversations, the customer
+portal, the SLA engine with configurable business hours, the knowledge base, the dashboard, reports,
+and billing with plans, invoices and a simulated payment. Product areas still missing are listed at
+the bottom of this file, and the phase table below says what each phase still owes.
 
 ## Where the project is
 
@@ -16,10 +17,10 @@ listed at the bottom of this file.
 | 1 | Monorepo, Docker, design tokens, Arabic and English with RTL/LTR, themes, app shell, `/health` | Done |
 | 2 | Identity and multi-tenancy: registration, sign-in, refresh, email verification, password reset, sessions, invitations, roles, permissions, tenant isolation proven by tests | Done |
 | 3 | Support foundation: customers, departments, tickets, ticket messages, internal notes, attachments, activity feed, row-level security on every ticket table | Done |
-| 4 | Conversations: threads, messages, unread state, assignment, closing, live delivery, in-app notifications, files on messages, retry after a failed send, Redis across instances. The customer portal is the remaining piece | In progress |
-| 5 | SLA engine, business hours, knowledge base, CSAT | In progress (business-hours calculator) |
-| 6 | Analytics: dashboard, reports, exports | Planned |
-| 7 | Business management: subscriptions, billing, platform administration, settings, audit | Planned |
+| 4 | Conversations: threads, messages, unread state, assignment, closing, live delivery, in-app notifications, files on messages, retry after a failed send, Redis across instances. Customer portal: sign-in, password reset, ticket list and detail, unread indicator, help pages | Done |
+| 5 | SLA engine, configurable business hours and holidays, knowledge base. CSAT is not built | Done except CSAT |
+| 6 | Analytics: dashboard and reports (ticket volume, SLA compliance, breach log). Exports are not built | Done except exports |
+| 7 | Business management: plans, subscription, invoices and simulated payment, settings. Platform administration and audit are not built | In progress |
 | 8 | Quality and security hardening | Planned |
 | 9 | Production readiness: CI/CD, deployment, final documentation | Planned |
 
@@ -68,7 +69,9 @@ docs/                  Phase 0 architecture, database, security, design and road
 ## Run it with Docker (primary path)
 
 ```bash
-cp .env.example .env          # set a real POSTGRES_PASSWORD
+cp .env.example .env
+# then edit .env: a real POSTGRES_PASSWORD, and JWT_ACCESS_SECRET (at least 32 characters,
+# `openssl rand -base64 48`). The API refuses to boot without the secret.
 docker compose up --build
 ```
 
@@ -113,6 +116,12 @@ pnpm -r test          # shared: unit, api: unit, web: unit (i18n parity, formatt
 pnpm --filter @nexadesk/api test:e2e
 pnpm build
 ```
+
+**Point the end-to-end suite at a database of its own.** It does not mock the database: every run
+registers real organizations and writes real tickets, invoices and breach rows. Running it against
+a database you care about fills that database with test organizations. Export `DATABASE_URL`,
+`REDIS_URL` and `JWT_ACCESS_SECRET` for the test process (the API does not read a `.env` file
+there), create an empty database for it, and let `prisma migrate deploy` build the schema first.
 
 ## Conventions
 
@@ -272,6 +281,13 @@ a late one as a breach), `pending` pauses the clock when the policy's `pause_on_
 resuming adds the paused seconds back onto both targets, resolving or closing sets `met`, and
 reopening puts the ticket back under evaluation. `GET /sla/breaches` lists what was missed.
 
-What is not built yet, and is therefore not claimed: configurable business hours and holidays (the
-calendar counts every minute in `Africa/Cairo`), recomputing deadlines after a priority change, the
-SLA report screen, and a dedicated worker process for the sweep (it runs inside the API today).
+Configurable business hours and holidays exist (`GET/PUT /sla/policies/:id/calendar`, and adding a
+holiday re-plans the open tickets), and the SLA numbers are reported on the reports screen.
+
+What is not built yet, and is therefore not claimed: recomputing the deadlines when a ticket's
+priority changes, a dedicated worker process for the sweep (it runs inside the API process, one
+pass at a time, and two instances sweep concurrently without a distributed lock), CSAT, report
+exports, invoice PDF download, a real payment provider (payments are simulated and say so), tax
+rules per country (the rate is a constant), enforcement of the plan limits (they are shown as usage
+against limits but nothing refuses a write over the limit yet), and manual retry of a failed email
+from the interface.

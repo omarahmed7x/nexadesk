@@ -97,8 +97,12 @@ export class BillingService {
     }));
   }
 
-  /** Live counts against the plan limits; nothing here is cached or estimated. */
-  async usage(tenant: TenantContext): Promise<UsageRow> {
+  /**
+   * The raw counters behind every limit check. The billing screen and the enforcement both read
+   * them from here, so a number on the screen and the gate that refuses a write can never
+   * disagree about what "used" means.
+   */
+  async usageRaw(tenant: TenantContext): Promise<{ users: number; customers: number; ticketsThisMonth: number; storageBytes: number }> {
     const monthStart = new Date();
     monthStart.setUTCDate(1);
     monthStart.setUTCHours(0, 0, 0, 0);
@@ -112,11 +116,17 @@ export class BillingService {
       this.prisma.scoped.storedFile.aggregate({ where: { organizationId: tenant.organizationId }, _sum: { sizeBytes: true } })
     ]);
 
+    return { users, customers, ticketsThisMonth, storageBytes: Number(storage._sum.sizeBytes ?? 0) };
+  }
+
+  /** The same counters, shaped for the screen (megabytes, rounded once). */
+  async usage(tenant: TenantContext): Promise<UsageRow> {
+    const raw = await this.usageRaw(tenant);
     return {
-      users,
-      customers,
-      ticketsThisMonth,
-      storageMb: Math.round((Number(storage._sum.sizeBytes ?? 0) / (1024 * 1024)) * 10) / 10
+      users: raw.users,
+      customers: raw.customers,
+      ticketsThisMonth: raw.ticketsThisMonth,
+      storageMb: Math.round((raw.storageBytes / (1024 * 1024)) * 10) / 10
     };
   }
 

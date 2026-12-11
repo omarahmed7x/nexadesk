@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { EntitlementsService } from '../billing/entitlements.service';
 import type { TenantContext } from '../../database/tenant-context';
 
 export interface CustomerRow {
@@ -37,7 +38,10 @@ export interface CustomerInput {
  */
 @Injectable()
 export class CustomersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly entitlements: EntitlementsService
+  ) {}
 
   async list(
     tenant: TenantContext,
@@ -108,6 +112,7 @@ export class CustomersService {
   }
 
   async create(tenant: TenantContext, input: CustomerInput): Promise<CustomerRow> {
+    await this.entitlements.assertWithin(tenant, 'customers');
     const duplicate = input.email
       ? await this.prisma.scoped.customer.findFirst({
           where: { organizationId: tenant.organizationId, email: input.email, deletedAt: null }

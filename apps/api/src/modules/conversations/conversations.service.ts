@@ -4,6 +4,7 @@ import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { RealtimePublisher } from '../../gateways/realtime-publisher';
 import { StorageService } from '../storage/storage.service';
+import { EntitlementsService } from '../billing/entitlements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
 export interface ConversationRow {
@@ -78,7 +79,8 @@ export class ConversationsService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly publisher: RealtimePublisher,
-    private readonly storage: StorageService
+    private readonly storage: StorageService,
+    private readonly entitlements: EntitlementsService
   ) {}
 
   /**
@@ -92,6 +94,7 @@ export class ConversationsService {
     file: { originalName: string; mimeType: string; body: Buffer }
   ): Promise<MessageAttachmentRow & { fileId: string }> {
     await this.assertConversation(tenant, conversationId);
+    await this.entitlements.assertWithin(tenant, 'storage', file.body.byteLength);
     const extension = /\.([A-Za-z0-9]{1,8})$/.exec(file.originalName)?.[0] ?? '';
     const stored = await this.storage.put(tenant.organizationId, file.body, extension);
     const storedFile = await this.prisma.withTenantTransaction(tenant, (tx) =>
