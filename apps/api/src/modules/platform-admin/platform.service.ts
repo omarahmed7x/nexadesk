@@ -67,12 +67,28 @@ export interface PlanPatch {
   features?: Array<{ key: string; enabled: boolean; limit: number | null }>;
 }
 
+export interface SecurityPolicy {
+  passwordMinLength: number;
+  maxFailedLogins: number;
+  lockMinutes: number;
+  sessionIdleMinutes: number;
+}
+
+export interface MailSettings {
+  fromName: string;
+  fromEmail: string;
+  replyTo: string | null;
+}
+
 export interface PlatformSettingsRow {
   id: string;
   defaultLocale: string;
   defaultTheme: string;
   maintenanceMode: boolean;
   maintenanceNote: string | null;
+  securityPolicy: SecurityPolicy;
+  mailSettings: MailSettings;
+  updatedBy: string | null;
   updatedAt: Date;
 }
 
@@ -81,7 +97,22 @@ export interface PlatformSettingsPatch {
   defaultTheme?: 'light' | 'dark' | 'system';
   maintenanceMode?: boolean;
   maintenanceNote?: string | null;
+  securityPolicy?: Partial<SecurityPolicy>;
+  mailSettings?: Partial<MailSettings>;
 }
+
+export const DEFAULT_SECURITY_POLICY: SecurityPolicy = {
+  passwordMinLength: 12,
+  maxFailedLogins: 5,
+  lockMinutes: 15,
+  sessionIdleMinutes: 0
+};
+
+export const DEFAULT_MAIL_SETTINGS: MailSettings = {
+  fromName: 'NexaDesk',
+  fromEmail: 'onboarding@resend.dev',
+  replyTo: null
+};
 
 export interface PlatformMetrics {
   organizations: { total: number; active: number; suspended: number; trial: number };
@@ -458,19 +489,29 @@ export class PlatformService {
       defaultTheme: row.defaultTheme,
       maintenanceMode: row.maintenanceMode,
       maintenanceNote: row.maintenanceNote,
+      securityPolicy: { ...DEFAULT_SECURITY_POLICY, ...(row.securityPolicy as Partial<SecurityPolicy>) },
+      mailSettings: { ...DEFAULT_MAIL_SETTINGS, ...(row.mailSettings as Partial<MailSettings>) },
+      updatedBy: row.updatedBy,
       updatedAt: row.updatedAt
     };
   }
 
   async updateSettings(patch: PlatformSettingsPatch, actorUserId: string): Promise<PlatformSettingsRow> {
     const before = await this.settings();
+    // The two jsonb columns are merged, not replaced: a request that changes one mail field must
+    // not wipe the others.
     const row = await this.db.platformSettings.update({
       where: { singleton: true },
       data: {
         ...(patch.defaultLocale !== undefined ? { defaultLocale: patch.defaultLocale } : {}),
         ...(patch.defaultTheme !== undefined ? { defaultTheme: patch.defaultTheme } : {}),
         ...(patch.maintenanceMode !== undefined ? { maintenanceMode: patch.maintenanceMode } : {}),
-        ...(patch.maintenanceNote !== undefined ? { maintenanceNote: patch.maintenanceNote } : {})
+        ...(patch.maintenanceNote !== undefined ? { maintenanceNote: patch.maintenanceNote } : {}),
+        ...(patch.securityPolicy !== undefined
+          ? { securityPolicy: { ...before.securityPolicy, ...patch.securityPolicy } }
+          : {}),
+        ...(patch.mailSettings !== undefined ? { mailSettings: { ...before.mailSettings, ...patch.mailSettings } } : {}),
+        updatedBy: actorUserId
       }
     });
 
@@ -482,8 +523,10 @@ export class PlatformService {
         defaultLocale: before.defaultLocale,
         defaultTheme: before.defaultTheme,
         maintenanceMode: before.maintenanceMode,
-        maintenanceNote: before.maintenanceNote
-      },
+        maintenanceNote: before.maintenanceNote,
+        securityPolicy: { ...before.securityPolicy },
+        mailSettings: { ...before.mailSettings }
+      } as Prisma.InputJsonValue,
       after: patch as unknown as Prisma.InputJsonValue
     });
 

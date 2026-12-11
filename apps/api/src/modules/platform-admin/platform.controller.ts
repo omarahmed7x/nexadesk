@@ -38,7 +38,22 @@ const settingsPatchSchema = z
     defaultLocale: z.enum(['ar', 'en']).optional(),
     defaultTheme: z.enum(['light', 'dark', 'system']).optional(),
     maintenanceMode: z.boolean().optional(),
-    maintenanceNote: z.string().trim().max(300).nullable().optional()
+    maintenanceNote: z.string().trim().max(300).nullable().optional(),
+    securityPolicy: z
+      .object({
+        passwordMinLength: z.number().int().min(8).max(128).optional(),
+        maxFailedLogins: z.number().int().min(3).max(20).optional(),
+        lockMinutes: z.number().int().min(1).max(1440).optional(),
+        sessionIdleMinutes: z.number().int().min(0).max(10080).optional()
+      })
+      .optional(),
+    mailSettings: z
+      .object({
+        fromName: z.string().trim().min(2).max(80).optional(),
+        fromEmail: z.string().trim().email().max(254).optional(),
+        replyTo: z.string().trim().email().max(254).nullable().optional()
+      })
+      .optional()
   })
   .refine((value) => Object.keys(value).length > 0, { message: 'Nothing to change' });
 const auditQuerySchema = z.object({

@@ -96,13 +96,20 @@ export class AuthService {
           isDefault: true
         }
       });
+      // A new account starts on the platform defaults (docs/03 platform_settings): the owner
+      // asked for the language, otherwise the platform's default locale and theme apply.
+      const platformSettings = await this.prisma.unscoped.platformSettings.findFirst({
+        where: { singleton: true },
+        select: { defaultLocale: true, defaultTheme: true }
+      });
       const user = await tx.user.create({
         data: {
           id: userId,
           email: dto.email,
           passwordHash,
           fullName: dto.fullName,
-          locale: dto.locale,
+          locale: dto.locale ?? platformSettings?.defaultLocale ?? null,
+          theme: platformSettings?.defaultTheme ?? null,
           status: 'active'
         }
       });

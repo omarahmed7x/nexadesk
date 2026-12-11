@@ -82,6 +82,11 @@ model PlatformSettings {
   defaultTheme    String   @default("system") @map("default_theme")
   maintenanceMode Boolean  @default(false) @map("maintenance_mode")
   maintenanceNote String?  @map("maintenance_note")
+  /// The platform-wide floor: password length, failed-login lock, idle session (docs/03).
+  securityPolicy  Json     @default("{\"passwordMinLength\": 12, \"maxFailedLogins\": 5, \"lockMinutes\": 15, \"sessionIdleMinutes\": 0}") @map("security_policy")
+  /// The sender identity every outgoing message uses.
+  mailSettings    Json     @default("{\"fromName\": \"NexaDesk\", \"fromEmail\": \"onboarding@resend.dev\", \"replyTo\": null}") @map("mail_settings")
+  updatedBy       String?  @map("updated_by") @db.Uuid
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

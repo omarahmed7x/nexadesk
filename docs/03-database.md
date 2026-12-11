@@ -371,11 +371,12 @@ erDiagram
 | `sla_policies → tickets` | RESTRICT | السياسة تُعطّل، ما تتحذفش |
 | `subscription_plans → subscriptions` | RESTRICT | الخطة تُعطّل، ما تتحذفش |
 
-> **الوضع الفعلي لـ`platform_settings` (١١ ديسمبر ٢٠٢٦):** الجدول موجود من الـinit migration بالأعمدة
-> `id, singleton, default_locale, default_theme, maintenance_mode, maintenance_note, created_at, updated_at`.
-> `security_policy` و`mail_settings` و`updated_by` من التصميم **لسه مش موجودين**، وكذلك العمود اسمه
-> `maintenance_note` مش `maintenance_message`. الـAPI بيقرأ ويكتب الموجود بس، وأي توسيع بيحتاج
-> migration إضافي وقرار في محتواه.
+> **الوضع الفعلي لـ`platform_settings` (١١ ديسمبر ٢٠٢٦):** الجدول كان من الـinit migration، والـmigration
+> `20261211140000_platform_settings_fields` ضاف الحقول الناقصة من التصميم: `security_policy jsonb`
+> (الحد الأدنى للأمان: طول كلمة المرور، عدد المحاولات، مدة القفل، مدة الخمول)، `mail_settings jsonb`
+> (اسم المُرسل وبريده والـreply-to)، و`updated_by` بمفتاح أجنبي لـ`users` بـ`SET NULL`. العمود اسمه
+> `maintenance_note` مش `maintenance_message` زي التصميم — الاسم اتساب زي ما هو لأن تغييره كسر
+> migration قديم.
 
 > **منفذ** في migration `20261211080000_platform_audit_logs` (إضافية بالكامل): `platform_audit_logs`
 > بيسجل اللي إدارة المنصة عملته عبر المؤسسات (`organization.suspended`, `organization.reactivated`,

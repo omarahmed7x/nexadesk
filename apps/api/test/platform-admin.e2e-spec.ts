@@ -293,6 +293,46 @@ describe('platform administration (e2e)', () => {
     await request(server()).get('/api/v1/platform/settings').set(auth(ownerB)).expect(403);
   });
 
+  it('keeps the security and mail settings, merging rather than replacing them', async () => {
+    const before = await request(server()).get('/api/v1/platform/settings').set(platform()).expect(200);
+    expect(before.body.securityPolicy).toMatchObject({ passwordMinLength: expect.any(Number) });
+    expect(before.body.mailSettings).toMatchObject({ fromEmail: expect.any(String) });
+
+    const changed = await request(server())
+      .patch('/api/v1/platform/settings')
+      .set(platform())
+      .send({ securityPolicy: { passwordMinLength: 14 }, mailSettings: { fromName: 'NexaDesk Support' } })
+      .expect(200);
+    expect(changed.body.securityPolicy.passwordMinLength).toBe(14);
+    // The fields the request did not mention are still there.
+    expect(changed.body.securityPolicy.maxFailedLogins).toBe(before.body.securityPolicy.maxFailedLogins);
+    expect(changed.body.mailSettings.fromName).toBe('NexaDesk Support');
+    expect(changed.body.mailSettings.fromEmail).toBe(before.body.mailSettings.fromEmail);
+    // The row records who changed it last.
+    expect(changed.body.updatedBy).toEqual(expect.any(String));
+
+    await request(server())
+      .patch('/api/v1/platform/settings')
+      .set(platform())
+      .send({ securityPolicy: { passwordMinLength: 4 } })
+      .expect(400);
+    await request(server())
+      .patch('/api/v1/platform/settings')
+      .set(platform())
+      .send({ mailSettings: { fromEmail: 'not-an-email' } })
+      .expect(400);
+
+    // Put the floor back where it was.
+    await request(server())
+      .patch('/api/v1/platform/settings')
+      .set(platform())
+      .send({
+        securityPolicy: { passwordMinLength: before.body.securityPolicy.passwordMinLength },
+        mailSettings: { fromName: before.body.mailSettings.fromName }
+      })
+      .expect(200);
+  });
+
   it('locks the platform sign-in after five wrong passwords', async () => {
     const email = `platform-c-${stamp}@example.test`;
     await register(`Platform C ${stamp}`, email);

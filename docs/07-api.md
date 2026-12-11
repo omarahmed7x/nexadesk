@@ -298,10 +298,10 @@
 - **قفل الدخول:** `POST /platform/auth/login` عليه نفس قاعدة دخول الفريق — ٥ كلمات مرور غلط تقفل
   الحساب ١٥ دقيقة. كلمة المرور الصح من حساب مش مدير منصة بترفض من غير ما تزوّد عدّاد القفل،
   فمستخدم عادي بيدخل غلط على مسار المنصة ما بيتقفلش حسابه في شركته.
-- **الإعدادات:** `platform_settings` صف واحد (الجدول موجود من الـinit migration). المنفذ منه
-  `default_locale` و`default_theme` (اللي مؤسسة جديدة بتبدأ بيهم) و`maintenance_mode` و
-  `maintenance_note`. `security_policy` و`mail_settings` و`updated_by` اللي في docs/03 لسه مش
-  موجودين في الجدول — محتاجين migration إضافي وقرار في محتواهم، فمش مبنيين.
+- **الإعدادات:** `platform_settings` صف واحد فيه `default_locale`, `default_theme`,
+  `maintenance_mode`, `maintenance_note`, `security_policy` (jsonb), `mail_settings` (jsonb),
+  `updated_by`. الحقول الـjsonb بتتدمج مش بتستبدل: طلب بيغيّر حقل واحد بيسيب الباقي. ومؤسسة جديدة
+  بتاخد `default_locale` و`default_theme` من الإعدادات وقت التسجيل (`auth.service.register`).
 - **حدود الخطة بتتقرأ لايف:** `PATCH /platform/plans/:id` بيغيّر اللي كل المؤسسات على الخطة مسموح
   تعمله من الطلب اللي بعده، عشان كده قبل/بعد بيتسجلوا في سجل المنصة.
 - **الواجهة:** مفيش شاشة منصة في السلايس دي؛ الشاشات محتاجة مراجعة تصميم من عمر الأول.
