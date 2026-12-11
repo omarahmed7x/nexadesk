@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+/** An empty value in `.env` means "not set", not "set to the empty string". */
+const optionalText = (min = 1) =>
+  z.preprocess((value) => (value === '' ? undefined : value), z.string().min(min).optional());
+
 /**
  * Environment contract (docs/02-architecture.md §13.4).
  * A missing or malformed variable stops the process at boot — a half-configured
@@ -20,12 +24,12 @@ export const envSchema = z.object({
   HEALTH_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   MAIL_DRIVER: z.enum(['log', 'smtp', 'resend']).default('log'),
-  RESEND_API_KEY: z.string().min(1).optional(),
-  MAIL_FROM: z.string().min(3).optional(),
-  MAIL_REPLY_TO: z.string().optional(),
+  RESEND_API_KEY: optionalText(),
+  MAIL_FROM: optionalText(3),
+  MAIL_REPLY_TO: optionalText(),
   MAIL_WORKER_ENABLED: z.enum(['true', 'false']).default('true'),
   /** Resend webhook signing secret (whsec_...). Without it the webhook endpoint refuses events. */
-  RESEND_WEBHOOK_SECRET: z.string().min(1).optional()
+  RESEND_WEBHOOK_SECRET: optionalText()
 }).superRefine((env, ctx) => {
   // The log driver writes the whole message body, and every one of those bodies carries a
   // single-use link (verify email, invite, reset). That is a credential, and production logs
