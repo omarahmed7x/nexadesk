@@ -384,6 +384,9 @@ erDiagram
 > `PlatformPrismaService.withPlatform`، والصلاحية `SELECT, INSERT` فقط — append-only زي سجل الشركة.
 
 **قاعدة الحذف النهائي:** مفيش أي مسار في التطبيق بيعمل `DELETE` على `organizations` أو `users` أو `tickets`. الحذف الفعلي بيتم بأمر إداري موثق (script) بعد تصدير البيانات، وبيسجل في `audit_logs` بنوع `admin_purge`.
+**ومن ١١ ديسمبر ٢٠٢٦ القاعدة دي محفوظة بالـgrant مش بالكود بس:** migration `20261211101000_no_hard_delete`
+بيسحب `DELETE` على الجداول التلاتة من `nexadesk_app`، فلو حد كتب `delete` في الكود بعد كده الداتابيز هترفض،
+والاختبار `test/append-only.e2e-spec.ts` بيتأكد من الصلاحيات.
 
 ---
 

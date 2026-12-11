@@ -75,6 +75,20 @@ describe('append-only tables (e2e)', () => {
     expect(granted.canSelect).toBe(true);
   });
 
+  it('gives the application no way to hard-delete an organization, a user or a ticket', async () => {
+    // docs/03-database.md: deletion is a documented admin script, never an API path. Checked by
+    // privilege rather than by a live DELETE, because organizations and users carry no row level
+    // policy and a probe would really delete a row if the grant ever came back.
+    for (const table of ['organizations', 'users', 'tickets']) {
+      const granted = await rights(table);
+      expect({ table, canDelete: granted.canDelete }).toEqual({ table, canDelete: false });
+      // The application still has to work: these are ordinary writable tables.
+      expect(granted.canUpdate).toBe(true);
+      expect(granted.canSelect).toBe(true);
+      expect(granted.canInsert).toBe(true);
+    }
+  });
+
   it('still allows reading the trails', async () => {
     const rows = await prisma.$queryRawUnsafe<Array<{ count: bigint }>>(`SELECT count(*)::bigint AS count FROM audit_logs`);
     expect(rows[0]?.count).toBeGreaterThanOrEqual(0n);
