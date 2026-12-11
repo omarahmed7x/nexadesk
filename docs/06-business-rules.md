@@ -1,100 +1,115 @@
-# 06 — قواعد العمل
+# 06 — Business rules
 
-**المصدر:** PART 12 (التذاكر)، PART 14 (SLA)، PART 16 (الإشعارات)، PART 18 (رضا العملاء)، PART 19 (التدقيق)، PART 20 (الاشتراكات)، PART 10/11/15/23/24.
-**المرتبط:** الجداول في `03-database.md`، الصلاحيات في `05-permissions.md`، المسارات في `07-api.md`.
+**Source:** PART 12 (tickets), PART 14 (SLA), PART 16 (notifications), PART 18 (customer satisfaction),
+PART 19 (auditing), PART 20 (subscriptions), PART 10/11/15/23/24.
+**Related:** the tables in `03-database.md`, the permissions in `05-permissions.md`, the routes in
+`07-api.md`.
 
-القواعد هنا مكتوبة بشكل قابل للتحويل لكود مباشرة: كل قاعدة لها شرط، ونتيجة، وأثر جانبي، ومكان واحد للتنفيذ.
+The rules here are written so they convert straight into code: every rule has a condition, a result, a
+side effect, and one place where it is implemented.
 
 ---
 
-## 1. دورة حياة التذكرة
+## 1. The ticket lifecycle
 
-### 1.1 الحالات
+### 1.1 States
 
-| الحالة | المعنى | بتوقف عدّاد SLA؟ | بتظهر للعميل؟ |
-|--------|--------|------------------|----------------|
-| `open` | جديدة، لم يبدأ العمل | ❌ | ✅ |
-| `in_progress` | وكيل بيشتغل عليها | ❌ | ✅ |
-| `pending` | مستنية العميل أو طرف خارجي | ✅ (لو السياسة كده) | ✅ |
-| `resolved` | اتحلت، مستنية تأكيد/إغلاق | ✅ (الحل اتحقق) | ✅ |
-| `closed` | منتهية نهائيًا | ✅ | ✅ |
-| `reopened` | كانت محلولة ورجعت | ❌ (دورة جديدة) | ✅ |
+| State | Meaning | Stops the SLA clock? | Visible to the customer? |
+|-------|---------|----------------------|--------------------------|
+| `open` | new, work has not started | no | yes |
+| `in_progress` | an agent is working on it | no | yes |
+| `pending` | waiting on the customer or a third party | yes (when the policy says so) | yes |
+| `resolved` | resolved, waiting for confirmation or closing | yes (resolution reached) | yes |
+| `closed` | finished for good | yes | yes |
+| `reopened` | was resolved and came back | no (a new cycle) | yes |
 
-### 1.2 مصفوفة الانتقالات
+### 1.2 The transition matrix
 
-أي انتقال مش في الجدول ده = 409 مع رمز `TICKET_INVALID_TRANSITION`. الجدول هو المصدر الوحيد (`ticket-state.machine.ts`)، والواجهة بتقرا منه عشان تعرض الأزرار.
+Any transition not in this table is a 409 with the code `TICKET_INVALID_TRANSITION`. The table is the
+only source (`ticket-state.machine.ts`), and the interface reads it to decide which buttons to show.
 
-| من | إلى | مين | شروط | أثر جانبي |
-|----|-----|-----|-------|-----------|
-| — | `open` | من عنده `tickets.create` أو العميل | بيانات صحيحة + حدود الخطة | إنشاء SLA + رقم + إشعار "تذكرة جديدة" |
-| `open` | `in_progress` | `tickets.update` | تعيين وكيل | بدء أول رد محسوب؟ لا — العدّاد شغال من الإنشاء |
-| `open` | `pending` | `tickets.update` | سبب مطلوب | إيقاف العدّاد + إشعار العميل |
-| `open` | `resolved` | `tickets.resolve` | فيه رد عام واحد على الأقل | تسجيل `resolved_at` + إغلاق SLA + طلب تقييم |
-| `open` | `closed` | `tickets.close` | — | إغلاق مباشر مسموح (تذكرة مكررة/غير صالحة) |
-| `in_progress` | `pending` | `tickets.update` | سبب مطلوب | إيقاف العدّاد |
-| `in_progress` | `resolved` | `tickets.resolve` | فيه رد عام | زي فوق |
-| `in_progress` | `open` | `tickets.update` | إلغاء التعيين | — |
-| `pending` | `in_progress` | `tickets.update` أو رد العميل | — | استئناف العدّاد |
-| `pending` | `resolved` | `tickets.resolve` | — | إغلاق SLA |
+| From | To | Who | Conditions | Side effect |
+|------|----|-----|------------|-------------|
+| — | `open` | anyone with `tickets.create`, or the customer | valid data plus plan limits | create the SLA row and the number, notify "new ticket" |
+| `open` | `in_progress` | `tickets.update` | an agent is assigned | does it start the first response? No — the clock runs from creation |
+| `open` | `pending` | `tickets.update` | a reason is required | pause the clock, notify the customer |
+| `open` | `resolved` | `tickets.resolve` | at least one public reply exists | record `resolved_at`, close the SLA, request a rating |
+| `open` | `closed` | `tickets.close` | — | a direct close is allowed (duplicate or invalid ticket) |
+| `in_progress` | `pending` | `tickets.update` | a reason is required | pause the clock |
+| `in_progress` | `resolved` | `tickets.resolve` | a public reply exists | as above |
+| `in_progress` | `open` | `tickets.update` | the assignment is removed | — |
+| `pending` | `in_progress` | `tickets.update` or a customer reply | — | resume the clock |
+| `pending` | `resolved` | `tickets.resolve` | — | close the SLA |
 | `pending` | `closed` | `tickets.close` | — | — |
-| `resolved` | `closed` | `tickets.close` أو إغلاق تلقائي | مرت مدة السماح | — |
-| `resolved` | `reopened` | `tickets.reopen` | خلال مدة السماح (أو بعدها بصلاحية) | `reopen_count++` + دورة SLA جديدة للحل |
-| `closed` | `reopened` | `tickets.reopen` | خلال مدة السماح | نفس فوق |
+| `resolved` | `closed` | `tickets.close` or the automatic close | the grace period has passed | — |
+| `resolved` | `reopened` | `tickets.reopen` | inside the grace period (or beyond it with a permission) | `reopen_count++` and a new resolution cycle |
+| `closed` | `reopened` | `tickets.reopen` | inside the grace period | the same |
 | `reopened` | `in_progress` | `tickets.update` | — | — |
-| `reopened` | `resolved` | `tickets.resolve` | فيه رد عام | — |
+| `reopened` | `resolved` | `tickets.resolve` | a public reply exists | — |
 
-**قواعد إضافية:**
-- `closed` ما ترجعش `in_progress` مباشرة — لازم `reopened` أولًا. ده بيمنع تعديل تاريخ مغلق بالغلط.
-- `resolved → closed` تلقائي بعد **٧٢ ساعة** (قيمة قابلة للضبط لكل شركة) عن طريق Job، وبيتسجل في النشاط بنوع `auto_closed`.
-- العميل يقدر يعيد فتح تذكرة محلولة/مغلقة خلال **١٤ يومًا**، وبعدها لازم تذكرة جديدة مرتبطة بالأصل (`related_ticket_id` في الملاحظات).
-- `reopen_count` بيتزايد في كل مرة، ولو زاد عن ٣ بيتحط وسم `recurring_issue` تلقائيًا.
+**Additional rules:**
+- `closed` never goes back to `in_progress` directly: it must go through `reopened`. That prevents a
+  closed record being edited by mistake.
+- `resolved` becomes `closed` automatically after **72 hours** (a value each company can configure)
+  through a job, recorded in the activity as `auto_closed`.
+- A customer may reopen a resolved or closed ticket within **14 days**; after that a new ticket has to
+  be opened and linked to the original (`related_ticket_id` in the notes).
+- `reopen_count` increments every time, and above three the ticket is tagged `recurring_issue`
+  automatically.
 
-### 1.3 تعريف "أول رد"
+### 1.3 The definition of "first response"
 
-أول **رسالة عامة** من عضو فريق الشركة على التذكرة:
-- الرسائل الداخلية (`is_internal=true`) **ما بتحسبش**.
-- رسائل النظام **ما بتحسبش**.
-- رد العميل **ما بيحسبش** (هو اللي التذكرة مستنياه).
-- أول رد بيوقف عدّاد "First Response" وبيبدأ عدّاد "Resolution" اللي شغال أصلًا من الإنشاء.
+The first **public message** from a member of the company team on the ticket:
+- internal messages (`is_internal=true`) **do not count**;
+- system messages **do not count**;
+- a customer reply **does not count** (it is what the ticket is waiting for);
+- the first response stops the first-response clock and leaves the resolution clock running, which
+  started at creation.
 
-### 1.4 رقم التذكرة
+### 1.4 The ticket number
 
 ```
 ticket_number = "{organization_settings.ticket_number_prefix}-{sequence}"
-مثال: ACME-1042
+example: ACME-1042
 ```
-- التسلسل لكل شركة على حدة، بيتولد داخل Transaction بقفل على صف عدّاد الشركة (`SELECT ... FOR UPDATE`)، مش `MAX()+1`.
-- البادئة قابلة للتعديل في إعدادات الشركة، والتغيير ما بيأثرش على الأرقام القديمة.
-- الرقم للعرض والدعم البشري؛ الربط الداخلي بالـUUID.
+- The sequence is per company, generated inside the transaction with a lock on the company counter row
+  (`SELECT ... FOR UPDATE`), not with `MAX() + 1`.
+- The prefix is editable in the company settings, and changing it does not affect older numbers.
+- The number is for display and human support; the internal link is the UUID.
 
-### 1.5 قواعد التعيين
+### 1.5 Assignment rules
 
-- ممنوع تعيين غير عضو نشط في نفس الشركة (TKT-30) — فحص في الخدمة + قيد مركب في قاعدة البيانات.
-- التعيين بيوقفش عدّاد SLA، إلا لو التذكرة كانت `pending` فبترجع `in_progress`.
-- `Assign To Me` محتاج `tickets.assign.self`؛ التعيين لغيره محتاج `tickets.assign`.
-- إعادة التعيين بتتسجل في النشاط من/إلى.
-- وكيل في إجازة (مش موجود في المواصفات كحالة): لو العضوية `suspended`، التذاكر المُعيَّنة لها بتظهر لمدير القسم في قائمة "تحتاج تعيين".
+- Assigning someone who is not an active member of the same company is forbidden (TKT-30): a check in
+  the service plus a composite constraint in the database.
+- Assignment does not stop the SLA clock, unless the ticket was `pending`, in which case it returns to
+  `in_progress`.
+- `Assign to me` needs `tickets.assign.self`; assigning someone else needs `tickets.assign`.
+- Reassignment is recorded in the activity with the from and to values.
+- An agent on leave (not a state in the requirements): when the membership is `suspended`, the tickets
+  assigned to them appear to the department manager in a "needs assignment" list.
 
 ---
 
-## 2. حساب SLA
+## 2. SLA calculation
 
-### 2.1 المدخلات
+### 2.1 Inputs
 
-| المدخل | المصدر |
-|--------|--------|
-| وقت الإنشاء | `tickets.created_at` |
-| الأولوية | `tickets.priority` |
-| السياسة | `sla_policies` (أول رد + حل + هل `pending` توقف) |
-| تقويم العمل | `business_hours.weekly_schedule` + `timezone` |
-| الإجازات | `holidays` |
-| التعليق | `sla_tracking.paused_at` + `total_paused_seconds` |
-| أول رد | `tickets.first_response_at` |
-| الحل | `tickets.resolved_at` |
+| Input | Source |
+|-------|--------|
+| Creation time | `tickets.created_at` |
+| Priority | `tickets.priority` |
+| Policy | `sla_policies` (first response, resolution, whether `pending` pauses) |
+| Working calendar | `business_hours.weekly_schedule` plus `timezone` |
+| Holidays | `holidays` |
+| Pausing | `sla_tracking.paused_at` plus `total_paused_seconds` |
+| First response | `tickets.first_response_at` |
+| Resolution | `tickets.resolved_at` |
 
-### 2.2 الخوارزمية
+### 2.2 The algorithm
 
-المبدأ: **نمشي على تقويم العمل دقيقة بدقيقة منطقيًا، مش نطرح تاريخين.** الدالة نقية (Pure): بتاخد كل حاجة كمدخل وبترجع نتيجة، من غير أي قراءة من قاعدة البيانات، فتقدر تتختبر وحدها.
+The principle: **walk the working calendar minute by minute logically, rather than subtracting two
+dates.** The function is pure: it takes everything as input and returns a result with no database read,
+so it can be tested on its own.
 
 ```
 function computeDueAt(startAt, minutes, calendar, holidays, timezone):
@@ -110,316 +125,415 @@ function computeDueAt(startAt, minutes, calendar, holidays, timezone):
     return t
 
 function computeState(tracking, now):
-    if tracking.first_response_at is null and now > first_response_due_at → breach(first_response)
-    if tracking.resolved_at is null     and now > resolution_due_at     → breach(resolution)
-    if now > resolution_due_at - 25% of window → at_risk
-    else → on_track
+    if tracking.first_response_at is null and now > first_response_due_at -> breach(first_response)
+    if tracking.resolved_at is null     and now > resolution_due_at     -> breach(resolution)
+    if now > resolution_due_at - 25% of window -> at_risk
+    else -> on_track
 ```
 
-**التعليق:** عند `pending` بنسجل `paused_at`؛ عند الاستئناف بنحسب `paused_seconds` ونضيفها على `first_response_due_at` و`resolution_due_at`. الأعمدة المحسوبة (`due_at`) هي اللي بتتقرا في القوائم والتقارير، والحساب الكامل بيتم عند كل تغيير مؤثر (إنشاء، تغيير أولوية، تغيير سياسة، تعليق، استئناف).
+**Pausing:** on `pending` we record `paused_at`; on resume we compute `paused_seconds` and add it to
+both `first_response_due_at` and `resolution_due_at`. The computed columns (`due_at`) are what the lists
+and reports read, and the full calculation runs on every change that matters (creation, priority
+change, policy change, pause, resume).
 
-**ليه `nextWorkingInstant` قبل البدء؟** لأن تذكرة اتفتحت الجمعة ٢٢:٠٠ لازم تبدأ من أول دقيقة عمل، مش تستهلك من وقت مفيش فيه عمل.
+**Why `nextWorkingInstant` before starting?** Because a ticket opened on Friday at 22:00 has to start at
+the first working minute, not consume time in which no work happens.
 
-### 2.3 مثال محسوب
+### 2.3 A worked example
 
-السياسة: High — أول رد ٦٠ دقيقة، حل ٨ ساعات. التقويم: الأحد–الخميس ٠٩:٠٠–١٧:٠٠، الجمعة والسبت مغلقين، المنطقة `Africa/Cairo`، ومفيش إجازات.
+Policy: High — 60 minutes to first response, 8 hours to resolution. Calendar: Sunday to Thursday
+09:00–17:00, Friday and Saturday closed, `Africa/Cairo`, no holidays.
 
-| الحدث | الوقت | الوقت المستهلك | الوقت المتبقي |
-|-------|-------|-----------------|----------------|
-| إنشاء التذكرة | الخميس ١٦:٣٠ | ٣٠ دقيقة (١٦:٣٠–١٧:٠٠) | ٣٠ دقيقة |
-| الجمعة والسبت | مغلق | ٠ | ٣٠ دقيقة |
-| الأحد ٠٩:٠٠ | بداية عمل | ٣٠ دقيقة | ٠ |
-| **استحقاق أول رد** | **الأحد ٠٩:٣٠** | | |
+| Event | Time | Time consumed | Time remaining |
+|-------|------|---------------|----------------|
+| Ticket created | Thursday 16:30 | 30 minutes (16:30–17:00) | 30 minutes |
+| Friday and Saturday | closed | 0 | 30 minutes |
+| Sunday 09:00 | work starts | 30 minutes | 0 |
+| **First response due** | **Sunday 09:30** | | |
 
-ولو التذكرة اتحولت `pending` الأحد ٠٩:١٠ ورجعت `in_progress` الأحد ١١:٤٠: الوقت المستهلك ١٠ دقايق + ٢٠ دقيقة متبقية، فالاستحقاق بيبقى الأحد ١٢:٠٠.
+If the ticket moved to `pending` on Sunday at 09:10 and back to `in_progress` at 11:40, then 10 minutes
+were consumed with 20 remaining, so the due time becomes Sunday 12:00.
 
-### 2.4 الحالات الحدية المطلوب اختبارها
+### 2.4 Edge cases that must be tested
 
-| # | الحالة | النتيجة المتوقعة |
-|---|--------|-------------------|
-| SLA-T01 | إنشاء خارج ساعات العمل | العدّاد يبدأ من أول ساعة عمل |
-| SLA-T02 | إنشاء يوم إجازة | يبدأ من أول يوم عمل بعدها |
-| SLA-T03 | الإنشاء قبل نهاية اليوم بـ٥ دقايق والهدف ٦٠ دقيقة | ٥ دقايق اليوم + ٥٥ من اليوم التالي |
-| SLA-T04 | تعليق واستئناف متعدد | مجموع فترات التعليق يُضاف للاستحقاق |
-| SLA-T05 | تعليق والسياسة `pause_on_pending=false` | العدّاد مستمر |
-| SLA-T06 | تغيير الأولوية من Low إلى Critical | إعادة حساب من وقت الإنشاء بالسياسة الجديدة |
-| SLA-T07 | تغيير الأولوية من Critical إلى Low | إعادة حساب؛ التجاوز المسجل قبل التغيير يبقى مسجلًا |
-| SLA-T08 | حل قبل الاستحقاق | `met` ولا تجاوز |
-| SLA-T09 | إعادة فتح بعد الحل | دورة حل جديدة؛ تجاوز الحل الأول يبقى مسجلًا |
-| SLA-T10 | تغيير ساعات العمل أثناء تذكرة مفتوحة | إعادة حساب التذاكر المفتوحة بالتقويم الجديد |
-| SLA-T11 | توقيت صيفي (DST) في `Africa/Cairo` | الحساب بتوقيت المنطقة مش بإزاحة ثابتة |
-| SLA-T12 | هدف الحل أقل من ساعات العمل المتبقية في اليوم | يمتد لليوم التالي |
-| SLA-T13 | إغلاق مباشر بدون حل | لا تجاوز حل (التذكرة أُغلقت إداريًا) |
-| SLA-T14 | تذكرة بلا سياسة (أولوية بلا سياسة نشطة) | لا تتبع SLA، وتظهر بعلامة "بلا سياسة" |
+| # | Case | Expected result |
+|---|------|-----------------|
+| SLA-T01 | created outside working hours | the clock starts at the first working hour |
+| SLA-T02 | created on a holiday | it starts at the first working day after it |
+| SLA-T03 | created 5 minutes before the end of the day with a 60-minute target | 5 minutes today plus 55 the next day |
+| SLA-T04 | repeated pausing and resuming | the total paused time is added to the due time |
+| SLA-T05 | paused while the policy has `pause_on_pending=false` | the clock keeps running |
+| SLA-T06 | priority changed from Low to Critical | recalculated from the creation time under the new policy |
+| SLA-T07 | priority changed from Critical to Low | recalculated, and a breach recorded before the change stays recorded |
+| SLA-T08 | resolved before the due time | `met` with no breach |
+| SLA-T09 | reopened after resolution | a new resolution cycle, and the first cycle's breach stays recorded |
+| SLA-T10 | working hours changed while a ticket is open | the open tickets are recalculated on the new calendar |
+| SLA-T11 | daylight saving time in `Africa/Cairo` | computed in the zone, not with a fixed offset |
+| SLA-T12 | the resolution target is longer than the hours left today | it extends into the next day |
+| SLA-T13 | a direct close with no resolution | no resolution breach (the ticket was closed administratively) |
+| SLA-T14 | a ticket with no policy (a priority with no active policy) | it does not follow an SLA, and is marked "no policy" |
 
-### 2.4.1 حالة التنفيذ (§2 — SLA-T06/T07، BRL-03)
+### 2.4.1 Implementation state (§2 — SLA-T06/T07, BRL-03)
 
-**منفّذ (١١ ديسمبر ٢٠٢٦):** تغيير الأولوية بقى مسار حقيقي (`PATCH /tickets/:id/priority`، صلاحية
-`tickets.update`، بـ`version`)، وبيعيد حساب الاستحقاقين من وقت إنشاء التذكرة بالسياسة اللي بقت
-مطابقة للأولوية الجديدة (`SlaService.replanForPriority`). التجاوز المسجل قبل التغيير بيفضل مكانه،
-والوقت الموقوف المتراكم بيتضاف على الاستحقاقين الجديدين بنفس طريقة الاستئناف. تذكرة الأولوية
-الجديدة ملهاش سياسة ولا سياسة افتراضية: صف التتبع بيتشال بس لو مفيش تجاوزات مسجلة، غير كده بيفضل
-زي ما هو وبيتسجل تحذير. الغطاء: `test/ticket-priority.e2e-spec.ts` (٦ حالات).
+**Implemented (11 December 2026):** changing the priority is a real route
+(`PATCH /tickets/:id/priority`, permission `tickets.update`, with `version`), and it recalculates both
+due times from the ticket's creation time under the policy that now matches the new priority
+(`SlaService.replanForPriority`). A breach recorded before the change stays where it is, and the
+accumulated paused time is added to both new due times the same way a resume does. If the new priority
+has no policy and there is no default policy, the tracking row is removed only when no breaches are
+recorded; otherwise it stays as it is and a warning is logged. Coverage:
+`test/ticket-priority.e2e-spec.ts` (six cases).
 
-### 2.5 كشف التجاوز
+### 2.5 Breach detection
 
-- `sla-scan` كل دقيقة بيقرا `sla_tracking` بـ`next_check_at <= now()`، بيحدّث `state`، وبيضيف `sla_breaches` مرة واحدة لكل نوع (`unique(ticket_id, breach_type)`).
-- التنبيه "قبل التجاوز" بيتبعت عند ٧٥٪ من المدة (`at_risk`)، مرة واحدة لكل نوع.
-- التجاوز المسجل **ما بيتشالش** لو الأولوية اتغيرت بعدين. ده تاريخ، مش حالة حالية.
-- `minutes_over` بيتحسب من `due_at` لوقت الحل/الرد الفعلي أو للآن لو لسه.
+- `sla-scan` runs every minute, reads `sla_tracking` by `next_check_at <= now()`, updates `state`, and
+  inserts into `sla_breaches` once per type (`unique(ticket_id, breach_type)`).
+- The "approaching breach" notice goes out at 75% of the window (`at_risk`), once per type.
+- A recorded breach **is never removed** if the priority changes later. It is history, not current
+  state.
+- `minutes_over` is computed from `due_at` to the actual resolution or response time, or to now if it
+  has not happened.
 
----
+### 2.6 Who writes the breach row
 
-### 2.4.1 مين بيكتب صف التجاوز
+`sla_breaches` is the only source for any breach number in the reports, so every path that detects a
+breach must write its row:
 
-سجل `sla_breaches` هو المصدر الوحيد لأي رقم تجاوز في التقارير، فلازم كل مسار بيكتشف تجاوز يكتب صفه:
+| Path | Writes `detected_by` | When |
+|------|----------------------|------|
+| the periodic sweep | `sweep` | a ticket **still open** passed its due time |
+| a late first response | `reply` | the reply was recorded after the first-response due time |
+| a late resolution | `resolution` | the ticket was closed **after** the resolution due time |
 
-| المسار | بيكتب `detected_by` | إمتى |
-|--------|---------------------|------|
-| المتابعة الدورية (sweep) | `sweep` | تذكرة **لسه مفتوحة** عدّى استحقاقها |
-| أول رد متأخر | `reply` | الرد اتسجل بعد استحقاق أول رد |
-| حل متأخر | `resolution` | التذكرة اتقفلت **بعد** استحقاق الحل |
+The important edge case: resolving after the resolution due time used to be recorded as `met` with no
+breach row, and the sweep never sees resolved tickets, so the breach disappeared from the log and the
+report looked clean. Now `evaluateSla` returns `breached`/`resolution` when
+`resolved_at > resolution_due_at`, `syncResolution` writes the row at that moment
+(`detected_by='resolution'`), and the unique key on `(ticket_id, breach_type)` prevents duplicates.
 
-الحالة الحدية المهمة: الحل بعد استحقاق الحل كان بيتسجل `met` من غير صف تجاوز، والمتابعة الدورية مش بتشوف التذاكر المحلولة أصلًا، فالتجاوز كان يضيع من السجل والتقرير يبان سليم. دلوقتي `evaluateSla` بترجع `breached`/`resolution` لو `resolved_at > resolution_due_at`، و`syncResolution` بتكتب الصف بنفس اللحظة (`detected_by='resolution'`)، والمفتاح الفريد على `(ticket_id, breach_type)` بيمنع التكرار.
+### 2.7 Sweep scheduling
 
-### 2.6 جدولة المسح (Sweep scheduler)
+The sweep that writes breaches runs inside the API process, but it behaves like a job rather than a
+timer:
 
-المسح اللي بيكتب التجاوزات بيشتغل جوه عملية الـAPI، لكنه بيتصرّف كـjob مش كـtimer:
+- **One lock across replicas:** each pass takes a Redis lock with `SET NX PX` and a token, and releases
+  it with compare-and-delete (Lua) so a pass that outlived the lock duration does not release a lock
+  another replica took after it. A replica that does not get the lock skips the cycle and says so in
+  the result (`reason: 'locked'`).
+- **A time ceiling per pass:** `SLA_SWEEP_MAX_PASS_MS` (20000 by default, minimum 1000, maximum
+  300000). The pass stops starting new organizations once the ceiling is reached, and the lock lasts 15
+  seconds longer than the ceiling.
+- **Resume rather than restart:** the last organization finished is stored as a cursor in Redis, and the
+  next pass starts after it and wraps around, so repeated ceilings still cover every organization.
+- **A record of the last run:** start and end time, duration, organization count, breach count, whether
+  the pass was truncated, and the error if it failed. `GET /sla/sweep/status` returns that record plus
+  whether a lock is held right now, the resume point, `intervalSeconds` and `maxPassMs`.
+- **If Redis is down:** the sweep continues without a lock with a warning in the log (`degraded`),
+  because missing a breach is worse than two passes over the same tickets, and the sweep is idempotent.
+  The status reports `redisReachable: false` in that case.
+- **Tests:** ten unit cases (lock, ceiling, cursor, failure, record) and four e2e cases (two simultaneous
+  cycles mean only one runs, the record with its numbers, the status without a session returns 401).
 
-- **قفل واحد عبر النسخ**: كل pass بياخد قفل في Redis بـ`SET NX PX` ومعاه token، والتحرير compare-and-delete
-  (Lua) عشان pass اتأخر عن مدة القفل ما يمسحش قفل نسخة تانية خدته بعده. النسخة اللي مش بتاخد القفل بتتخطى
-  الدورة وتقول كده في النتيجة (`reason: 'locked'`).
-- **سقف زمني للدورة**: `SLA_SWEEP_MAX_PASS_MS` (افتراضي 20000، والحد الأدنى 1000 والأقصى 300000). الدورة
-  بتبطّل تبدأ مؤسسة جديدة بعد ما السقف يخلص، والقفل بيبقى أطول من السقف بـ15 ثانية.
-- **استكمال مش إعادة**: آخر مؤسسة خلصت بيتخزن كورسور في Redis، والدورة اللي بعدها تبدأ بعده وتلف على
-  الأول، فالسقف لو اتكرر كل مرة لسه كل المؤسسات بتتغطى.
-- **سجل آخر تشغيل**: وقت البداية والنهاية، المدة، عدد المؤسسات، عدد التجاوزات، هل الدورة اتبتسرت (truncated)،
-  والخطأ لو فشلت. `GET /sla/sweep/status` بيرجّع السجل ده + هل فيه قفل شغال دلوقتي + مكان الاستكمال +
-  `intervalSeconds` و`maxPassMs`.
-- **لو Redis وقع**: المسح بيكمل من غير قفل مع تحذير في اللوج (`degraded`)، لأن تفويت تجاوز أسوأ من دورتين
-  على نفس التذاكر والمسح idempotent. الـstatus بيقول `redisReachable: false` في الحالة دي.
-- **اختبارات**: ١٠ حالات وحدة (قفل، سقف، كورسور، فشل، سجل) و٤ حالات e2e (دورتين متزامنتين → واحدة بس
-  بتشتغل، السجل بأرقامه، الـstatus بدون جلسة 401).
+### 2.8 The default policy for a new organization
 
-### 2.5 السياسة الافتراضية لأي مؤسسة جديدة
+A newly registered organization must have a working SLA policy from the first moment, otherwise tickets
+are created with no due time at all: no `sla_tracking`, no breaches, and no numbers in the reports.
+Therefore:
 
-المؤسسة اللي بتتسجل جديد لازم يبقى عندها سياسة SLA شغالة من أول لحظة، وإلا التذاكر بتتعمل من غير أي استحقاق: مفيش `sla_tracking`، مفيش تجاوزات، ومفيش أرقام في التقارير. عشان كده:
-
-- `POST /auth/register` بيعمل سياسة `Default` جوه نفس الترانزاكشن بتاع إنشاء المؤسسة (لو الترانزاكشن فشل، مفيش مؤسسة ومفيش سياسة). القيم: أول رد ٢٤٠ دقيقة، حل ١٤٤٠ دقيقة، `pause_on_pending=true`، `is_default=true`، `is_active=true`.
-- الدقايق دي دقايق **وقت عمل** بتتحسب بتقويم `business_hours` الافتراضي للمؤسسة، مش دقايق ساعة حائط (شوف ٢.٢).
-- الترحيل `20261211020000_default_sla_policy_backfill` بيغطي المؤسسات اللي اتخلقت قبل التعديل، وبيعيد بأمان.
-- الاختبار `apps/api/test/default-sla-policy.e2e-spec.ts` بيمشي على مسار التسجيل الحقيقي (register → verify-email → login → عميل → تذكرة) وبيتأكد إن السياسة موجودة وإن التذكرة طلع لها `first_response_due_at` و`resolution_due_at` حقيقيين.
-
-## 3. الاشتراكات والحدود
-
-### 3.1 حدود الخطة
-
-| الحد | بيتحسب إزاي | نقطة الفحص |
-|------|-------------|------------|
-| Max Users | عدد العضويات النشطة | عند الدعوة وقبولها |
-| Max Customers | عدد العملاء غير المحذوفين | عند إنشاء عميل |
-| Max Tickets | عدد التذاكر المنشأة في الشهر الميلادي | عند إنشاء تذكرة |
-| Storage | مجموع `size_bytes` للملفات المتاحة | قبل بدء الرفع (بالحجم المعلن) وبعده |
-| Custom Roles | عدد الأدوار المخصصة | عند إنشاء دور |
-
-**قاعدة التنفيذ:** الفحص جوه الـTransaction اللي بتعمل الإنشاء، وبعدّه. الفحص قبل بس مش كفاية (سباق بين طلبين). عدّاد Redis للتحذير المبكر فقط، ومصدر الحقيقة دائمًا `COUNT` من قاعدة البيانات.
-
-### 3.1.1 حالة التنفيذ (اللي شغال فعلًا)
-
-الفحص اتنفذ في `apps/api/src/modules/billing/entitlements.service.ts`، ونداء واحد من كل مسار إنشاء:
-
-| الحد | بيتحسب إزاي في الكود | المسار اللي بيتفحص |
-|------|----------------------|--------------------|
-| Max Users | عضويات نشطة + دعوات `pending` لسه ما انتهتش | `POST /invitations` |
-| Max Customers | عملاء غير محذوفين (`deleted_at IS NULL`) | `POST /customers` |
-| Max Tickets | تذاكر الشهر الميلادي الحالي (UTC) | `POST /tickets` |
-| Storage | مجموع `size_bytes` لكل ملفات المؤسسة | رفع مرفق على تذكرة أو على محادثة |
-
-قرارات مقصودة، وكلها في الكود بتعليق:
-- **مؤسسة بدون اشتراك نشط مش متبوّبة**: مفيش بوابات لحد ما يبقى فيه اشتراك (`trial`/`active`/`past_due`). البوابة على عميل مشترك بس، والرسالة بتقول إن الخطة هي اللي ناقصة، مش إن فيه عطل.
-- **الدعوات بتحجز كرسي**: الدعوة المعلّقة بتتحسب مستخدم، عشان خطة ٣ مستخدمين ما تنفعش تبعت ١٠ دعوات كلهم يوصلوا بعدين.
-- **التخزين بيتقارن بالميجابايت الصحيحة (تقريب لأعلى)**: خطة ١٠٢٤ ميجا بترفض الرفع اللي بيبدأ الميجا ١٠٢٥.
-- **الفحص قبل الكتابة مش بعدها**: العدّاد والإنشاء في نفس المسار، فالرفض بيحصل قبل أي صف أو أي ملف على الديسك. السباق بين طلبين متزامنين ممكن يسمح بواحد زيادة في الحالة الحدية، والرفض بيظهر في الطلب اللي بعده؛ القفل الكامل محتاج عدّاد ذري في الداتابيز وده مؤجل بقرار.
-- **التحذيرات ٨٠٪ / ٩٥٪ (§3.2) مبنيّة**: الشارة والبانر بيقروا `usageState`، والإشعار الداخلي بيتكتب في `notifications` من نفس الحساب (التفاصيل في §3.2).
-
-### 3.1.2 فاتورة PDF
-
-`GET /billing/invoices/:id/pdf` بيرجّع الفاتورة كملف PDF، والتوليد على السيرفر مش طباعة من المتصفح (C-09):
-
-- **الخط العربي مضمّن في الملف**: `apps/api/assets/fonts/IBMPlexSansArabic-*.ttf` (رخصة SIL OFL، نص الرخصة مع الخطوط). مفيش اعتماد على خط على جهاز القارئ.
-- **الترتيب البصري محسوب**: العربية بتتصلّب صح في الـPDF، لكن المكتبة بترسم النص بترتيب منطقي، فالسطور المختلطة (عربي + لاتيني) كانت هتطلع مقلوبة. `text-direction.ts` بيشغّل خوارزمية Unicode Bidi وبيرجّع المقاطع بترتيب الرسم، وبيعكس الكلمات جوه المقطع العربي، وبيعكس الأقواس.
-- **الملف بيتخزّن أول مرة ويتقدّم زي ما هو**: أول طلب بيرندر ويحفظ الملف في `stored_files` (`entity_type = 'invoice'`) ويربطه بـ`invoices.pdf_file_id`؛ الطلبات اللي بعده بترجّع نفس البايتات، ففاتورة نزّلها العميل النهاردة ما بتتغيّرش بكرة. لو الملف اتشال من الديسك، بيترندر تاني وبيتسجّل بدله.
-- **اللغة من `Accept-Language`**: عربي افتراضي، وإنجليزي لو الطلب طالب كده. أسماء الخطط في الفاتورة بالعربي من خريطة في الكود (`PLAN_NAMES_AR`) لأن الداتابيز فيها اسم واحد لكل خطة، واللي مش في الخريطة بيتكتب باسمه المخزّن بدل ترجمة مخترعة.
-- **اللي في الفاتورة من صف الفاتورة نفسه**: الأرقام والتواريخ والفترة والبنود كلها من `invoices` و`invoice_line_items`، مفيش رقم محسوب في العرض.
-- **إصلاح الرندر بعد النشر**: لأن الملف المخزّن بيتقدّم زي ما هو، أي تصحيح في شكل المستند مش بيوصل لفواتير اترندرت قبل كده. `apps/api/scripts/refresh-invoice-pdfs.ts` بيمسح الربط ويقاعد الملف القديم، وأول تنزيل بعد كده بيرندر نسخة جديدة بنفس الأرقام (اتشغّل مرة على قاعدة التطوير: ٩ فواتير).
-- **حرف مالوش جليف**: قبل الرسم الخط المضمّن بيتسأل عن كل حرف؛ أي حرف مش موجود بيتكتب في اللوج بكود اليونيكود والنص اللي جاء منه، مرة واحدة لكل حرف في عمر العملية. الحرف **مش بيتشال** من الفاتورة، بس بقى فيه أثر بدل صندوق صامت محدش بيلاحظه.
-- **حدود معروفة**: الفاتورة صفحة واحدة (بند طويل بيتلف بس الصفحة مش بتتقسم)، ومفيش ترويسة شركة (لوجو/عنوان/رقم ضريبي) لأن مفيش بيانات شركة في الموديل.
-
-### 3.2 التحذيرات
-
-| النسبة | السلوك |
-|--------|--------|
-| ≥ ٨٠٪ | إشعار داخلي للمالك + شارة في الواجهة |
-| ≥ ٩٥٪ | إشعار بريد + بانر في التطبيق |
-| ١٠٠٪ | منع الإنشاء برسالة واضحة + رابط للترقية |
-| > ١٠٠٪ (بعد تخفيض الخطة) | قراءة وتعديل مسموح، إنشاء جديد ممنوع |
-
-**حالة التنفيذ (§3.2):** النسبة والمستوى بيتحسبوا في الـAPI مرة واحدة (`apps/api/src/modules/billing/usage-state.ts`) وبيوصلوا للواجهة في `usageState` مع الاشتراك، فالشريط والشارة والبوابة اللي بترفض الكتابة كلهم بيقروا نفس الحساب.
-- **٨٠٪ (تحذير)**: شارة `warning` جنب الحد + الشريط بيتلوّن. ✅ منفذ.
-- **٩٥٪ (حرج)**: شارة `danger` + بانر أعلى شاشة الاشتراك بيسمّي الحدود اللي وصلت. ✅ منفذ.
-- **١٠٠٪**: الرفض بكود `PLAN_LIMIT_REACHED` ورسالته بتقول إن الخطة هي الناقصة. ✅ منفذ.
-- **فوق ١٠٠٪ بعد تخفيض**: الشارة بتقول "تعديت حد الخطة" والقراءة والتعديل شغالين. ✅ منفذ.
-- **الإشعار الداخلي وبريد الـ٩٥٪**: منفّذ في `usage-notices.service.ts`، وبيشتغل في نفس الـpass اللي فيه قفل الـscheduler (§2.6). لكل شركة بيقرا `usageState` لكل حد، وأول ما حد يعدّي مستوى بيكتب:
-  - صف في `usage_notices` بمفتاح فريد `(organization_id, limit_kind, level, period_start)` — ده اللي بيمنع تكرار الإشعار كل دقيقة. المستويات تلاتة: `warning` عند ٨٠٪، `critical` عند ٩٥٪، و`exceeded` لما الاستهلاك يعدّي الحد نفسه (مش ٩٥٪ على ١٢ من ٣).
-  - صف `notifications` لكل مالك وأدمن (مش كل الأعضاء: الحد مسؤولية اللي بيقدر يرقّي)، بمفتاح `notifications.usage{Level}.{kind}` والأرقام جنبه، فالجرس بيرسمه بلغة القارئ.
-  - بريد للـ`critical` و`exceeded` بس، من نفس الـmail driver. **التسليم مسجّل مش مضمون**: مفيش دومين إرسال متأكد في النشر ده، فالصف بيحتفظ بـ`email_sent_at` أو نص الفشل، واللي بيوصل فعلاً هو الإشعار جوه التطبيق (docs/13-email-delivery.md).
-  - الدورة بتتقفل لما البيريود يتغيّر أو الخطة تتغيّر لدرجة إن الحد يعدّي تاني: المفتاح فيه `period_start`، فالتنبيه بيرجع في الحالة الجديدة بدل ما يفضل ساكت للأبد.
-
-### 3.3 حالات الاشتراك
-
-| الحالة | ماذا يعمل | ماذا يتوقف | البيانات |
-|--------|-----------|------------|---------|
-| `trial` | كل حاجة | — | كل حاجة |
-| `active` | كل حاجة | — | كل حاجة |
-| `past_due` | كل حاجة + تحذير واضح | — (مدة سماح ٧ أيام) | كل حاجة |
-| `canceled` | قراءة + تصدير لحد نهاية الفترة المدفوعة | إنشاء جديد بعد النهاية | كل حاجة |
-| `expired` | قراءة + تصدير فقط | كل الكتابة والإنشاء | **ما تتحذفش أبدًا** |
-
-**قرار مهم:** بعد `expired` مفيش حذف بيانات (BIL-10). الحساب بيتحول "قراءة فقط" وبيظهر بانر، والمالك يقدر يصدّر كل بياناته. الحذف بيحصل فقط بطلب صريح موثق.
-
-### 3.4 قواعد الترقية والتخفيض (محاكاة)
-
-- الترقية فورية، والفترة الجديدة بتبدأ من يوم الترقية.
-- التخفيض بيسري في نهاية الفترة الحالية، ولو الاستهلاك فوق حدود الخطة الجديدة: المنع بيطبق على الإنشاء الجديد بس، والبيانات الزيادة تفضل.
-- الإلغاء = `cancel_at_period_end=true`، مش قطع فوري.
-- كل تغيير بيتسجل في `subscription_events` + `audit_logs`.
-- مفيش حساب فرق سعر حقيقي في النسخة الأولى (محاكاة). لو اتصلت بوابة دفع، هنا مكان Proration.
+- `POST /auth/register` creates a `Default` policy inside the same transaction that creates the
+  organization (if the transaction fails, there is neither an organization nor a policy). The values:
+  240 minutes to first response, 1440 minutes to resolution, `pause_on_pending=true`, `is_default=true`,
+  `is_active=true`.
+- Those minutes are minutes of **working time** computed on the organization's default `business_hours`
+  calendar, not wall-clock minutes (see 2.2).
+- Migration `20261211020000_default_sla_policy_backfill` covers organizations created before the change,
+  and is safe to run again.
+- The test `apps/api/test/default-sla-policy.e2e-spec.ts` walks the real registration path (register,
+  verify email, sign in, customer, ticket) and confirms the policy exists and that the ticket received
+  real `first_response_due_at` and `resolution_due_at` values.
 
 ---
 
-## 4. الإشعارات
+## 3. Subscriptions and limits
 
-### 4.1 جدول القواعد
+### 3.1 Plan limits
 
-| الحدث | المستلمون | القنوات | منع التكرار |
-|-------|-----------|---------|--------------|
-| تذكرة جديدة | مدير القسم + الوكلاء في القسم (حسب التفضيل) | In-App + Email | مرة لكل تذكرة لكل مستلم |
-| تعيين تذكرة | الوكيل المُعيَّن | In-App + Email | مرة لكل تعيين |
-| رد جديد (عام) | الوكيل المُعيَّن + العميل | In-App + Email | مرة لكل رسالة |
-| رد جديد (داخلي) | الوكلاء المشتركون في التذكرة | In-App | — |
-| تغيير حالة | الوكيل + العميل (للحالات الظاهرة) | In-App | مرة لكل تغيير |
-| اقتراب SLA | الوكيل + مدير القسم | In-App | مرة لكل نوع لكل تذكرة |
-| تجاوز SLA | الوكيل + مدير القسم + المالك | In-App + Email | مرة واحدة لكل نوع |
-| دعوة جديدة | المدعو | Email | عند الإرسال وإعادة الإرسال |
-| انتهاء الاشتراك | المالك | In-App + Email | ٧، ٣، ١ يوم قبل |
-| تغيير حالة الدفع | المالك | In-App + Email | مرة لكل تغيير حالة |
-| تقييم مطلوب | العميل | Email | مرة لكل تذكرة |
+| Limit | How it is counted | Where it is checked |
+|-------|-------------------|---------------------|
+| Max users | active memberships | on invite and on acceptance |
+| Max customers | customers not deleted | on creating a customer |
+| Max tickets | tickets created in the calendar month | on creating a ticket |
+| Storage | the sum of `size_bytes` of available files | before the upload starts (declared size) and after it |
+| Custom roles | the number of custom roles | on creating a role |
 
-### 4.2 قواعد عامة
+**The implementation rule:** the check runs inside the transaction that performs the create, and after
+it. A check only before is not enough (a race between two requests). A Redis counter is for early
+warning only, and the source of truth is always a `COUNT` from the database.
 
-- كل إشعار بيمر من `notification-rules.ts`؛ مفيش إشعار بيتكتب يدويًا في خدمة تانية.
-- تفضيلات المستخدم (`notification_preferences`) بتتحكم في القنوات، لكن **إشعارات الأمان والحساب مش قابلة للإيقاف**.
-- الإشعار بيتكتب في قاعدة البيانات أولًا، وبعدين يتسجل في `outbox_events`، والـWorker بيبعته. الفشل في البريد ما بيمنعش الإشعار الداخلي.
-- إشعار لشركة تانية = خطأ فادح (ISO-20)، والـService بياخد `organizationId` من الـContext مش من الحدث.
-- البريد بلغة المستلم (`users.locale`)، والقوالب بلغتين ومفاتيح ترجمة مش نصوص مكتوبة.
+### 3.1.1 Implementation state (what actually runs)
+
+The check is implemented in `apps/api/src/modules/billing/entitlements.service.ts`, called from every
+create route:
+
+| Limit | How the code counts it | The route that checks it |
+|-------|------------------------|--------------------------|
+| Max users | active memberships plus `pending` invitations that have not expired | `POST /invitations` |
+| Max customers | customers not deleted (`deleted_at IS NULL`) | `POST /customers` |
+| Max tickets | tickets of the current calendar month (UTC) | `POST /tickets` |
+| Storage | the sum of `size_bytes` of every file in the organization | uploading an attachment on a ticket or a conversation |
+
+Deliberate decisions, each with a comment in the code:
+- **An organization with no active subscription is not gated:** there are no gates until there is a
+  subscription (`trial`/`active`/`past_due`). The gate applies to a subscribing customer only, and the
+  message says the plan is what is missing, not that something is broken.
+- **Invitations reserve a seat:** a pending invitation counts as a user, so a three-user plan cannot
+  send ten invitations that all arrive later.
+- **Storage is compared in whole megabytes (rounded up):** a 1024 MB plan refuses an upload that starts
+  the 1025th megabyte.
+- **The check happens before the write, not after:** the counter and the create are on the same path, so
+  the refusal happens before any row or any file on disk. A race between two simultaneous requests can
+  allow one extra in the edge case, and the refusal shows on the following request; a full lock needs an
+  atomic counter in the database and is deferred as a decision.
+- **The 80% and 95% notices (§3.2) are built:** the badge and the banner read `usageState`, and the
+  in-app notice is written into `notifications` from the same calculation (detail in §3.2).
+
+### 3.1.2 The invoice PDF
+
+`GET /billing/invoices/:id/pdf` returns the invoice as a PDF, generated on the server rather than printed
+from the browser (C-09):
+
+- **The Arabic font is embedded in the file:** `apps/api/assets/fonts/IBMPlexSansArabic-*.ttf` (SIL OFL
+  licence, with the licence text next to the fonts). Nothing depends on a font on the reader's machine.
+- **The visual order is computed:** Arabic joins correctly in a PDF, but the library draws text in
+  logical order, so mixed lines (Arabic and Latin) came out reversed. `text-direction.ts` runs the
+  Unicode Bidi algorithm and returns the segments in drawing order, reversing the words inside an Arabic
+  segment and reversing brackets.
+- **The file is stored the first time and served as it is:** the first request renders and stores the
+  file in `stored_files` (`entity_type = 'invoice'`) and links it to `invoices.pdf_file_id`; later
+  requests return the same bytes, so an invoice a customer downloaded today does not change tomorrow. If
+  the file disappears from disk, it is rendered again and recorded in its place.
+- **The language comes from `Accept-Language`:** Arabic by default, English when the request asks for
+  it. Plan names in the invoice are Arabic from a map in the code (`PLAN_NAMES_AR`) because the database
+  holds one name per plan, and a plan not in the map is written under its stored name rather than an
+  invented translation.
+- **What is on the invoice comes from the invoice row itself:** the numbers, dates, period and line items
+  all come from `invoices` and `invoice_line_items`, with no number computed in the view.
+- **Fixing the render after deployment:** because the stored file is served as it is, a correction to the
+  document's appearance does not reach invoices rendered before it.
+  `apps/api/scripts/refresh-invoice-pdfs.ts` clears the link and parks the old file, and the next
+  download renders a new copy with the same numbers (it was run once on the development database: nine
+  invoices).
+- **A character with no glyph:** before drawing, the embedded font is asked about every character; a
+  missing character is written to the log with its Unicode code point and the text it came from, once per
+  character for the life of the process. The character is **not removed** from the invoice, but there is
+  now a trace instead of a silent box nobody notices.
+- **Known limits:** the invoice is one page (a long line wraps but the page is not split), and there is no
+  company header (logo, address, tax number) because the model has no company data.
+
+### 3.2 The notices
+
+| Percentage | Behaviour |
+|------------|-----------|
+| 80% or more | an in-app notice to the owner plus a badge in the interface |
+| 95% or more | an email notice plus a banner in the application |
+| 100% | creation blocked with a clear message plus an upgrade link |
+| above 100% (after a plan downgrade) | reading and editing allowed, new creation blocked |
+
+**Implementation state (§3.2):** the percentage and the level are computed in the API once
+(`apps/api/src/modules/billing/usage-state.ts`) and reach the interface in `usageState` with the
+subscription, so the bar, the badge and the gate that refuses the write all read the same calculation.
+- **80% (warning):** a `warning` badge next to the limit plus a coloured bar. Implemented.
+- **95% (critical):** a `danger` badge plus a banner at the top of the subscription screen naming the
+  limits that were reached. Implemented.
+- **100%:** refused with `PLAN_LIMIT_REACHED`, and the message says the plan is what is missing.
+  Implemented.
+- **Above 100% after a downgrade:** the badge says "plan limit exceeded" and reading and editing still
+  work. Implemented.
+- **The 95% in-app notice and email:** implemented in `usage-notices.service.ts`, and it runs in the same
+  pass that holds the scheduler lock (§2.7). For each company it reads `usageState` per limit, and as
+  soon as a limit crosses a level it writes:
+  - a row in `usage_notices` under the unique key `(organization_id, limit_kind, level, period_start)`,
+    which is what prevents the notice repeating every minute. There are three levels: `warning` at 80%,
+    `critical` at 95%, and `exceeded` when usage passes the limit itself (not 95% of 12 out of 3);
+  - a `notifications` row for each owner and admin (not every member: the limit is the responsibility of
+    whoever can upgrade), under the key `notifications.usage{Level}.{kind}` with the numbers beside it, so
+    the bell renders it in the reader's language;
+  - an email for `critical` and `exceeded` only, through the same mail driver. **Delivery is recorded, not
+    guaranteed:** there is no verified sending domain in this deployment, so the row keeps `email_sent_at`
+    or the failure text, and what actually arrives is the in-app notice
+    (docs/13-email-delivery.md);
+  - the cycle closes when the period changes or the plan changes enough that the limit is crossed again:
+    the key carries `period_start`, so the notice returns in the new state instead of staying silent
+    forever.
+
+### 3.3 Subscription states
+
+| State | What works | What stops | Data |
+|-------|------------|------------|------|
+| `trial` | everything | — | everything |
+| `active` | everything | — | everything |
+| `past_due` | everything plus a clear warning | — (a seven-day grace period) | everything |
+| `canceled` | reading and export until the end of the paid period | new creation after the end | everything |
+| `expired` | reading and export only | every write and every create | **never deleted** |
+
+**An important decision:** after `expired` there is no data deletion (BIL-10). The account becomes
+read-only and shows a banner, and the owner can export everything. Deletion happens only on an explicit,
+documented request.
+
+### 3.4 Upgrade and downgrade rules (simulated)
+
+- An upgrade is immediate, and the new period starts on the day of the upgrade.
+- A downgrade takes effect at the end of the current period, and if usage is above the new plan's limits
+  the block applies to new creation only, with the extra data staying.
+- Cancellation means `cancel_at_period_end=true`, not an immediate cut.
+- Every change is recorded in `subscription_events` and `audit_logs`.
+- There is no real proration in the first version (simulation). If a payment gateway is connected, this is
+  where proration belongs.
 
 ---
 
-## 5. التدقيق
+## 4. Notifications
 
-| يُسجل | البيانات | لا يُسجل |
-|-------|----------|----------|
-| الدخول/الخروج | actor, ip, user_agent, نتيجة المحاولة | كلمة المرور، التوكن |
-| إنشاء/تعديل/تعطيل مستخدم | before/after للحقول المهمة (الدور، الحالة، القسم) | hash كلمة المرور |
-| تغيير صلاحيات دور | before/after لمجموعة المفاتيح | — |
-| تعيين تذكرة | from/to membership | — |
-| تغيير حالة/أولوية | from/to | — |
-| تعديل عميل | الحقول المتغيرة فقط | ملاحظات داخلية كاملة (تسجل "note created" بدون نصها) |
-| تعديل إعدادات الشركة | الحقول المتغيرة | — |
-| تغيير اشتراك | from/to plan/status | بيانات دفع |
-| عمليات المنصة | actor (Super Admin) + الشركة المتأثرة | — |
+### 4.1 The rule table
 
-**قواعد:**
-- يُكتب في نفس الـTransaction: لو العملية فشلت، مفيش سجل كاذب.
-- Append-only: مفيش Update/Delete من التطبيق (صلاحية قاعدة البيانات بتمنع).
-- `request_id` بيربط السجل بالطلب وباللوج.
-- عرض السجل محتاج `audit_logs.view`، والتصدير مسموح للمالك.
-- الاحتفاظ: سنتان افتراضيًا، وقابل للضبط لكل شركة.
+| Event | Recipients | Channels | Duplicate prevention |
+|-------|------------|----------|----------------------|
+| a new ticket | the department manager plus the agents in the department (per preference) | in-app and email | once per ticket per recipient |
+| ticket assignment | the assigned agent | in-app and email | once per assignment |
+| a new public reply | the assigned agent plus the customer | in-app and email | once per message |
+| a new internal reply | the agents taking part in the ticket | in-app | — |
+| a state change | the agent plus the customer (for visible states) | in-app | once per change |
+| SLA approaching | the agent plus the department manager | in-app | once per type per ticket |
+| SLA breached | the agent, the department manager and the owner | in-app and email | once per type |
+| a new invitation | the invitee | email | on send and on resend |
+| subscription ending | the owner | in-app and email | 7, 3 and 1 day before |
+| a payment state change | the owner | in-app and email | once per state change |
+| a rating requested | the customer | email | once per ticket |
 
----
+### 4.2 General rules
 
-## 6. رضا العملاء (CSAT)
-
-- طلب التقييم بيتبعت بعد `resolved` (مش `closed`)، مرة واحدة.
-- الرابط بيحتوي توكن مُهشّر (`request_token_hash`) صالح ٣٠ يومًا، ومربوط بالتذكرة والعميل.
-- تقييم واحد لكل تذكرة (`unique(ticket_id)`).
-- العميل ما يقدرش يقيّم تذكرة مش بتاعته (CSAT-06).
-- **مفتاح المؤسسة (١١ ديسمبر ٢٠٢٦):** `organizations.csat_enabled`. لما يتقفل: مفيش صف طلب تقييم
-  بيتعمل، ومفيش إيميل بيتبعت، والبوابة بترجّع `canRate: false` و`enabled: false`، و`POST
-  /portal/tickets/:id/rate` بيرفض بـ`CSAT_DISABLED` — يعني الطلب ما بيوصلش للعميل فعلًا، مش زرار
-  مخفي (`test/csat-toggle.e2e-spec.ts`).
-- التقييم ما يتعدلش بعد الإرسال؛ لو غلط، المالك يقدر يخفي تقييمًا مسيئًا (مع تسجيل).
-- متوسط التقييم ونسبة الرضا بيتحسبوا على التقييمات داخل نفس الفترة والفلتر في التقرير.
-
-**حالة التنفيذ (§6):** منفّذ في `apps/api/src/modules/csat/csat.service.ts`:
-- الطلب بيتفتح عند `resolved` من `changeStatus` (مش `closed`)، والصورة المحفوظة هي توكن مُهشّر (sha256) وصالح ٣٠ يومًا؛ التوكن نفسه ما بيتخزنش. `unique(ticket_id)` هو اللي بيمنع طلب تانٍي لو التذكرة اتفتحت واتحلت تاني.
-- العميل بيقيّم من البوابة: `GET /portal/tickets/:id/rating` (حالة التقييم) و`POST /portal/tickets/:id/rate` بصلاحية `portal.csat.submit`. تذكرة مش بتاعته = 404، تقييم تاني = 409 `CSAT_ALREADY_RATED`، خارج ١..٥ = 400.
-- الـDashboard بيرجّع `csat: {responses, average, satisfactionPercent}` لآخر ٣٠ يوم، والتقييمات المخفية (`hidden_at`) مش داخلة في الحساب.
-- التقييم ما بيتعدلش بعد الإرسال؛ إخفاء تقييم مسيئ مسجّل في الجدول (`hidden_at`, `hidden_by_user_id`) — وواجهة الإخفاء للمالك لسه مش مبنية.
+- Every notification passes through `notification-rules.ts`; no notification is written by hand in
+  another service.
+- The user's preferences (`notification_preferences`) control the channels, but **security and account
+  notifications cannot be turned off**.
+- The notification is written to the database first, then recorded in `outbox_events`, and the worker
+  sends it. An email failure never blocks the in-app notification.
+- A notification to another company is a serious bug (ISO-20), and the service takes `organizationId`
+  from the context, not from the event.
+- Email is in the recipient's language (`users.locale`), and templates are bilingual with translation
+  keys rather than hardcoded text.
 
 ---
 
-## 7. قاعدة المعرفة
+## 5. Auditing
 
-- لكل مقال ترجمات (`article_translations`)، وكل ترجمة لها `status` مستقل.
-- النشر بيتطلب: عنوان + محتوى + تصنيف + slug فريد داخل اللغة.
-- مقال بلغة واحدة ممكن يكون منشور، والتانية مسودة — وده مسموح ومقصود (KB-10).
-- الأرشفة بتخفي المقال من البوابة بس؛ الروابط القديمة بترجّع صفحة "غير متاح" مش 404 صامت.
-- المحتوى بيتعقم على الـBackend قبل الحفظ (نفس قاعدة XSS).
+| Recorded | Data | Not recorded |
+|----------|------|--------------|
+| sign-in and sign-out | actor, IP, user agent, the outcome of the attempt | the password, the token |
+| user create, edit, deactivate | before and after for the important fields (role, state, department) | the password hash |
+| a role's permissions changed | before and after for the set of keys | — |
+| ticket assignment | the from and to membership | — |
+| state or priority change | from and to | — |
+| a customer edit | only the fields that changed | full internal notes (it records "note created" without the text) |
+| company settings changed | the fields that changed | — |
+| subscription change | from and to plan and state | payment data |
+| platform operations | the actor (Super Admin) plus the affected company | — |
 
----
-
-## 8. الحذف والتعطيل
-
-| الكيان | القاعدة |
-|--------|---------|
-| قسم فيه تذاكر نشطة | ممنوع الحذف؛ لازم نقل التذاكر أو إغلاقها أولًا (DEP-07) |
-| قسم فيه تذاكر مغلقة | يُعطّل (لا يُحذف)، والتذاكر تحتفظ باسم القسم تاريخيًا |
-| آخر Owner نشط | ممنوع تعطيله أو تغيير دوره (USR-11) |
-| مستخدم له تذاكر مُعيَّنة | تعطيل فقط؛ التذاكر تتحول لقائمة "تحتاج تعيين" |
-| عميل له تذاكر | تعطيل فقط؛ التذاكر تفضل |
-| دور مخصص مستخدم | تعطيل فقط |
-| خطة عليها اشتراكات | تعطيل فقط |
-| شركة | أرشفة فقط (ممنوع الحذف من التطبيق) |
-| تذكرة | حذف ناعم للمالك فقط؛ الحذف النهائي بأمر إداري |
+**Rules:**
+- It is written in the same transaction: if the operation fails, there is no false record.
+- Append-only: no update or delete from the application (the database privilege prevents it).
+- `request_id` ties the record to the request and to the log.
+- Reading the log needs `audit_logs.view`, and export is allowed to the owner.
+- Retention: two years by default, configurable per company.
 
 ---
 
-## 9. قواعد الملفات والبحث
+## 6. Customer satisfaction (CSAT)
 
-**الملفات:**
-- الأنواع المسموحة: صور (`png, jpg, webp, gif`)، مستندات (`pdf, docx, xlsx, csv, txt`)، أرشيف (`zip`) — والقائمة قابلة للضبط.
-- ممنوع: `exe, dll, bat, cmd, sh, js, msi, scr, ps1` وأي MIME تنفيذي.
-- الحد: ٢٥ ميجابايت للملف، ويُضبط حسب الخطة.
-- الفحص من البايتات (`file-type`)، والاسم الأصلي للعرض فقط.
-- الملف ما يتحمّلش قبل `available`.
+- The rating request is sent after `resolved` (not `closed`), once.
+- The link carries a hashed token (`request_token_hash`) valid for 30 days, tied to the ticket and the
+  customer.
+- One rating per ticket (`unique(ticket_id)`).
+- A customer cannot rate a ticket that is not theirs (CSAT-06).
+- **The organization switch (11 December 2026):** `organizations.csat_enabled`. When it is off: no
+  rating-request row is created, no email is sent, the portal returns `canRate: false` and
+  `enabled: false`, and `POST /portal/tickets/:id/rate` refuses with `CSAT_DISABLED` — so the request
+  really does not reach the customer, rather than a hidden button
+  (`test/csat-toggle.e2e-spec.ts`).
+- A rating cannot be changed after submission; if it is wrong, the owner can hide an abusive rating
+  (with a record).
+- The average rating and the satisfaction percentage are computed on the ratings inside the same period
+  and filter as the report.
 
-**البحث:**
-- بيبحث في التذاكر، العملاء، المستخدمين، المحادثات، المقالات — كلها داخل الشركة.
-- النتائج مفلترة بالصلاحيات والنطاق **قبل** الترتيب والتقسيم.
-- الحد الأدنى للحرف: ٢. الحد الأقصى للنتائج: ٥٠ لكل نوع.
-- البحث العربي: `unaccent` + `pg_trgm` + تطبيع الألف والهمزة والتاء المربوطة (`أ إ آ → ا`, `ة → ه`, `ى → ي`).
+**Implementation state (§6):** implemented in `apps/api/src/modules/csat/csat.service.ts`:
+- The request opens on `resolved` from `changeStatus` (not `closed`), and what is stored is a hashed
+  token (sha256) valid for 30 days; the token itself is never stored. `unique(ticket_id)` is what
+  prevents a second request if the ticket is opened and resolved again.
+- The customer rates from the portal: `GET /portal/tickets/:id/rating` (the rating state) and
+  `POST /portal/tickets/:id/rate` under `portal.csat.submit`. A ticket that is not theirs is 404, a
+  second rating is 409 `CSAT_ALREADY_RATED`, and a value outside 1 to 5 is 400.
+- The dashboard returns `csat: {responses, average, satisfactionPercent}` for the last 30 days, and
+  hidden ratings (`hidden_at`) are excluded from the calculation.
+- A rating cannot be changed after submission; hiding an abusive rating is recorded in the table
+  (`hidden_at`, `hidden_by_user_id`), and the owner's hiding interface is not built yet.
 
 ---
 
-## 10. قرارات قواعد عمل مفتوحة
+## 7. Knowledge base
 
-| # | النقطة | المقترح | تحتاج موافقة؟ |
-|---|--------|---------|----------------|
-| BRL-01 | مدة الإغلاق التلقائي بعد الحل | ٧٢ ساعة | ✅ |
-| BRL-02 | مدة سماح إعادة فتح العميل | ١٤ يومًا | ✅ |
-| BRL-03 | تغيير الأولوية يعيد حساب SLA من وقت الإنشاء | نعم (الأكثر عدلًا للعميل) | ✅ |
-| BRL-04 | `pending` توقف العدّاد افتراضيًا | نعم، وقابلة للضبط لكل سياسة | ✅ |
-| BRL-05 | حدود الخطة تُمنع في الـBackend فقط أم تُحذّر في الواجهة كمان | الاثنان | ❌ |
-| BRL-06 | حد التذاكر شهري | نعم | ✅ |
-| BRL-07 | مدة سماح `past_due` | ٧ أيام | ✅ |
+- Every article has translations (`article_translations`), and each translation has its own `status`.
+- Publishing requires a title, content, a category and a slug unique within the language.
+- An article can be published in one language and a draft in the other, which is allowed and deliberate
+  (KB-10).
+- Archiving hides the article from the portal only; old links return a "not available" page rather than
+  a silent 404.
+- Content is sanitised on the backend before storage (the same XSS rule).
+
+---
+
+## 8. Deletion and deactivation
+
+| Entity | Rule |
+|--------|------|
+| a department with open tickets | deletion forbidden; the tickets have to be moved or closed first (DEP-07) |
+| a department with closed tickets | deactivated, not deleted, and the tickets keep the department name historically |
+| the last active Owner | deactivating or changing their role is forbidden (USR-11) |
+| a user with assigned tickets | deactivation only; the tickets move to a "needs assignment" list |
+| a customer with tickets | deactivation only; the tickets stay |
+| a custom role in use | deactivation only |
+| a plan with subscriptions | deactivation only |
+| a company | archiving only (deletion from the application is forbidden) |
+| a ticket | soft delete by the owner only; a final delete is an administrative command |
+
+---
+
+## 9. File and search rules
+
+**Files:**
+- Allowed types: images (`png`, `jpg`, `webp`, `gif`), documents (`pdf`, `docx`, `xlsx`, `csv`, `txt`),
+  archives (`zip`) — and the list is configurable.
+- Forbidden: `exe`, `dll`, `bat`, `cmd`, `sh`, `js`, `msi`, `scr`, `ps1` and any executable MIME type.
+- Limit: 25 MB per file, adjusted per plan.
+- The type is sniffed from the bytes (`file-type`), and the original name is for display only.
+- A file is not downloadable before `available`.
+
+**Search:**
+- It searches tickets, customers, users, conversations and articles — all inside the company.
+- Results are filtered by permission and scope **before** ranking and pagination.
+- The minimum query length is two characters. The maximum is 50 results per type.
+- Arabic search: `unaccent` plus `pg_trgm` plus normalisation of alef, hamza and taa marbuta
+  (`أ إ آ` to `ا`, `ة` to `ه`, `ى` to `ي`).
+
+---
+
+## 10. Open business-rule decisions
+
+| # | Point | Proposal | Needs approval? |
+|---|-------|----------|-----------------|
+| BRL-01 | the automatic close delay after resolution | 72 hours | yes |
+| BRL-02 | the customer's reopen grace period | 14 days | yes |
+| BRL-03 | a priority change recalculates the SLA from the creation time | yes (fairest to the customer) | yes |
+| BRL-04 | `pending` pauses the clock by default | yes, and configurable per policy | yes |
+| BRL-05 | plan limits are enforced in the backend only, or also warned about in the interface | both | no |
+| BRL-06 | the ticket limit is monthly | yes | yes |
+| BRL-07 | the `past_due` grace period | 7 days | yes |
