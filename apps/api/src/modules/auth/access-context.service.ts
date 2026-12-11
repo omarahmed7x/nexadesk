@@ -1,5 +1,7 @@
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { PLATFORM_PERMISSIONS } from '@nexadesk/shared';
 import { PrismaService } from '../../database/prisma.service';
+import type { PlatformContext } from '../../database/platform-context';
 import type { TenantContext } from '../../database/tenant-context';
 import { SessionService } from './session.service';
 import { TokenService } from './token.service';
@@ -30,6 +32,14 @@ export class AccessContextService {
     // session stops working before the access token expires.
     if (!(await this.sessions.isActive(payload.sid, payload.sub))) {
       throw new UnauthorizedException({ code: 'SESSION_REVOKED', message: 'Session has ended' });
+    }
+
+    if (payload.scope === 'platform') {
+      // A platform session never opens a tenant route, whatever it carries (ISO-16).
+      throw new ForbiddenException({
+        code: 'PLATFORM_SESSION_ON_TEAM_ROUTE',
+        message: 'This session can only use the platform routes'
+      });
     }
 
     if (payload.scope === 'portal') return this.resolvePortal(payload);
@@ -65,6 +75,40 @@ export class AccessContextService {
       sessionId: payload.sid,
       roleKey: membership.role.key,
       permissions: new Set(grants.map((grant) => grant.permission.key))
+    };
+  }
+
+  /**
+   * A platform (super admin) session: no organization, and the six platform permissions come
+   * from `users.is_platform_admin` because no tenant role may hold a `platform.*` key
+   * (docs/05 §2.13, ADM-07). The flag is re-read on every request, so revoking it is immediate.
+   */
+  async resolvePlatform(token: string): Promise<PlatformContext> {
+    let payload;
+    try {
+      payload = await this.tokens.verifyAccessToken(token);
+    } catch {
+      throw new UnauthorizedException({ code: 'INVALID_TOKEN', message: 'Session is not valid' });
+    }
+    if (payload.scope !== 'platform') {
+      throw new ForbiddenException({ code: 'NOT_A_PLATFORM_SESSION', message: 'This session is not a platform session' });
+    }
+    if (!(await this.sessions.isActive(payload.sid, payload.sub))) {
+      throw new UnauthorizedException({ code: 'SESSION_REVOKED', message: 'Session has ended' });
+    }
+
+    const user = await this.prisma.unscoped.user.findFirst({ where: { id: payload.sub, deletedAt: null } });
+    if (!user || !user.isPlatformAdmin) {
+      throw new ForbiddenException({ code: 'PLATFORM_ACCESS_REVOKED', message: 'This account is not a platform administrator' });
+    }
+    if (user.status !== 'active') {
+      throw new ForbiddenException({ code: 'USER_INACTIVE', message: 'This account is not active' });
+    }
+
+    return {
+      userId: user.id,
+      sessionId: payload.sid,
+      permissions: new Set<string>(PLATFORM_PERMISSIONS)
     };
   }
 

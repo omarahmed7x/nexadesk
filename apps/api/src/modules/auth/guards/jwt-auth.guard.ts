@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { AuthenticatedRequest } from '../../../common/decorators/current-user.decorator';
+import { PLATFORM_SCOPE_KEY } from '../../../common/decorators/platform-scope.decorator';
 import { PORTAL_SCOPE_KEY } from '../../../common/decorators/portal-scope.decorator';
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
 import { AccessContextService } from '../access-context.service';
@@ -30,8 +31,22 @@ export class JwtAuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass()
     ]);
+    const isPlatformRoute = this.reflector.getAllAndOverride<boolean>(PLATFORM_SCOPE_KEY, [
+      context.getHandler(),
+      context.getClass()
+    ]);
     const token = this.extractToken(request, isPortalRoute);
     if (!token) throw new UnauthorizedException({ code: 'AUTH_REQUIRED', message: 'Sign in to continue' });
+
+    if (isPlatformRoute) {
+      // A platform session has no organization, so it is resolved on its own path and never
+      // becomes a tenant context (docs/04-security.md T-21, ISO-16).
+      const platform = await this.access.resolvePlatform(token);
+      platform.requestId = request.requestId;
+      request.platform = platform;
+      await this.sessions.touch(platform.sessionId, platform.userId);
+      return true;
+    }
 
     const tenant = await this.access.resolve(token);
 

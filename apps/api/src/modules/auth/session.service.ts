@@ -39,25 +39,26 @@ export class SessionService {
 
   async create(
     userId: string,
-    organizationId: string,
+    organizationId: string | null,
     meta: SessionRequestMeta,
     familyId?: string
   ): Promise<IssuedSession> {
     const { token, hash } = this.tokens.createOpaqueToken();
     const expiresAt = new Date(Date.now() + this.refreshTtlMs());
-    const session = await this.prisma.withTenantTransaction({ organizationId, userId }, (tx) =>
-      tx.userSession.create({
-        data: {
-          userId,
-          organizationId,
-          refreshTokenHash: hash,
-          familyId: familyId ?? crypto.randomUUID(),
-          ip: meta.ip ?? null,
-          userAgent: meta.userAgent?.slice(0, 400) ?? null,
-          expiresAt
-        }
-      })
-    );
+    const data = {
+      userId,
+      organizationId,
+      refreshTokenHash: hash,
+      familyId: familyId ?? crypto.randomUUID(),
+      ip: meta.ip ?? null,
+      userAgent: meta.userAgent?.slice(0, 400) ?? null,
+      expiresAt
+    };
+    // A platform session has no organization. The session policy accepts the row because it
+    // belongs to the user (user_id = app.user_id), which is the same rule the refresh path uses.
+    const session = organizationId
+      ? await this.prisma.withTenantTransaction({ organizationId, userId }, (tx) => tx.userSession.create({ data }))
+      : await this.prisma.withUserScope(userId, (tx) => tx.userSession.create({ data }));
     return { sessionId: session.id, refreshToken: token, refreshExpiresAt: expiresAt };
   }
 

@@ -1,0 +1,294 @@
+import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PLATFORM_PERMISSIONS } from '@nexadesk/shared';
+import type { TenantContext } from '../../database/tenant-context';
+import { AuditService } from '../audit/audit.service';
+import { PasswordService } from '../auth/password.service';
+import { SessionService, type SessionRequestMeta } from '../auth/session.service';
+import { TokenService } from '../auth/token.service';
+import { PlatformPrismaService } from './platform-prisma.service';
+
+export interface PlatformSessionResult {
+  accessToken: string;
+  user: { id: string; email: string; fullName: string };
+  permissions: string[];
+}
+
+export interface OrganizationRow {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  createdAt: Date;
+  suspendedAt: Date | null;
+  suspendedReason: string | null;
+  counts: { members: number; customers: number; tickets: number };
+  plan: string | null;
+  subscriptionStatus: string | null;
+}
+
+export interface OrganizationDetail extends OrganizationRow {
+  ownerName: string | null;
+  ownerEmail: string | null;
+  counts: { members: number; customers: number; tickets: number; openTickets: number; invoices: number };
+  currentPeriodEnd: Date | null;
+}
+
+export interface PlatformMetrics {
+  organizations: { total: number; active: number; suspended: number; trial: number };
+  users: number;
+  tickets: { total: number; open: number };
+  subscriptions: Array<{ plan: string; count: number }>;
+}
+
+const OPEN_TICKET_STATUSES = ['open', 'in_progress', 'pending'] as const;
+
+/**
+ * Platform administration: the one place that is allowed to look across tenants.
+ *
+ * Every read here is a deliberate cross-tenant read, and every write is recorded twice over:
+ * once in the target organization's own audit trail (so the customer can see what was done to
+ * their account) and once in the process log. docs/04-security.md T-21.
+ */
+@Injectable()
+export class PlatformService {
+  constructor(
+    private readonly platform: PlatformPrismaService,
+    private readonly audit: AuditService,
+    private readonly passwords: PasswordService,
+    private readonly sessions: SessionService,
+    private readonly tokens: TokenService
+  ) {}
+
+  private get db() {
+    return this.platform.db;
+  }
+
+  /**
+   * A separate sign-in for a separate scope. The account must carry `is_platform_admin`; the
+   * session row has no organization. There is no refresh token for platform sessions on
+   * purpose: the access token is short lived and the admin signs in again.
+   */
+  async login(dto: { email: string; password: string }, meta: SessionRequestMeta): Promise<PlatformSessionResult> {
+    const user = await this.db.user.findFirst({ where: { email: dto.email, deletedAt: null } });
+    // The stored hash is always verified, so a wrong email and a wrong password cost the same.
+    const passwordOk = await this.passwords.verify(dto.password, user?.passwordHash ?? 'scrypt$16384$8$1$AAAA$AAAA');
+    if (!user || !passwordOk || !user.isPlatformAdmin || !user.emailVerifiedAt || user.status !== 'active') {
+      throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Email or password is wrong' });
+    }
+
+    const session = await this.sessions.create(user.id, null, meta);
+    const accessToken = await this.tokens.signAccessToken({
+      sub: user.id,
+      org: '',
+      mem: '',
+      role: 'platform_admin',
+      sid: session.sessionId,
+      scope: 'platform'
+    });
+    await this.db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), failedLoginCount: 0 } });
+    return {
+      accessToken,
+      user: { id: user.id, email: user.email, fullName: user.fullName },
+      permissions: [...PLATFORM_PERMISSIONS]
+    };
+  }
+
+  async organizations(query: {
+    search?: string;
+    status?: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: OrganizationRow[]; total: number }> {
+    const where: Prisma.OrganizationWhereInput = { deletedAt: null };
+    if (query.status) where.status = query.status as Prisma.EnumOrganizationStatusFilter;
+    if (query.search) {
+      where.OR = [
+        { name: { contains: query.search, mode: 'insensitive' } },
+        { slug: { contains: query.search, mode: 'insensitive' } }
+      ];
+    }
+
+    const [rows, total] = await Promise.all([
+      this.db.organization.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: query.limit,
+        skip: query.offset,
+        include: {
+          _count: { select: { memberships: true, customers: true, tickets: true } },
+          subscriptions: {
+            where: { status: { in: ['trial', 'active', 'past_due'] } },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            include: { plan: true }
+          }
+        }
+      }),
+      this.db.organization.count({ where })
+    ]);
+
+    return { items: rows.map((row) => this.toRow(row)), total };
+  }
+
+  async organization(id: string): Promise<OrganizationDetail> {
+    const row = await this.db.organization.findFirst({
+      where: { id, deletedAt: null },
+      include: {
+        _count: {
+          select: { memberships: true, customers: true, tickets: true, invoices: true }
+        },
+        subscriptions: {
+          where: { status: { in: ['trial', 'active', 'past_due', 'canceled'] } },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          include: { plan: true }
+        }
+      }
+    });
+    if (!row) throw new NotFoundException({ code: 'ORGANIZATION_NOT_FOUND', message: 'No such organization' });
+
+    const openTickets = await this.db.ticket.count({
+      where: { organizationId: id, status: { in: [...OPEN_TICKET_STATUSES] } }
+    });
+    const owner = row.ownerUserId
+      ? await this.db.user.findFirst({ where: { id: row.ownerUserId }, select: { fullName: true, email: true } })
+      : null;
+    const subscription = row.subscriptions[0];
+
+    return {
+      ...this.toRow(row),
+      ownerName: owner?.fullName ?? null,
+      ownerEmail: owner?.email ?? null,
+      counts: {
+        members: row._count.memberships,
+        customers: row._count.customers,
+        tickets: row._count.tickets,
+        openTickets,
+        invoices: row._count.invoices
+      },
+      currentPeriodEnd: subscription?.currentPeriodEnd ?? null
+    };
+  }
+
+  async suspend(id: string, reason: string, actorUserId: string): Promise<OrganizationRow> {
+    const before = await this.db.organization.findFirst({ where: { id, deletedAt: null } });
+    if (!before) throw new NotFoundException({ code: 'ORGANIZATION_NOT_FOUND', message: 'No such organization' });
+
+    const row = await this.platform.withOrganization(id, actorUserId, async (tx) => {
+      const updated = await tx.organization.update({
+        where: { id },
+        data: { status: 'suspended', suspendedAt: new Date(), suspendedReason: reason }
+      });
+      // A suspended organization keeps no live sessions: everyone is signed out at once.
+      await tx.userSession.updateMany({
+        where: { organizationId: id, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: 'organization_suspended' }
+      });
+      await this.audit.record(this.platformTenant(id, actorUserId), {
+        action: 'organization.suspended',
+        entityType: 'organization',
+        entityId: id,
+        before: { status: before.status },
+        after: { status: 'suspended', reason }
+      });
+      return updated;
+    });
+
+    return this.toRow({ ...row, _count: { memberships: 0, customers: 0, tickets: 0 }, subscriptions: [] });
+  }
+
+  async reactivate(id: string, actorUserId: string): Promise<OrganizationRow> {
+    const before = await this.db.organization.findFirst({ where: { id, deletedAt: null } });
+    if (!before) throw new NotFoundException({ code: 'ORGANIZATION_NOT_FOUND', message: 'No such organization' });
+
+    const row = await this.platform.withOrganization(id, actorUserId, async (tx) => {
+      const updated = await tx.organization.update({
+        where: { id },
+        data: { status: 'active', suspendedAt: null, suspendedReason: null }
+      });
+      await this.audit.record(this.platformTenant(id, actorUserId), {
+        action: 'organization.reactivated',
+        entityType: 'organization',
+        entityId: id,
+        before: { status: before.status, reason: before.suspendedReason },
+        after: { status: 'active' }
+      });
+      return updated;
+    });
+
+    return this.toRow({ ...row, _count: { memberships: 0, customers: 0, tickets: 0 }, subscriptions: [] });
+  }
+
+  async metrics(): Promise<PlatformMetrics> {
+    const [byStatus, users, tickets, openTickets, subscriptions, plans] = await Promise.all([
+      this.db.organization.groupBy({ by: ['status'], where: { deletedAt: null }, _count: { _all: true } }),
+      this.db.user.count({ where: { deletedAt: null } }),
+      this.db.ticket.count(),
+      this.db.ticket.count({ where: { status: { in: [...OPEN_TICKET_STATUSES] } } }),
+      this.db.subscription.groupBy({
+        by: ['planId'],
+        where: { status: { in: ['trial', 'active', 'past_due'] } },
+        _count: { _all: true }
+      }),
+      this.db.subscriptionPlan.findMany({ select: { id: true, key: true } })
+    ]);
+
+    const statusCount = (status: string): number =>
+      byStatus.find((row) => row.status === status)?._count._all ?? 0;
+    const planKey = new Map(plans.map((plan) => [plan.id, plan.key]));
+
+    return {
+      organizations: {
+        total: byStatus.reduce((sum, row) => sum + row._count._all, 0),
+        active: statusCount('active'),
+        suspended: statusCount('suspended'),
+        trial: statusCount('trial')
+      },
+      users,
+      tickets: { total: tickets, open: openTickets },
+      subscriptions: subscriptions.map((row) => ({
+        plan: planKey.get(row.planId) ?? 'unknown',
+        count: row._count._all
+      }))
+    };
+  }
+
+  /** A tenant context that exists only so the audit writer can reach the target organization. */
+  private platformTenant(organizationId: string, userId: string): TenantContext {
+    return {
+      organizationId,
+      userId,
+      membershipId: '',
+      sessionId: '',
+      roleKey: 'platform_admin',
+      permissions: new Set<string>()
+    };
+  }
+
+  private toRow(row: {
+    id: string;
+    name: string;
+    slug: string;
+    status: string;
+    createdAt: Date;
+    suspendedAt: Date | null;
+    suspendedReason: string | null;
+    _count: { memberships: number; customers: number; tickets: number };
+    subscriptions: Array<{ status: string; plan: { key: string } }>;
+  }): OrganizationRow {
+    const subscription = row.subscriptions[0];
+    return {
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      status: row.status,
+      createdAt: row.createdAt,
+      suspendedAt: row.suspendedAt,
+      suspendedReason: row.suspendedReason,
+      counts: { members: row._count.memberships, customers: row._count.customers, tickets: row._count.tickets },
+      plan: subscription?.plan.key ?? null,
+      subscriptionStatus: subscription?.status ?? null
+    };
+  }
+}

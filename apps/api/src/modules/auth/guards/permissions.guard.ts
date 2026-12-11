@@ -23,6 +23,26 @@ export class PermissionsGuard implements CanActivate {
     ]);
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+
+    if (request.platform) {
+      if (!required) {
+        throw new InternalServerErrorException({
+          code: 'PERMISSIONS_NOT_DECLARED',
+          message: 'This route does not declare its permissions'
+        });
+      }
+      if (required.length === 0) return true;
+      const notHeld = required.filter((permission) => !request.platform!.permissions.has(permission));
+      if (notHeld.length > 0) {
+        throw new ForbiddenException({
+          code: 'PERMISSION_DENIED',
+          message: 'You do not have permission for this action',
+          details: { missing: notHeld }
+        });
+      }
+      return true;
+    }
+
     const tenant = request.tenant;
     if (!tenant) throw new ForbiddenException({ code: 'NO_TENANT_CONTEXT', message: 'No organization context' });
 

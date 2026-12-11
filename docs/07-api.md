@@ -275,8 +275,11 @@
 | GET/POST/PATCH | `/platform/plans` `/platform/plans/:id` | `platform.plans.manage` | الخطط |
 | GET/PATCH | `/platform/settings` | `platform.settings.manage` | إعدادات المنصة |
 | GET | `/platform/audit-logs` | `platform.audit.view` | تدقيق المنصة |
-**خطة مسار المنصة (١١ ديسمبر ٢٠٢٦، تصميم قبل التنفيذ):** مسارات `/platform/*` لسه مش منفذة.
-الشكل المتفق عليه مع قواعد docs/04 (T-21) وdocs/05 (§2.13):
+**مسارات المنصة (١١ ديسمبر ٢٠٢٦، منفذة):** `POST /platform/auth/login`، `GET /platform/metrics`،
+`GET /platform/organizations`، `GET /platform/organizations/:id`،
+`POST /platform/organizations/:id/suspend`، `POST /platform/organizations/:id/reactivate`.
+الباقي من الجدول فوق (`/platform/plans`، `/platform/settings`، `/platform/audit-logs`) لسه مش منفذ،
+وكذلك شاشات المنصة. الشكل المتفق عليه مع قواعد docs/04 (T-21) وdocs/05 (§2.13):
 
 - **جلسة منفصلة:** `POST /platform/auth/login` بيمنح access token بـ`scope: 'platform'`، من غير
   `org` ولا `mem`. صف الجلسة في `user_sessions` بيتسجل بـ`organization_id = NULL` (العمود nullable
@@ -291,6 +294,11 @@
   (`organization.suspended` / `organization.reactivated`) بنوع `user` والمستخدم هو مدير المنصة،
   فالأثر بيبان للشركة وللمنصة.
 - **الواجهة:** مفيش شاشة منصة في السلايس دي؛ الشاشات محتاجة مراجعة تصميم من عمر الأول.
+- **الإيقاف:** بيحوّل حالة الشركة لـ`suspended` وبيقطع كل جلساتها الحالية (`user_sessions`)،
+  فالوصول بيقف فورًا من غير ما حد يستنى انتهاء التوكن.
+- **التوكن:** جلسة المنصة من غير refresh token عن قصد (15 دقيقة وتنتهي) — مفيش شاشة لسه تحتاج دوران.
+- **الاختبارات:** `test/platform-admin.e2e-spec.ts` بيغطي الفصل بين النطاقين في الاتجاهين، القائمة
+  والتفاصيل، الإيقاف وإعادة التفعيل، والأثر في سجل تدقيق الشركة.
 
 | GET | `/portal/tickets` | `portal.tickets.view.own` | تذاكري |
 | POST | `/portal/tickets` | `portal.tickets.create` | تذكرة جديدة |

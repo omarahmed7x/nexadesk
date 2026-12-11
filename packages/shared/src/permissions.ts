@@ -31,13 +31,15 @@ export const PORTAL_PERMISSIONS = [
 
 export type PortalPermission = (typeof PORTAL_PERMISSIONS)[number];
 
-/** A key a route may require: team or portal. The session scope decides which kind applies. */
-export type AnyPermission = TenantPermission | PortalPermission;
+/** A key a route may require: team, portal or platform. The session scope decides which kind applies. */
+export type AnyPermission = TenantPermission | PortalPermission | PlatformPermission;
 
 export const PLATFORM_PERMISSIONS = [
   'platform.organizations.view', 'platform.organizations.manage', 'platform.plans.manage',
   'platform.settings.manage', 'platform.audit.view', 'platform.metrics.view'
 ] as const;
+
+export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
 
 /** Default grants for the five system roles (owner/admin/manager/agent/customer). Customer uses portal.* only. */
 export const SYSTEM_ROLE_PERMISSIONS: Record<string, readonly string[]> = {
