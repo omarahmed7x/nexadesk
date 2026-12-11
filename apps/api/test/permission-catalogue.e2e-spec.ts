@@ -3,7 +3,7 @@ import { DiscoveryModule, DiscoveryService, MetadataScanner, Reflector } from '@
 import { Test } from '@nestjs/testing';
 import { PLATFORM_PERMISSIONS, PORTAL_PERMISSIONS, TENANT_PERMISSIONS } from '@nexadesk/shared';
 import { AppModule } from '../src/app.module';
-import { PERMISSIONS_KEY } from '../src/common/decorators/require-permissions.decorator';
+import { ANY_PERMISSIONS_KEY, PERMISSIONS_KEY } from '../src/common/decorators/require-permissions.decorator';
 
 /**
  * docs/05-permissions.md is the catalogue. A key a route asks for that is not in it would be
@@ -29,7 +29,10 @@ describe('permission catalogue (e2e)', () => {
         const handler = (prototype as Record<string, unknown>)[methodName];
         if (typeof handler !== 'function') continue;
         if (Reflect.getMetadata(PATH_METADATA, handler) === undefined) continue;
-        const keys = reflector.getAllAndOverride<string[] | undefined>(PERMISSIONS_KEY, [handler, metatype]) ?? [];
+        const keys = [
+          ...(reflector.getAllAndOverride<string[] | undefined>(PERMISSIONS_KEY, [handler, metatype]) ?? []),
+          ...(reflector.getAllAndOverride<string[] | undefined>(ANY_PERMISSIONS_KEY, [handler, metatype]) ?? [])
+        ];
         for (const key of keys) {
           const where = used.get(key) ?? [];
           where.push(`${metatype.name}.${methodName}`);

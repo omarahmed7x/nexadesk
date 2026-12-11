@@ -172,13 +172,26 @@ Effective Permission(user) =
 
 **قاعدة:** صلاحيات `platform.*` ممنوعة تمامًا على أي دور داخل شركة، وصلاحيات الشركة ممنوعة على Super Admin (ADM-07).
 
-**فراغ مفتوح (١١ ديسمبر ٢٠٢٦):** **٢٧ صلاحية من صلاحيات الشركة في الكتالوج مفيش مسار بيطلبها
-مباشرة** بـ`@RequirePermissions` — زي `users.create`, `users.update`, `users.department.assign`,
-`tickets.reply`, `tickets.resolve`, `tickets.close`, `tickets.transfer`, `tickets.assign.self`,
-`customers.export`, `tickets.view.all` وغيرها. الاختبار `test/permission-catalogue.e2e-spec.ts`
-بيمنع إن مسار يطلب مفتاح مش موجود في الكتالوج، لكنه **مش بيثبت** إن كل مفتاح في الكتالوج بيحرس
-حاجة فعلًا. ده محتاج مراجعة: كل مفتاح يا إما يتوصّل بمساره، يا إما يتشال من الكتالوج، يا إما يتكتب
-في التوثيق إنه محفوظ جوه الـservice مش على المسار.
+**حالة الصلاحيات مقابل الكود (١١ ديسمبر ٢٠٢٦):** الاختبار `test/permission-catalogue.e2e-spec.ts`
+بيمنع إن أي مسار يطلب مفتاح مش موجود في الكتالوج (اتأكد: صفر). لكن فيه مفاتيح في الكتالوج لسه
+**مش مربوطة بحارس على أي مسار**، ودي حالتها بالتفصيل:
+
+- **متغطية جوه الـservice (٥):** `tickets.reply`, `tickets.note.internal` (في `tickets.service.ts`)،
+  و`tickets.resolve`, `tickets.close`, `tickets.reopen` (في `ticket-state.machine.ts`).
+- **`tickets.assign.self` بقت شغالة (١١ ديسمبر ٢٠٢٦):** كان المسار بيطلب `tickets.assign` بس،
+  فمين معاه الصلاحية الضيقة مكانش يقدر يستخدمها أصلًا. بقى `@RequireAnyPermissions('tickets.assign',
+  'tickets.assign.self')` والـservice بيرفض التعيين لحد تاني لصاحب الصلاحية الضيقة
+  (`test/ticket-assign-self.e2e-spec.ts`).
+- **ميزات لسه مش مبنية (١٢):** `settings.view`, `settings.manage`, `settings.security`,
+  `tickets.export`, `tickets.bulk`, `tickets.filters.save`, `tickets.delete`, `customers.export`,
+  `reports.view.own`, `files.upload`, `files.delete`, `users.activity.view` — الشاشات/المسارات
+  بتاعتهم مش موجودة، فالمفتاح في الكتالوج بيمثل النية مش وظيفة شغالة.
+- **فجوة حقيقية محتاجة قرار (مهم):** **نطاق التذاكر مش متنفذ.** القسم ده تحت بيقول إن الـAgent
+  يشوف «المُعيَّن له + غير المُعيَّن في قسمه» وإن `tickets.view.all` هي اللي بتفتح كل الشركة،
+  لكن الكود بيطلب `tickets.view` بس وبيعرض **كل تذاكر الشركة** لأي حد عنده الصلاحية دي. تنفيذ
+  النطاق محتاج ربط بين العضوية والقسم **مش موجود في الداتابيز** (`memberships` مفيهاش
+  `department_id`)، فهو محتاج جدول/عمود جديد + migration + تغيير في كل استعلامات التذاكر والتقارير،
+  وده قرار وتصميم قبل الكود.
 
 **ملاحظة تنفيذ (١١ ديسمبر ٢٠٢٦):** الكتالوج موجود في `packages/shared/src/permissions.ts`، ومفيش
 دور بيمنح `platform.*` — ولا هيكون، لأن الأدوار كلها جوّه شركة. جلسة المنصة (`scope: 'platform'`)

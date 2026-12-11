@@ -18,7 +18,7 @@ import type { Response } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentTenant } from '../../common/decorators/current-user.decorator';
-import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { RequireAnyPermissions, RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { TenantContext } from '../../database/tenant-context';
 import { TICKET_STATUSES } from './domain/ticket-state.machine';
@@ -229,7 +229,7 @@ export class TicketsController {
   }
 
   @Patch(':id/assign')
-  @RequirePermissions('tickets.assign')
+  @RequireAnyPermissions('tickets.assign', 'tickets.assign.self')
   assign(
     @CurrentTenant() tenant: TenantContext,
     @Param(new ZodValidationPipe(idSchema)) params: { id: string },

@@ -3,7 +3,7 @@ import { DiscoveryModule, DiscoveryService, MetadataScanner, Reflector } from '@
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
 import { IS_PUBLIC_KEY } from '../src/common/decorators/public.decorator';
-import { PERMISSIONS_KEY } from '../src/common/decorators/require-permissions.decorator';
+import { ANY_PERMISSIONS_KEY, PERMISSIONS_KEY } from '../src/common/decorators/require-permissions.decorator';
 
 /**
  * The permissions guard refuses a protected route that declares nothing, but only when somebody
@@ -41,7 +41,11 @@ describe('every route declares its permissions (e2e)', () => {
 
         const isPublic = reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [handler, metatype]);
         const permissions = reflector.getAllAndOverride<unknown[] | undefined>(PERMISSIONS_KEY, [handler, metatype]);
-        if (!isPublic && permissions === undefined) offenders.push(`${metatype.name}.${methodName}`);
+        // A route may declare one required set, or a set of which at least one must be held.
+        const anyOf = reflector.getAllAndOverride<unknown[] | undefined>(ANY_PERMISSIONS_KEY, [handler, metatype]);
+        if (!isPublic && permissions === undefined && anyOf === undefined) {
+          offenders.push(`${metatype.name}.${methodName}`);
+        }
       }
     }
 

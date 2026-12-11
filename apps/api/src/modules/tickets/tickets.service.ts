@@ -717,6 +717,15 @@ export class TicketsService {
     membershipId: string | null
   ): Promise<TicketRow & { description: string; firstResponseAt: Date | null }> {
     const ticket = await this.get(tenant, ticketId);
+    // `tickets.assign.self` is the narrow right: it reaches the caller's own membership and
+    // nothing else. Handing the ticket to somebody else needs `tickets.assign` (docs/05 §2.2).
+    if (!tenant.permissions.has('tickets.assign') && membershipId !== tenant.membershipId) {
+      throw new ForbiddenException({
+        code: 'PERMISSION_DENIED',
+        message: 'Assigning a ticket to somebody else needs tickets.assign',
+        details: { missing: ['tickets.assign'] }
+      });
+    }
     if (membershipId) {
       const member = await this.prisma.scoped.membership.findFirst({
         where: { id: membershipId, organizationId: tenant.organizationId, deletedAt: null },
