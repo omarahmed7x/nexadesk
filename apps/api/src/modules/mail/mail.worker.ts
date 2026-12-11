@@ -60,6 +60,14 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async attempt(job: MailJob): Promise<void> {
+    // ISO-21: a job with no tenant never runs. The queue type says organizationId is required, but
+    // a hand-written or malformed payload must not reach a send, and must not touch the database
+    // looking for a delivery row it could never see.
+    if (!job.organizationId) {
+      await this.queue.ack(job);
+      this.logger.error(`mail job ${job.deliveryId} has no organization; dropped without sending`);
+      return;
+    }
     // The worker runs with no request behind it, so it sets the tenant itself: the delivery table
     // is under row-level security like every other tenant table, and an unscoped read sees nothing.
     const asTenant = <T>(run: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> =>
