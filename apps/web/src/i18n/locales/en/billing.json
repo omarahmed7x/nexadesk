@@ -67,7 +67,7 @@
     "noAction": "-",
     "empty": "No invoices yet",
     "emptyHint": "The first invoice is issued when the subscription starts.",
-    "pdfNotBuilt": "PDF download is not built in this version."
+    "download": "Download PDF"
   },
   "notices": {
     "subscribed": "Subscription started and the first invoice was issued.",

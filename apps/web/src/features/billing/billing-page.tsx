@@ -321,17 +321,26 @@ export function BillingPage(): React.ReactElement {
                           <Badge tone={statusTone(invoice.status)}>{t(`invoiceStatus.${invoice.status}`, invoice.status)}</Badge>
                         </td>
                         <td className="py-2">
-                          {invoice.status === 'open' ? (
-                            <button
-                              type="button"
-                              onClick={() => pay.mutate(invoice.id)}
-                              className="rounded-md border border-strong px-3 py-1.5 text-xs text-ink-2 hover:bg-surface-2"
+                          <div className="flex items-center gap-3">
+                            {invoice.status === 'open' ? (
+                              <button
+                                type="button"
+                                onClick={() => pay.mutate(invoice.id)}
+                                className="rounded-md border border-strong px-3 py-1.5 text-xs text-ink-2 hover:bg-surface-2"
+                              >
+                                {t('invoices.simulate')}
+                              </button>
+                            ) : (
+                              <span className="text-xs text-ink-muted">{t('invoices.noAction')}</span>
+                            )}
+                            <a
+                              className="text-xs text-primary-600 hover:underline"
+                              href={`/api/v1/billing/invoices/${invoice.id}/pdf`}
+                              download
                             >
-                              {t('invoices.simulate')}
-                            </button>
-                          ) : (
-                            <span className="text-xs text-ink-muted">{t('invoices.noAction')}</span>
-                          )}
+                              {t('invoices.download')}
+                            </a>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -339,7 +348,6 @@ export function BillingPage(): React.ReactElement {
                 </table>
               </div>
             )}
-            <p className="mt-3 text-xs text-ink-muted">{t('invoices.pdfNotBuilt')}</p>
           </CardBody>
         </Card>
       )}

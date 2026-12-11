@@ -287,7 +287,6 @@ holiday re-plans the open tickets), and the SLA numbers are reported on the repo
 What is not built yet, and is therefore not claimed: recomputing the deadlines when a ticket's
 priority changes, a dedicated worker process for the sweep (it runs inside the API process, one
 pass at a time, and two instances sweep concurrently without a distributed lock), CSAT, report
-exports, invoice PDF download, a real payment provider (payments are simulated and say so), tax
-rules per country (the rate is a constant), enforcement of the plan limits (they are shown as usage
-against limits but nothing refuses a write over the limit yet), and manual retry of a failed email
-from the interface.
+exports, a real payment provider (payments are simulated and say so), tax rules per country (the
+rate is a constant), the 80% and 95% usage warnings (the screen shows the percentage but nothing
+notifies), and manual retry of a failed email from the interface.

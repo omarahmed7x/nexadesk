@@ -248,7 +248,7 @@
 | POST | `/billing/downgrade` | `billing.manage` | تخفيض |
 | POST | `/billing/cancel` | `billing.manage` | إلغاء |
 | GET | `/billing/invoices` | `billing.view` | الفواتير |
-| GET | `/billing/invoices/:id/pdf` | `billing.view` | PDF |
+| GET | `/billing/invoices/:id/pdf` | `billing.view` | PDF (متولّد على السيرفر بخط عربي مضمّن، بيتحفظ مرة ويتقدّم بعدها؛ اللغة من `Accept-Language`) |
 | POST | `/billing/simulate-payment` | `billing.manage` | محاكاة دفع (موضحة كمحاكاة) |
 | POST | `/webhooks/payments/:provider` | توقيع | Webhook |
 | GET | `/audit-logs` | `audit_logs.view` | السجل |
