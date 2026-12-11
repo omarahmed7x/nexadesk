@@ -1,293 +1,346 @@
-# 11 — قرارات تحتاج موافقتك، والمخاطر، والنطاق المقترح
+# 11 — Decisions that need approval, the risks, and the proposed scope
 
-**المصدر:** PART 20 (الدفع)، PART 32 (Docker والنشر)، PART 35 (المراحل)، PART 37 (البدء).
-**المستند ده منفصل عن التسليم نفسه:** الأول قرارات، والتاني مخاطر، والتالت نطاق. مفيش سطر كود قبل ما القرارات دي تتحسم.
-
----
-
-# الجزء الأول: قرارات تحتاج موافقتك
-
-كل قرار مكتوب بنفس الشكل: السؤال، الخيارات، توصيتي، واللي هيتغير لو اخترت غير كده.
-
-## القرارات الحاجزة (لازم قبل Phase 1)
-
-### D-01 — Docker ولا تشغيل مباشر على ويندوز؟
-
-| | الخيار | التفاصيل |
-|---|--------|-----------|
-| أ | **Docker Desktop** (توصيتي) | كل حاجة في أوامر واحدة: `docker compose up --build`. PostgreSQL وRedis بيشتغلوا زي الإنتاج بالظبط |
-| ب | تثبيت يدوي على ويندوز | PostgreSQL installer + Redis (Memurai أو WSL2) + تشغيل `pnpm dev` يدويًا |
-| ج | الاثنان | Docker أساسي، ودليل يدوي كبديل |
-
-**المتطلب الحقيقي لـDocker:** ويندوز ١٠/١١ ٦٤-بت، ذاكرة **٨ جيجا على الأقل**، وتفعيل الـVirtualization من الـBIOS، وWSL2. المصدر: متطلبات Docker Desktop الرسمية.
-
-**ليه مش Redis عادي؟** Redis مالوش نسخة رسمية لويندوز. البديل الرسمي هو Memurai (نسخة Developer مجانية)، أو WSL2، أو Docker.
-
-**تكلفة اختيارك غير توصيتي:**
-- لو اخترت (ب): كل تحديث بيئة يحتاج خطوات يدوية، وسلوك Redis على ويندوز مختلف، وأي خطأ في الإعداد هياخد وقت أكبر. متوقع +٣ إلى ٥ أيام موزعة على المشروع، ومخاطرة إن Redis يشتغل مختلف عن الإنتاج.
-- لو اخترت (ج): يوم إضافي لتوثيق المسارين، ومخاطرة إن المسارين يفرقوا مع الوقت.
-
-**محتاج منك:** مواصفات جهازك (الرام، نسخة ويندوز، هل الـVirtualization مفعّل)، وهل تقدر تثبت Docker Desktop.
+**Source:** PART 20 (payments), PART 32 (Docker and deployment), PART 35 (phases), PART 37 (getting
+started).
+**This document is separate from the delivery itself:** the first part is decisions, the second risks,
+the third scope. No line of code before those decisions are settled.
 
 ---
 
-### D-02 — النطاق: المواصفات كاملة ولا نسخة أولى؟
+# Part one: decisions that need approval
 
-| | الخيار | المدة | النتيجة |
-|---|--------|-------|---------|
-| أ | المواصفات كاملة (١٠ مراحل) | ~١٢٩ يوم عمل | منتج مطابق للمواصفات، جاهز للبيع كمنتج |
-| ب | **نسخة أولى قابلة للعرض** (توصيتي) | ~٦٥ يوم عمل | منتج شغال فعلًا يتبعت لاي عميل، والباقي مراحل |
-| ج | شريحة بورتفوليو | ~٤٥ يوم عمل | ديمو قوي، مش منتج كامل |
+Every decision is written the same way: the question, the options, my recommendation, and what changes
+if you choose otherwise.
 
-**توصيتي: (ب).** السبب إن "منتج كامل" بمعايير PART 36 معناه ٦ أشهر على الأقل، وده مش متسق مع هدفك الحالي. النسخة الأولى بتديك حاجة تشتغل وتتعرض، والباقي يتبني فوقها بدون إعادة كتابة.
+## Blocking decisions (needed before Phase 1)
 
-**تكلفة اختيارك غير توصيتي:**
-- (أ): ٦+ أشهر قبل أول شيء قابل للعرض. مفيش دخل قبل كده، ومفيش حاجة تتبعت لعميل.
-- (ج): أسرع، لكن بدون SLA ولا إشعارات ولا اشتراكات — يعني أقرب لديمو من منتج.
+### D-01 — Docker, or running directly on Windows?
 
-**التفصيل الكامل للنطاق في الجزء الثالث تحت.**
-
----
-
-### D-03 — Row Level Security في قاعدة البيانات من الأول؟
-
-| | الخيار | التفاصيل |
-|---|--------|-----------|
-| أ | **نعم على الجداول الحساسة** (توصيتي) | سياسة على ٧ جداول: tickets، ticket_messages، customers، conversations، conversation_messages، stored_files، audit_logs |
-| ب | تطبيق فقط (Prisma + Guards) | أسرع، وأقل تعقيدًا في التشغيل |
-| ج | تأجيل لمرحلة لاحقة | يعني إعادة كتابة كل استعلام لاحقًا |
-
-**تكلفة (ب):** العزل بيعتمد على انضباط الكود. أي استعلام جديد بنسيان شرط = تسريب. الاختبارات هتمسك أغلب الحالات، مش كلها.
-**تكلفة (أ):** +٢ إلى ٣ أيام، وكل Transaction بتفتح بـ`SET LOCAL`. أي استعلام خارج Transaction بيرجّع صفر صفوف — ده مقصود، وممكن يزعج أثناء التطوير.
-
-**ليه توصيتي (أ):** إنت قلت في PART 8 صريح "ادرس RLS كطبقة دفاع إضافية"، والعزل هو أهم أصل في المنتج. الجداول السبعة دي هي اللي تسريبها بيوجع.
-
----
-
-### D-04 — نطاق بيانات الوكيل (Agent)
-
-| | الخيار | المعنى |
+| | Option | Detail |
 |---|--------|--------|
-| أ | **تذاكره + غير المُعيَّن في قسمه** (توصيتي) | يقدر يلتقط تذاكر جديدة في قسمه |
-| ب | تذاكره فقط | أدق، لكن محتاج مدير يعيّن كل حاجة |
+| A | **Docker Desktop** (my recommendation) | everything in one command: `docker compose up --build`. PostgreSQL and Redis run exactly as in production |
+| B | a manual install on Windows | a PostgreSQL installer plus Redis (Memurai or WSL2), then `pnpm dev` by hand |
+| C | both | Docker as the basis, with a manual guide as the fallback |
 
-**تكلفة (ب):** كل تذكرة جديدة لازم تمر على مدير، وده بيبطّأ الفريق في الديمو.
-**تكلفة (أ):** الوكيل بيشوف تذاكر مش بتاعته (في قسمه) — مقبول تشغيليًا، ومحتاج توضيح في الواجهة.
+**What Docker really needs:** Windows 10 or 11, 64-bit, at least **8 GB of RAM**, virtualisation enabled
+in the BIOS, and WSL2. Source: the official Docker Desktop requirements.
+
+**Why not plain Redis?** Redis has no official Windows build. The official alternatives are Memurai (a
+free developer edition), WSL2, or Docker.
+
+**The cost of choosing something other than my recommendation:**
+- If you choose (B): every environment update needs manual steps, Redis behaves differently on Windows,
+  and any setup mistake costs more time. Expect three to five extra days spread across the project, plus
+  the risk that Redis behaves differently from production.
+- If you choose (C): an extra day to document both paths, and the risk that the two paths drift apart
+  over time.
+
+**What I need from you:** your machine's specifications (RAM, Windows version, whether virtualisation is
+enabled), and whether you can install Docker Desktop.
 
 ---
 
-### D-05 — دور واحد لكل عضوية ولا أكثر؟
+### D-02 — Scope: the full specification, or a first version?
 
-| | الخيار |
-|---|--------|
-| أ | **دور واحد** (توصيتي) — زي ما المواصفات بتقول "Change Role" |
-| ب | تعدد أدوار بجدول `membership_roles` |
+| | Option | Duration | Result |
+|---|--------|----------|--------|
+| A | the full specification (ten phases) | about 129 working days | a product matching the specification, ready to sell as a product |
+| B | **a first presentable version** (my recommendation) | about 65 working days | a product that actually works and can be sent to a customer, with the rest in later phases |
+| C | a portfolio slice | about 45 working days | a strong demo, not a complete product |
 
-**تكلفة (ب):** +٢ أيام، وتعقيد في حساب الصلاحيات والنطاق، ومفيش متطلب صريح بيطلبه.
+**My recommendation: (B).** The reason is that "a complete product" to the standards in PART 36 means
+six months at least, which does not match your current goal. A first version gives you something that
+runs and can be shown, and the rest is built on top without a rewrite.
+
+**The cost of choosing something other than my recommendation:**
+- (A): six or more months before anything presentable. No income before that, and nothing to send to a
+  customer.
+- (C): faster, but with no SLA, no notifications and no subscriptions — closer to a demo than a product.
+
+**The full scope detail is in part three below.**
 
 ---
 
-### D-06 — المحادثات الفورية في النسخة الأولى؟
+### D-03 — Row-level security in the database from the start?
 
-| | الخيار | التكلفة |
+| | Option | Detail |
+|---|--------|--------|
+| A | **yes, on the sensitive tables** (my recommendation) | a policy on seven tables: tickets, ticket_messages, customers, conversations, conversation_messages, stored_files, audit_logs |
+| B | the application only (Prisma plus guards) | faster, and less operational complexity |
+| C | deferred to a later phase | which means rewriting every query afterwards |
+
+**The cost of (B):** isolation depends on code discipline. One new query that forgets the condition is a
+leak. Tests catch most cases, not all of them.
+**The cost of (A):** two to three extra days, and every transaction opens with `SET LOCAL`. Any query
+outside a transaction returns zero rows — that is deliberate, and it can be annoying during development.
+
+**Why I recommend (A):** PART 8 says explicitly to study RLS as an extra defence layer, and isolation is
+the most important asset in the product. Those seven tables are the ones where a leak hurts.
+
+---
+
+### D-04 — The agent's data scope
+
+| | Option | Meaning |
 |---|--------|---------|
-| أ | **نعم، نسخة محدودة** (توصيتي): رسائل + مؤشر كتابة + عدّاد غير مقروء | ~٦ أيام |
-| ب | لأ، تُأجل | توفير ٦ أيام، وفقدان أهم عنصر "واو" في الديمو |
-| ج | كاملة (حضور، قراءة، إعادة اتصال ذكي) | ~١٣ يوم |
+| A | **their own tickets plus unassigned ones in their department** (my recommendation) | they can pick up new tickets in their department |
+| B | their own tickets only | more precise, but a manager has to assign everything |
+
+**The cost of (B):** every new ticket has to pass through a manager, which slows the team down in the
+demo.
+**The cost of (A):** an agent sees tickets that are not theirs (inside their department) — acceptable
+operationally, and it needs a clarification in the interface.
 
 ---
 
-### D-07 — الدفع: محاكاة ولا بوابة حقيقية؟
+### D-05 — One role per membership, or more?
 
-| | الخيار |
+| | Option |
 |---|--------|
-| أ | **محاكاة موثقة** (توصيتي، وهي اللي المواصفات بتقوله) |
-| ب | بوابة حقيقية (Paymob/Fawry/Stripe) |
+| A | **one role** (my recommendation) — as the specification says, "change role" |
+| B | multiple roles through a `membership_roles` table |
 
-**تكلفة (ب):** حساب تجاري، أوراق، ومراجعة، وموافقة أمنية، واختبارات فشل. مش متاح قبل نهاية ديسمبر بأي حال. وكمان بيدخل التزامات قانونية ومالية.
+**The cost of (B):** two extra days, more complexity in the permission and scope calculation, and no
+explicit requirement asking for it.
 
 ---
 
-### D-10 — دخول العميل للبوابة: قرار متخذ
+### D-06 — Live conversations in the first version?
 
-**القرار (صاحبه قرره بنفسه، ١٠ ديسمبر ٢٠٢٦، ١١:٣٣ ص):** العميل بياخد **حساب حقيقي** مربوط بصفه في `customers`.
+| | Option | Cost |
+|---|--------|------|
+| A | **yes, a limited version** (my recommendation): messages, a typing indicator, an unread counter | about six days |
+| B | no, deferred | saves six days, and loses the strongest "wow" element in the demo |
+| C | the full version (presence, read state, smart reconnection) | about 13 days |
 
-| | الخيار | القرار |
+---
+
+### D-07 — Payments: simulated or a real gateway?
+
+| | Option |
+|---|--------|
+| A | **a documented simulation** (my recommendation, and what the specification says) |
+| B | a real gateway (Paymob, Fawry, Stripe) |
+
+**The cost of (B):** a commercial account, paperwork, a review, a security approval and failure tests.
+Not available before the end of December in any case, and it brings legal and financial obligations with
+it.
+
+---
+
+### D-10 — Customer portal sign-in: a decision already taken
+
+**The decision (taken by the owner, 10 December 2026, 11:33 AM):** the customer gets **a real account**
+tied to their row in `customers`.
+
+| | Option | Decision |
+|---|--------|----------|
+| A | **a real customer account tied to `customers.user_id`** | **chosen** |
+| B | a one-time link sent by email | rejected |
+| C | deferring the portal beyond the first version | rejected |
+
+**Why (A) is cleaner:** it uses the same session and permission system that already exists, needs no
+token table per sign-in, and the customer stays signed in while the session is alive. And
+`customers.user_id` was already in the database design from phase zero (C-01 in
+`docs/01-requirements.md`).
+
+**The design agreed before any code:**
+
+1. **The session:** the same `user_sessions` (its `organization_id` is already optional). The token
+   carries the user type — team member or customer — and a customer token also carries `customer_id`.
+2. **Permissions:** the seven `portal.*` keys defined in `docs/05-permissions.md` are added to the
+   permission catalogue, with a system role called `portal_customer` per organization (`roles.is_system`)
+   that is never assigned to team memberships.
+3. **Isolation, in two layers:**
+   - the application layer: every portal query is filtered by the session's `customer_id`, and any row
+     belonging to another customer returns 404;
+   - the database layer: a **restrictive** policy on `tickets`, `ticket_messages`, `conversations`,
+     `conversation_messages`, `customers` and `message_attachments` saying that when `app.customer_id` is
+     set on the session, a row must belong to that same customer. Team sessions never set that variable,
+     so their behaviour is unchanged.
+4. **One new table:** `customer_account_tokens` (the token hash, the purpose — set a password or reset
+   it, the expiry, single use, RLS). The customer account is created by an invitation from the customer
+   screen, and the link goes out by email.
+5. **Screens:** `/portal/login`, `/portal/accept` (set the password from the link), `/portal` (my tickets
+   and opening a conversation), `/portal/tickets/:id` (public messages only, no internal notes),
+   `/portal/chat`, `/portal/profile`. It has its own layout without the team navigation, and works in
+   Arabic and English, RTL and LTR, day and night, and on mobile.
+6. **The team side:** a "customer portal" card on the customer screen: linked or not, a button to create
+   an invitation, and a button to revoke access.
+7. **Tests:** customer A cannot read customer B's ticket or conversation in the same organization (404),
+   internal notes never appear in any portal response, the token is single use and expires, and a team
+   token does not work on portal routes or the other way round.
+
+**What is still missing:** real email. Until it works, the invitation link is read from the log in
+development only.
+
+---
+
+### D-08 — Email: a provider or logging only? (decided: Resend)
+
+**The decision (10 December 2026, 3:31 PM):** Omar chose **Resend** for real email. The full
+implementation detail is in [`13-email-delivery.md`](./13-email-delivery.md): a provider behind an
+interface, a Redis queue with exponential backoff retries, delivery state in the database, and no token
+or key ever reaching the log. The SPF and DKIM records for the domain or subdomain are documented there as
+a deployment step, and the proof before the domain exists is done from `onboarding@resend.dev`.
+
+### D-08 — Email: a provider or logging only? (the original options)
+
+| | Option | Detail |
 |---|--------|--------|
-| أ | **حساب حقيقي للعميل مربوط بـ`customers.user_id`** | **تم اختياره** |
-| ب | لينك لمرة واحدة على البريد | مرفوض |
-| ج | تأجيل البوابة لما بعد النسخة الأولى | مرفوض |
+| A | **logging only in development** (my recommendation at the time) | email is written to the log or a local inbox. No account needed |
+| B | Gmail SMTP with your account | needs an app password from your account |
+| C | a transactional provider (Resend, Brevo) | a limited free tier, and an account is needed |
 
-**ليه (أ) أنضف:** بيستخدم نفس نظام الجلسات والصلاحيات الموجود، ومش محتاج جدول توكنات لكل دخول، والعميل بيفضل داخل طول ما الجلسة شغالة. وكمان `customers.user_id` كان موجود أصلًا في تصميم قاعدة البيانات من المرحلة صفر (C-01 في `docs/01-requirements.md`).
+**The impact:** without (B) or (C), verification and invitation emails do not actually arrive. The system
+runs, but the experience is incomplete. That is documented, not hidden.
 
-**التصميم المتفق عليه قبل أي كود:**
+**The delivery path until the provider was decided (12:30 PM, 10 December 2026):** the token never enters
+a production log, and the choice was (A) with two locks instead of relying on the operator's attention:
 
-1. **الجلسة:** نفس `user_sessions` (فيه `organization_id` اختياري أصلًا). التوكن بيحمل نوع المستخدم: عضو فريق أو عميل، والعميل بيحمل كمان `customer_id`.
-2. **الصلاحيات:** مفاتيح `portal.*` السبعة اللي متعرّفة في `docs/05-permissions.md` بتتضاف لكتالوج الصلاحيات، ومعاها دور نظام اسمه `portal_customer` لكل مؤسسة (`roles.is_system`)، ومش بيتسند لعضويات الفريق.
-3. **العزل — طبقتين:**
-   - طبقة التطبيق: كل استعلام بوابة بيتفلتر بـ`customer_id` بتاع الجلسة، وأي صف لعميل تاني بيرجع 404.
-   - طبقة قاعدة البيانات: سياسة **RESTRICTIVE** على `tickets`, `ticket_messages`, `conversations`, `conversation_messages`, `customers`, `message_attachments` بتقول: لو `app.customer_id` متسجل في الجلسة، الصف لازم يكون بتاع نفس العميل. جلسات الفريق مش بتسجل المتغير ده، فسلوكها ما بيتغيرش.
-4. **جدول جديد واحد:** `customer_account_tokens` (تجزئة التوكن، الغرض: تعيين كلمة السر أو إعادة تعيينها، الانتهاء، الاستخدام مرة واحدة، RLS). العميل بيتعمله حساب بدعوة من شاشة العميل، والرابط بيتبعت بالبريد.
-5. **الشاشات:** `/portal/login`, `/portal/accept` (تعيين كلمة السر من الرابط), `/portal` (تذاكري + فتح محادثة), `/portal/tickets/:id` (المحادثة العامة فقط، بدون ملاحظات داخلية), `/portal/chat`, `/portal/profile`. ليه تخطيط لوحده من غير قائمة الفريق، وبيشتغل عربي/إنجليزي وRTL/LTR ونهاري/ليلي وموبايل.
-6. **ناحية الفريق:** كارت "بوابة العميل" في شاشة العميل: مربوط/غير مربوط، زر إنشاء دعوة، وزر إلغاء الوصول.
-7. **الاختبارات:** عميل A ما يقدرش يقرأ تذكرة أو محادثة عميل B في نفس المؤسسة (404)، والملاحظات الداخلية ما تظهرش في أي رد بوابة، والتوكن مرة واحدة وبينتهي، وتوكن الفريق ما يشتغلش على مسارات البوابة والعكس.
+1. **The configuration check refuses to start:** `NODE_ENV=production` with `MAIL_DRIVER=log` stops the
+   process from booting at all (`src/config/env.ts`), and the message says why: the log writes the message
+   body, and every message body carries a single-use link, which is a credential in a file that gets
+   shipped and retained.
+2. **A second layer in the service:** `MailService.send` throws instead of writing when
+   `NODE_ENV=production` and the driver is `log`, even if someone edited the environment by hand.
+3. **Redacting the URL in the log:** the token arrives in the query string, and pino logs the whole URL, so
+   `src/common/logging/redact-url.ts` replaces the values of `token`, `code`, `signature` and similar with
+   `[redacted]` before writing, covered by tests. It was confirmed in practice: a request carrying a token
+   was logged as `token=[redacted]` and the token itself never appeared in the log.
 
-**اللي لسه ناقص:** البريد الحقيقي. لحد ما يشتغل، رابط الدعوة بيتقرأ من اللوج في التطوير بس.
-
----
-
-### D-08 — البريد: مزود ولا تسجيل فقط؟ (اتقرر: Resend)
-
-**القرار (١٠ ديسمبر ٢٠٢٦، ٣:٣١ م):** عمر اختار **Resend** للبريد الحقيقي. التفاصيل الكاملة للتنفيذ
-في [`13-email-delivery.md`](./13-email-delivery.md): مزود ورا واجهة، طابور على Redis بمحاولات
-بتباعد أسّي، حالة تسليم في الداتابيز، ومفيش توكن ولا مفتاح بيدخل اللوج. سجلات SPF/DKIM للدومين
-أو للدومين الفرعي موثقة هناك كخطوة نشر، والإثبات قبل وجود الدومين بيتم من `onboarding@resend.dev`.
-
-### D-08 — البريد: مزود ولا تسجيل فقط؟
-
-| | الخيار | التفاصيل |
-|---|--------|-----------|
-| أ | **تسجيل فقط في التطوير** (توصيتي الآن) | البريد بيتكتب في اللوج/صندوق محلي. مفيش حساب مطلوب |
-| ب | Gmail SMTP بحسابك | يحتاج "App Password" من حسابك |
-| ج | مزود معاملات (Resend/Brevo) | باقة مجانية محدودة، ويحتاج حساب |
-
-**الأثر:** بدون (ب) أو (ج)، رسائل التحقق والدعوات مش بتوصل فعليًا. النظام بيشغل، لكن التجربة ناقصة. وده موثق مش مخفي.
-
-**مسار التسليم لحد ما المزوّد يتقرر (١٢:٣٠ م، ١٠ ديسمبر ٢٠٢٦):** التوكن ما يدخلش لوج في الإنتاج،
-والاختيار كان (أ) مع قفلين بدل الاعتماد على انتباه اللي بيشغّل:
-
-1. **التحقق من الإعداد بيرفض التشغيل:** `NODE_ENV=production` مع `MAIL_DRIVER=log` بيمنع العملية
-   إنها تقوم أصلًا (`src/config/env.ts`)، والرسالة بتقول السبب: اللوج بيكتب نص الرسالة، وكل نص
-   رسالة فيه لينك لمرة واحدة = بيانات دخول في ملف بيتشحن ويتخزن.
-2. **طبقة تانية في الخدمة:** `MailService.send` بيرمي استثناء بدل ما يكتب لو `NODE_ENV=production`
-   والدرايفر `log`، حتى لو حد عدّل البيئة بإيده.
-3. **تنقيح الـURL في اللوج:** التوكن بيوصل في الـquery string، وpino بيسجل الـURL كامل، فبقى
-   في `src/common/logging/redact-url.ts` بيستبدل قيم `token` و`code` و`signature` وغيرها بـ`[redacted]`
-   قبل الكتابة، ومتغطي باختبارات. اتأكدت عمليًا: طلب فيه توكن اتسجل `token=[redacted]` والتوكن
-   نفسه مش موجود في اللوج ولا مرة.
-
-اللي باقي: التسليم الحقيقي (بريد) محتاج اختيار المزوّد، ولحد ساعتها لينك الدعوة بيتقرأ من لوج
-التطوير في البيئة المعزولة بس، وده مقفول في الإنتاج بالقفلين اللي فوق.
+What remains: real delivery needs a provider chosen, and until then the invitation link is read from the
+development log in the isolated environment only, and that is closed in production by the two locks above.
 
 ---
 
-### D-09 — رابط ديمو على الإنترنت؟
+### D-09 — A demo link on the internet?
 
-| | الخيار | التفاصيل |
-|---|--------|-----------|
-| أ | محلي فقط | مفيش لينك تبعته لعميل |
-| ب | **استضافة مجانية** (توصيتي): قاعدة بيانات مجانية (Neon) + Redis مجاني (Upstash) + خدمة استضافة | بعض الخدمات بتطلب كارت للتحقق |
-| ج | استضافة مدفوعة | ~٥–١٥ دولار شهريًا |
+| | Option | Detail |
+|---|--------|--------|
+| A | local only | no link to send to a customer |
+| B | **free hosting** (my recommendation): a free database (Neon), free Redis (Upstash) and a hosting service | some services ask for a card to verify |
+| C | paid hosting | about 5 to 15 dollars a month |
 
-**ليه مهم:** على مستقل، لينك ديمو شغال أقوى من أي وصف. والصور لوحدها مش كفاية.
-
----
-
-## قرارات غير حاجزة (بتتقرر قبل المرحلة اللي بتخصها)
-
-| # | القرار | التوصية | المرحلة |
-|---|--------|---------|---------|
-| D-10 | تخزين الملفات: قرص محلي ولا S3 | محلي في التطوير، وواجهة جاهزة لـS3 | 3 |
-| D-11 | الأدوار المخصصة في النسخة الأولى؟ | تُأجل، ٥ أدوار ثابتة | 7 |
-| D-12 | أسبوع العمل الافتراضي | الأحد–الخميس (مصر)، وقابل للتغيير لكل شركة | 5 |
-| D-13 | الأرقام: عربية غربية (123) ولا هندية (١٢٣) | غربية افتراضيًا، مع خيار | 1 |
-| D-14 | مدة الإغلاق التلقائي بعد الحل | ٧٢ ساعة | 5 |
-| D-15 | مدة سماح إعادة الفتح | ١٤ يومًا | 5 |
-| D-16 | `pending` توقف عدّاد SLA | نعم، وقابلة للضبط | 5 |
-| D-17 | تغيير الأولوية يعيد حساب SLA | نعم من وقت الإنشاء | 5 |
-| D-18 | سياسة الاحتفاظ (تدقيق سنتان، محادثات سنتان) | كما هي مقترحة | 9 |
-| D-19 | المستودع: خاص ولا عام؟ | خاص + ملف عرض، زي مشروع العيادة | 9 |
-| D-20 | صفحات الشروط والخصوصية | نص مبدئي واضح إنه غير مراجع قانونيًا | 9 |
+**Why it matters:** on a freelance marketplace, a working demo link is stronger than any description. And
+screenshots alone are not enough.
 
 ---
 
-# الجزء الثاني: المخاطر والعوائق
+## Non-blocking decisions (settled before the phase they belong to)
 
-## أ. عوائق على جهازك (لازم تتحل قبل Phase 1)
-
-| # | العائق | الواقع | الحل |
-|---|--------|--------|------|
-| R-01 | **مفيش Docker** | جهازك ويندوز بـLaragon، ومعندكش Docker مثبت (على حد علمي) | تثبيت Docker Desktop — يحتاج ٨ جيجا رام على الأقل وVirtualization من الـBIOS |
-| R-02 | **Redis مش بيتنصب على ويندوز** | مالوش نسخة رسمية؛ البديل Memurai أو WSL2 أو Docker | مع Docker: خدمة جاهزة. بدونه: Memurai Developer (مجاني) |
-| R-03 | **PostgreSQL مش موجود** | عندك MySQL في Laragon، والمواصفات بتطلب PostgreSQL | PostgreSQL installer لويندوز (مجاني) أو Docker |
-| R-04 | **مساحة ورام غير معروفة** | مش عارف مواصفات الجهاز | محتاج أرقامها منك |
-| R-05 | **Antivirus** | Defender علم على ملف ZIP سابق في مشروع العيادة | استثناء لمجلد المشروع، أو استخدام Docker (بيقلل المشكلة) |
-
-## ب. عوائق خدمات خارجية (مش هتتحل بكود)
-
-| # | العائق | الأثر | الحل |
-|---|--------|-------|------|
-| R-06 | مفيش مزود بريد | التحقق والدعوات والإشعارات مش بتوصل | واجهة + تسجيل محلي، والتفعيل يحتاج حسابك |
-| R-07 | مفيش تخزين سحابي | الملفات على القرص المحلي بس | واجهة + مشغّل محلي، والتفعيل يحتاج حساب |
-| R-08 | مفيش بوابة دفع | الاشتراكات محاكاة | مقصود في النسخة الأولى |
-| R-09 | مفيش فحص فيروسات | نقطة تكامل معطلة | توثيق واضح، والملفات `scan_status=skipped` |
-| R-10 | مفيش استضافة | مفيش لينك ديمو | يحتاج قرارك (D-09) |
-
-## ج. مخاطر المشروع نفسه
-
-| # | الخطر | الاحتمال | الأثر | التخفيف |
-|---|-------|----------|-------|---------|
-| R-11 | **الحجم أكبر من الوقت المتاح** | مؤكد | مرتفع | نسخة أولى (D-02)، والباقي مراحل |
-| R-12 | العزل بيتكسر مع الوقت | متوسط | **كارثي** | Prisma Extension + RLS + ٢٥ اختبار في CI |
-| R-13 | تعقيد SLA (توقيت صيفي، إجازات) | مرتفع | متوسط | دالة نقية + ١٤ اختبار حالة حدية قبل الواجهة |
-| R-14 | البحث العربي ضعيف | متوسط | متوسط | `pg_trgm` + تطبيع الحروف، ومراجعة محرك بحث لو الحجم كبر |
-| R-15 | PDF عربي مكسور | متوسط | منخفض | توليد على السيرفر بخط مضمّن، ومراجعة بصرية لكل تقرير |
-| R-16 | **مش هتعرف تشرح الكود** | مرتفع لو اتبنى كله دفعة واحدة | مرتفع (مستقل بيرفض شغل مش بتاعك) | بناء على مراحل + شرح كل مرحلة + تعديلات بيدك |
-| R-17 | عدم اتساق الواجهات (٥٣ صفحة) | مرتفع | متوسط | نظام تصميم ومكتبة مكونات قبل أي صفحة |
-| R-18 | فقدان نسخة الكود (حصل قبل كده) | متوسط | مرتفع | Git من أول يوم + ريبو بعيد + باكب |
-| R-19 | ادعاء أمان/امتثال | متوسط | مرتفع (سمعة) | ممنوع أي ادعاء شهادة (SEC-27) |
-| R-20 | تعدد الأجهزة/البيئات (ويندوز vs لينكس) | متوسط | منخفض | Docker كمسار واحد |
+| # | Decision | Recommendation | Phase |
+|---|----------|----------------|-------|
+| D-10 | file storage: local disk or S3 | local in development, with the interface ready for S3 | 3 |
+| D-11 | custom roles in the first version? | deferred, five fixed roles | 7 |
+| D-12 | the default working week | Sunday to Thursday (Egypt), changeable per company | 5 |
+| D-13 | digits: Western (123) or Eastern (١٢٣) | Western by default, with an option | 1 |
+| D-14 | the automatic close delay after resolution | 72 hours | 5 |
+| D-15 | the reopen grace period | 14 days | 5 |
+| D-16 | `pending` pauses the SLA clock | yes, and configurable | 5 |
+| D-17 | a priority change recalculates the SLA | yes, from the creation time | 5 |
+| D-18 | the retention policy (audit two years, conversations two years) | as proposed | 9 |
+| D-19 | the repository: private or public? | private plus a showcase file, like the clinic project | 9 |
+| D-20 | the terms and privacy pages | draft text marked clearly as not legally reviewed | 9 |
 
 ---
 
-# الجزء الثالث: النطاق المقترح للنسخة الأولى
+# Part two: risks and obstacles
 
-## المعيار
+## A. Obstacles on your machine (must be solved before Phase 1)
 
-"نسخة أولى شغالة" معناها: عميل بيدخل، يشوف شركته، يضيف عميل، يفتح تذكرة، يعيّنها لوكيل، يرد، يحلها، يشوف أرقام حقيقية على الـDashboard، وكل ده بالعربي والإنجليزي وعلى الموبايل — **بدون أي زر فاضي وبدون بيانات وهمية**.
+| # | Obstacle | The reality | The fix |
+|---|----------|-------------|---------|
+| R-01 | **no Docker** | your machine runs Windows with Laragon and Docker is not installed (as far as I know) | install Docker Desktop — needs at least 8 GB of RAM and virtualisation in the BIOS |
+| R-02 | **Redis does not install on Windows** | no official build; the alternatives are Memurai, WSL2 or Docker | with Docker: a ready service. Without it: Memurai Developer (free) |
+| R-03 | **PostgreSQL is not installed** | you have MySQL in Laragon, and the specification asks for PostgreSQL | the PostgreSQL installer for Windows (free) or Docker |
+| R-04 | **disk and RAM unknown** | I do not know the machine's specifications | I need the numbers from you |
+| R-05 | **antivirus** | Defender flagged a ZIP file in the earlier clinic project | an exclusion for the project folder, or Docker (which reduces the problem) |
 
-## اللي داخل النسخة الأولى
+## B. External service obstacles (not solved by code)
 
-| الوحدة | اللي بيتنفذ | أيام |
-|--------|--------------|------|
-| الأساس | Monorepo، Docker، تصميم، i18n، RTL/LTR، ثيمات، شل التطبيق | ٩ |
-| الهوية | تسجيل شركة، دخول، تحقق، استعادة، جلسات، دعوات، ٥ أدوار، ٦٥ صلاحية داخل الشركة (بدون أدوار مخصصة)، عزل بـRLS | ١٥ |
-| العملاء والأقسام | CRM كامل + الأقسام وأعضاؤها | ٦ |
-| التذاكر | قائمة، فلاتر، إنشاء، تفاصيل، رسائل، ملاحظات داخلية، مرفقات، نشاط، انتقالات الحالات، تعيين | ١٦ |
-| الإشعارات | داخلية فقط + بريد عبر السجل | ٤ |
-| SLA | سياسات + تقويم عمل + حاسبة + مؤشر على التذكرة + تجاوزات | ٦ |
-| المحادثات | رسائل لحظية + مؤشر كتابة + عدّاد غير مقروء | ٦ |
-| Dashboard | ٦ مؤشرات + رسمان ببيانات حقيقية | ٤ |
-| بيانات الديمو | شركة كاملة ببيانات عربية وإنجليزية + حسابات جاهزة | ٣ |
-| الجودة | اختبارات العزل والصلاحيات الأساسية + مراجعة RTL/موبايل | ٦ |
-| **الإجمالي** | | **~٦٥ يوم عمل** |
+| # | Obstacle | Impact | The fix |
+|---|----------|--------|---------|
+| R-06 | no email provider | verification, invitations and notifications do not arrive | the interface plus local logging; enabling it needs your account |
+| R-07 | no cloud storage | files stay on the local disk | the interface plus a local driver; enabling it needs your account |
+| R-08 | no payment gateway | subscriptions are simulated | deliberate in the first version |
+| R-09 | no virus scanning | an integration point is disabled | documented clearly, with files left at `scan_status=skipped` |
+| R-10 | no hosting | no demo link | needs your decision (D-09) |
 
-## اللي مؤجل (وبصراحة: مش ناقص للديمو)
+## C. Risks in the project itself
 
-| المؤجل | ليه | متى |
-|--------|-----|-----|
-| الاشتراكات والفوترة والحدود | مش محتاجها عشان تشوف المنتج شغال | Phase 7 |
-| لوحة المنصة (Super Admin) | مش جزء من تجربة العميل | Phase 7 |
-| الأدوار المخصصة ومصفوفة الصلاحيات في الواجهة | ٥ أدوار كافية للعرض | Phase 7 |
-| قاعدة المعرفة | ميزة إضافية مش أساس الدعم | Phase 5 |
-| رضا العملاء (CSAT) | يعتمد على بيانات حقيقية كفاية | Phase 5 |
-| التقارير القابلة للتصدير (XLSX/PDF) | الـDashboard بيكفي للعرض | Phase 6 |
-| البحث الشامل | بحث كل قسم لوحده كافي | Phase 9 |
-| شاشة التدقيق | التسجيل بيتم من الأول، الشاشة بتتأخر | Phase 7 |
-| بوابة العميل | تتعرض كصفحة عامة لاحقًا | بعد النسخة الأولى |
+| # | Risk | Likelihood | Impact | Mitigation |
+|---|------|------------|--------|------------|
+| R-11 | **the size is larger than the time available** | certain | high | a first version (D-02), with the rest in phases |
+| R-12 | isolation breaks over time | medium | **catastrophic** | the Prisma extension plus RLS plus 25 tests in CI |
+| R-13 | SLA complexity (daylight saving, holidays) | high | medium | a pure function plus 14 edge-case tests before the interface |
+| R-14 | weak Arabic search | medium | medium | `pg_trgm` plus letter normalisation, and a search engine review if the volume grows |
+| R-15 | broken Arabic PDF | medium | low | server-side generation with an embedded font, plus a visual review of every report |
+| R-16 | **you cannot explain the code** | high if it is all built in one push | high (a freelancer rejects work that is not theirs) | build in phases, explain each phase, and make changes by hand |
+| R-17 | inconsistent interfaces (53 pages) | high | medium | a design system and a component library before any page |
+| R-18 | losing the code (it happened before) | medium | high | git from day one, a remote repository, and a backup |
+| R-19 | claiming security or compliance | medium | high (reputation) | no claim of any certificate (SEC-27) |
+| R-20 | multiple machines and environments (Windows against Linux) | medium | low | Docker as the single path |
 
-## مسار الديمو (٥ دقائق)
+---
 
-1. افتح الموقع العام بالعربي → بدّل للإنجليزي → بدّل للوضع الغامق.
-2. ادخل بحساب المالك → الـDashboard فيه أرقام حقيقية.
-3. أضف عميل → افتح تذكرة → عيّنها لوكيل → ارد عليها → أضف ملاحظة داخلية.
-4. ادخل بحساب الوكيل → شوف نفس التذكرة من زاوية تانية → الملاحظة الداخلية موجودة، والعميل مش شايفها.
-5. افتح تذكرة شركة تانية بالـID مباشرة → **404**. (ده أهم جزء في الديمو)
-6. شوف مؤشر SLA بيتحرك، والتذكرة المتأخرة بتبان حمراء.
-7. الموبايل: نفس المسار كامل بدون تمرير أفقي.
+# Part three: the proposed scope for the first version
 
-## ملاحظة أخيرة بصراحة
+## The criterion
 
-على مستقل، إنت محتاج **٣ أعمال** في البورتفوليو، وإنت عندك ٣ بالفعل (العيادة + تصميمين Figma). يعني المشروع ده **مش** اللي هيفتح لك الحساب. اللي هيفتح الحساب هو: توثيق الحساب، و٣ أعمال معروضة، وأول عرض مكتوب كويس. المشروع ده بيزوّد **سعرك** بعد كده، مش بيبدأ الشغل.
+A "working first version" means: a customer signs in, sees their company, adds a customer, opens a
+ticket, assigns it to an agent, replies, resolves it, and sees real numbers on the dashboard — all of it
+in Arabic and English and on mobile — **with no empty button and no fake data**.
 
-القرار اللي محتاجه منك: نبدأ بالنسخة الأولى (٦٥ يوم) ولا بالشريحة الأصغر (٤٥ يوم) ونسيب الباقي؟ ولو الأول، عايز أمشي على المراحل بالترتيب وأعرض عليك بعد كل مرحلة، ولا عايز دفعات أكبر؟
+## What the first version includes
+
+| Module | What is built | Days |
+|--------|---------------|------|
+| Foundation | monorepo, Docker, design, i18n, RTL and LTR, themes, the application shell | 9 |
+| Identity | company registration, sign-in, verification, reset, sessions, invitations, five roles, 65 permissions inside the company (no custom roles), isolation through RLS | 15 |
+| Customers and departments | the full CRM plus departments and their members | 6 |
+| Tickets | list, filters, create, detail, messages, internal notes, attachments, activity, state transitions, assignment | 16 |
+| Notifications | in-app only plus email through the log | 4 |
+| SLA | policies, a working calendar, the calculator, an indicator on the ticket, breaches | 6 |
+| Conversations | live messages, a typing indicator, an unread counter | 6 |
+| Dashboard | six metrics plus two charts on real data | 4 |
+| Demo data | a complete company with Arabic and English data plus ready accounts | 3 |
+| Quality | isolation and core permission tests plus an RTL and mobile review | 6 |
+| **Total** | | **about 65 working days** |
+
+## What is deferred (and, honestly, is not needed for the demo)
+
+| Deferred | Why | When |
+|----------|-----|------|
+| Subscriptions, billing and limits | not needed to see the product working | Phase 7 |
+| The platform area (Super Admin) | not part of the customer experience | Phase 7 |
+| Custom roles and the permission matrix in the interface | five roles are enough for a demo | Phase 7 |
+| Knowledge base | an extra feature, not the basis of support | Phase 5 |
+| Customer satisfaction (CSAT) | depends on enough real data | Phase 5 |
+| Exportable reports (XLSX, PDF) | the dashboard is enough for a demo | Phase 6 |
+| Global search | searching one section at a time is enough | Phase 9 |
+| The audit screen | recording happens from the start; the screen comes later | Phase 7 |
+| The customer portal | shown as a public page later | after the first version |
+
+## The demo path (five minutes)
+
+1. Open the public site in Arabic, switch to English, switch to dark mode.
+2. Sign in as the owner: the dashboard has real numbers.
+3. Add a customer, open a ticket, assign it to an agent, reply, add an internal note.
+4. Sign in as the agent: see the same ticket from another angle, with the internal note visible and the
+   customer not seeing it.
+5. Open another company's ticket by its id directly: **404**. (This is the most important part of the
+   demo.)
+6. Watch the SLA indicator move, and a late ticket show red.
+7. Mobile: the same path in full with no horizontal scrolling.
+
+## One last honest note
+
+On a freelance marketplace you need **three portfolio pieces**, and you already have three (the clinic
+plus two Figma designs). That means this project is **not** what will open the account for you. What opens
+it is: a documented account, three pieces shown, and a first proposal written well. This project raises
+your **price** afterwards; it does not start the work.
+
+The decision I need from you: do we start with the first version (65 days) or with the smaller slice (45
+days) and leave the rest? And if the first, do you want me to go phase by phase and show you after each
+one, or larger batches?
