@@ -295,6 +295,9 @@
 - **التدقيق:** كل عملية كتابة (إيقاف/إعادة تفعيل) بتتسجل مرتين: في سجل تدقيق الشركة المستهدفة
   (`organization.suspended` / `organization.reactivated`) فالأثر بيبان للشركة نفسها، وفي
   `platform_audit_logs` مع تغييرات الخطط (`plan.created` / `plan.updated`) اللي مالهاش شركة واحدة.
+- **قفل الدخول:** `POST /platform/auth/login` عليه نفس قاعدة دخول الفريق — ٥ كلمات مرور غلط تقفل
+  الحساب ١٥ دقيقة. كلمة المرور الصح من حساب مش مدير منصة بترفض من غير ما تزوّد عدّاد القفل،
+  فمستخدم عادي بيدخل غلط على مسار المنصة ما بيتقفلش حسابه في شركته.
 - **الإعدادات:** `platform_settings` صف واحد (الجدول موجود من الـinit migration). المنفذ منه
   `default_locale` و`default_theme` (اللي مؤسسة جديدة بتبدأ بيهم) و`maintenance_mode` و
   `maintenance_note`. `security_policy` و`mail_settings` و`updated_by` اللي في docs/03 لسه مش

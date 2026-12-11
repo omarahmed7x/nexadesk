@@ -91,6 +91,9 @@ export interface PlatformMetrics {
 }
 
 const OPEN_TICKET_STATUSES = ['open', 'in_progress', 'pending'] as const;
+/** Same rule as the team sign-in: five wrong passwords, fifteen minutes locked. */
+const MAX_FAILED_LOGINS = 5;
+const LOCK_MINUTES = 15;
 
 /**
  * Platform administration: the one place that is allowed to look across tenants.
@@ -121,9 +124,30 @@ export class PlatformService {
    */
   async login(dto: { email: string; password: string }, meta: SessionRequestMeta): Promise<PlatformSessionResult> {
     const user = await this.db.user.findFirst({ where: { email: dto.email, deletedAt: null } });
+    // The same lockout the team sign-in uses: five wrong passwords close the door for fifteen
+    // minutes, so the platform sign-in cannot be guessed at.
+    if (user?.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+      throw new UnauthorizedException({ code: 'ACCOUNT_LOCKED', message: 'Too many attempts. Try again later.' });
+    }
+
     // The stored hash is always verified, so a wrong email and a wrong password cost the same.
     const passwordOk = await this.passwords.verify(dto.password, user?.passwordHash ?? 'scrypt$16384$8$1$AAAA$AAAA');
-    if (!user || !passwordOk || !user.isPlatformAdmin || !user.emailVerifiedAt || user.status !== 'active') {
+    if (!user || !passwordOk) {
+      // Only a wrong password counts as an attempt: the right password from an account that is
+      // not a platform administrator must not lock that person out of their own organization.
+      if (user) {
+        const failed = user.failedLoginCount + 1;
+        await this.db.user.update({
+          where: { id: user.id },
+          data: {
+            failedLoginCount: failed,
+            lockedUntil: failed >= MAX_FAILED_LOGINS ? new Date(Date.now() + LOCK_MINUTES * 60000) : null
+          }
+        });
+      }
+      throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Email or password is wrong' });
+    }
+    if (!user.isPlatformAdmin || !user.emailVerifiedAt || user.status !== 'active') {
       throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Email or password is wrong' });
     }
 

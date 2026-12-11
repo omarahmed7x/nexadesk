@@ -293,6 +293,33 @@ describe('platform administration (e2e)', () => {
     await request(server()).get('/api/v1/platform/settings').set(auth(ownerB)).expect(403);
   });
 
+  it('locks the platform sign-in after five wrong passwords', async () => {
+    const email = `platform-c-${stamp}@example.test`;
+    await register(`Platform C ${stamp}`, email);
+    await prisma.unscoped.user.update({ where: { email }, data: { isPlatformAdmin: true } });
+
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      await request(server()).post('/api/v1/platform/auth/login').send({ email, password: 'WrongPassword!1' }).expect(401);
+    }
+    const locked = await request(server())
+      .post('/api/v1/platform/auth/login')
+      .send({ email, password })
+      .expect(401);
+    expect(locked.body.error.code).toBe('ACCOUNT_LOCKED');
+  });
+
+  it('does not lock a normal account that tries the platform sign-in', async () => {
+    const email = `platform-d-${stamp}@example.test`;
+    await register(`Platform D ${stamp}`, email);
+
+    for (let attempt = 1; attempt <= 6; attempt += 1) {
+      const response = await request(server()).post('/api/v1/platform/auth/login').send({ email, password }).expect(401);
+      expect(response.body.error.code).toBe('INVALID_CREDENTIALS');
+    }
+    // The tenant sign-in still works: the right password was never a guess.
+    await request(server()).post('/api/v1/auth/login').send({ email, password }).expect(200);
+  });
+
   it('reports platform metrics across every tenant', async () => {
     const metrics = await request(server()).get('/api/v1/platform/metrics').set(platform()).expect(200);
     expect(metrics.body.organizations.total).toBeGreaterThanOrEqual(2);
