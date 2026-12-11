@@ -42,7 +42,10 @@
     "empty": "This organization has no subscription",
     "emptyHint": "Pick a plan from the Plans tab to start.",
     "periodFrom": "From",
-    "periodTo": "To"
+    "periodTo": "To",
+    "limitWarning": "{{percent}}% of limit",
+    "limitCritical": "{{percent}}% — near the limit",
+    "limitOver": "Over the plan limit"
   },
   "plans": {
     "perMonth": "per month",
@@ -73,7 +76,8 @@
     "subscribed": "Subscription started and the first invoice was issued.",
     "changed": "Plan changed.",
     "canceled": "Cancellation set for the end of the period.",
-    "paid": "Simulated payment recorded. No money was charged."
+    "paid": "Simulated payment recorded. No money was charged.",
+    "limitCritical": "Usage has reached 95% or more of the plan limits in: {{limits}}. New writes are refused at the limit; upgrading avoids that."
   },
   "errors": {
     "generic": "Something went wrong, try again.",

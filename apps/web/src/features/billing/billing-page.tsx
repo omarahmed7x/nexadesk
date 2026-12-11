@@ -37,6 +37,20 @@ interface SubscriptionRow {
   seats: number;
   limits: { maxUsers: number; maxCustomers: number; maxTicketsPerMonth: number; storageLimitMb: number };
   usage: { users: number; customers: number; ticketsThisMonth: number; storageMb: number };
+  usageState: {
+    users: UsageState;
+    customers: UsageState;
+    ticketsThisMonth: UsageState;
+    storageMb: UsageState;
+  };
+}
+
+interface UsageState {
+  used: number;
+  limit: number;
+  percent: number;
+  level: 'ok' | 'warning' | 'critical';
+  over: boolean;
 }
 
 interface InvoiceRow {
@@ -115,19 +129,44 @@ export function BillingPage(): React.ReactElement {
   });
 
   const current = subscription.data ?? null;
+  // docs/06 §3.2: at 95% the screen says so in one line, not only on the row that is close.
+  const criticalLimits = current
+    ? (
+        [
+          [t('subscription.users'), current.usageState.users],
+          [t('subscription.customers'), current.usageState.customers],
+          [t('subscription.tickets'), current.usageState.ticketsThisMonth],
+          [t('subscription.storage'), current.usageState.storageMb]
+        ] as Array<[string, UsageState]>
+      )
+        .filter(([, state]) => state.level === 'critical')
+        .map(([label]) => label)
+    : [];
   const money = (value: string, currency: string): string => `${value} ${currency}`;
-  const usage = (label: string, used: number, limit: number): React.ReactElement => {
-    const percent = limit === 0 ? 0 : Math.min(100, Math.round((used / limit) * 100));
+  // The percentage and the 80/95 level come from the API (usageState), so the bar, the badge and
+  // the gate that refuses a write all read one calculation (docs/06 §3.2).
+  const usage = (label: string, state: UsageState): React.ReactElement => {
+    const bar = state.level === 'critical' ? 'bg-danger' : state.level === 'warning' ? 'bg-warning' : 'bg-primary-400';
     return (
       <li key={label} className="py-2 text-sm">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-ink">{label}</span>
+          <span className="flex items-center gap-2 text-ink">
+            {label}
+            {state.level !== 'ok' && (
+              <Badge tone={state.level === 'critical' ? 'danger' : 'warning'}>
+                {t(
+                  state.over ? 'subscription.limitOver' : state.level === 'critical' ? 'subscription.limitCritical' : 'subscription.limitWarning',
+                  { percent: state.percent }
+                )}
+              </Badge>
+            )}
+          </span>
           <span className="text-ink-2">
-            <Isolate>{`${used} / ${limit}`}</Isolate>
+            <Isolate>{`${state.used} / ${state.limit}`}</Isolate>
           </span>
         </div>
         <div className="mt-1 h-1.5 w-full rounded-full bg-surface-2">
-          <div className="h-1.5 rounded-full bg-primary-400" style={{ width: `${percent}%` }} />
+          <div className={`h-1.5 rounded-full ${bar}`} style={{ width: `${state.percent}%` }} />
         </div>
       </li>
     );
@@ -161,6 +200,11 @@ export function BillingPage(): React.ReactElement {
 
       {notice && <p className="rounded-md border border-subtle bg-surface-2 px-3 py-2 text-sm text-ink">{notice}</p>}
       {error && <p className="rounded-md border border-danger bg-danger-soft px-3 py-2 text-sm text-danger">{t(`errors.${error}`, t('errors.generic'))}</p>}
+      {criticalLimits.length > 0 && (
+        <p className="rounded-md border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
+          {t('notices.limitCritical', { limits: criticalLimits.join(locale === 'ar' ? '، ' : ', ') })}
+        </p>
+      )}
 
       {tab === 'subscription' && (
         <>
@@ -176,7 +220,7 @@ export function BillingPage(): React.ReactElement {
                 <Card>
                   <CardBody>
                     <p className="text-xs text-ink-muted">{t('subscription.plan')}</p>
-                    <p className="mt-1 text-2xl font-semibold text-ink">{current.plan.name}</p>
+                    <p className="mt-1 text-2xl font-semibold text-ink">{t(`planNames.${current.plan.key}`, current.plan.name)}</p>
                     <p className="mt-1 text-xs text-ink-muted">
                       {current.billingCycle === 'monthly' ? t('subscription.monthly') : t('subscription.annual')}
                     </p>
@@ -219,10 +263,10 @@ export function BillingPage(): React.ReactElement {
                 <CardHeader title={t('subscription.usageTitle')} description={t('subscription.usageDescription')} />
                 <CardBody>
                   <ul className="divide-y divide-subtle">
-                    {usage(t('subscription.users'), current.usage.users, current.limits.maxUsers)}
-                    {usage(t('subscription.customers'), current.usage.customers, current.limits.maxCustomers)}
-                    {usage(t('subscription.tickets'), current.usage.ticketsThisMonth, current.limits.maxTicketsPerMonth)}
-                    {usage(t('subscription.storage'), current.usage.storageMb, current.limits.storageLimitMb)}
+                    {usage(t('subscription.users'), current.usageState.users)}
+                    {usage(t('subscription.customers'), current.usageState.customers)}
+                    {usage(t('subscription.tickets'), current.usageState.ticketsThisMonth)}
+                    {usage(t('subscription.storage'), current.usageState.storageMb)}
                   </ul>
                   {!current.cancelAtPeriodEnd && (
                     <button

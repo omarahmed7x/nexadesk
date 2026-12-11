@@ -87,6 +87,17 @@ describe('Billing (e2e)', () => {
     expect(invoices.body[0].total).toBe('21.66');
   });
 
+  it('reports each limit as a percentage with the 80/95 warning level', async () => {
+    const response = await request(server()).get('/api/v1/billing/subscription').set(auth(owner)).expect(200);
+    type State = { used: number; limit: number; percent: number; level: string; over: boolean };
+    const state = response.body.usageState as { users: State; ticketsThisMonth: State; storageMb: State };
+    expect(state.users).toEqual({ used: 1, limit: 3, percent: 33, level: 'ok', over: false });
+    expect(state.ticketsThisMonth.limit).toBe(500);
+    expect(['ok', 'warning', 'critical']).toContain(state.storageMb.level);
+    // The percentage is the same calculation the screen draws, not a second one.
+    expect(state.users.percent).toBe(Math.round((state.users.used / state.users.limit) * 100));
+  });
+
   it('refuses a second subscription for the same organization', async () => {
     const response = await request(server()).post('/api/v1/billing/subscribe').set(auth(owner)).send({ planKey: 'growth', cycle: 'monthly' }).expect(409);
     expect(response.body.error.code).toBe('ALREADY_SUBSCRIBED');

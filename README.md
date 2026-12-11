@@ -294,5 +294,6 @@ What is not built yet, and is therefore not claimed: recomputing the deadlines w
 priority changes, a dedicated worker process for the sweep (it runs inside the API process; the
 lock, the cursor and the run record are what make moving it to a worker safe later), CSAT, report
 exports, a real payment provider (payments are simulated and say so), tax rules per country (the
-rate is a constant), the 80% and 95% usage warnings (the screen shows the percentage but nothing
-notifies), and manual retry of a failed email from the interface.
+rate is a constant), the email and in-app notification at 95% usage (the screen warns with a badge
+at 80% and a banner at 95%, but nothing is sent, because there is no notification store yet), and
+manual retry of a failed email from the interface.

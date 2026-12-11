@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
+import { usageState, type UsageState } from './usage-state';
 
 export interface PlanRow {
   key: string;
@@ -37,6 +38,13 @@ export interface SubscriptionRow {
   seats: number;
   limits: { maxUsers: number; maxCustomers: number; maxTicketsPerMonth: number; storageLimitMb: number };
   usage: UsageRow;
+  /** The same counters as a percentage of the limit, with the 80/95 warning level the screen shows. */
+  usageState: {
+    users: UsageState;
+    customers: UsageState;
+    ticketsThisMonth: UsageState;
+    storageMb: UsageState;
+  };
 }
 
 export interface InvoiceRow {
@@ -161,7 +169,13 @@ export class BillingService {
         maxTicketsPerMonth: row.plan.maxTicketsPerMonth,
         storageLimitMb: row.plan.storageLimitMb
       },
-      usage
+      usage,
+      usageState: {
+        users: usageState(usage.users, row.plan.maxUsers),
+        customers: usageState(usage.customers, row.plan.maxCustomers),
+        ticketsThisMonth: usageState(usage.ticketsThisMonth, row.plan.maxTicketsPerMonth),
+        storageMb: usageState(usage.storageMb, row.plan.storageLimitMb)
+      }
     };
   }
 
