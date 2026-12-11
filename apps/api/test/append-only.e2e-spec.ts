@@ -55,6 +55,22 @@ describe('append-only tables (e2e)', () => {
     }
   });
 
+  it('carries a trigger on every trail, so the rule does not depend on the role name', async () => {
+    const rows = await prisma.$queryRawUnsafe<Array<{ tgname: string }>>(
+      `SELECT tgname FROM pg_trigger
+       WHERE NOT tgisinternal
+         AND tgrelid IN ('audit_logs'::regclass, 'platform_audit_logs'::regclass, 'platform_settings'::regclass)
+       ORDER BY tgname`
+    );
+    expect(rows.map((row) => row.tgname)).toEqual([
+      'audit_logs_append_only',
+      'audit_logs_no_truncate',
+      'platform_audit_logs_append_only',
+      'platform_audit_logs_no_truncate',
+      'platform_settings_no_delete'
+    ]);
+  });
+
   it('refuses to update or delete a tenant audit entry', async () => {
     await denied(`UPDATE audit_logs SET action = action`);
     await denied(`DELETE FROM audit_logs`);
