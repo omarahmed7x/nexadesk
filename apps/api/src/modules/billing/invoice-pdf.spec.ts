@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { InvoicePdfService, type InvoicePdfInput } from './invoice-pdf.service';
 
 /**
@@ -38,6 +39,27 @@ describe('InvoicePdfService', () => {
     const body = await service.render({ ...invoice, locale: 'en', organizationName: 'Nile Soft Technologies' });
     expect(body.subarray(0, 5).toString()).toBe('%PDF-');
     expect(body.toString('latin1')).toContain('IBMPlexSansArabic');
+  });
+
+  it('warns when the embedded font has no glyph for a character, instead of a silent box', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      await service.render({ ...invoice, organizationName: 'شركة نيل سوفت 🚀' });
+      const messages = warn.mock.calls.map((call) => String(call[0]));
+      expect(messages.some((message) => message.includes('no glyph for U+1F680'))).toBe(true);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('does not warn for text the font covers', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      await service.render(invoice);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('marks a paid invoice with its payment date', async () => {

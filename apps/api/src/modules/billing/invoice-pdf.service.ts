@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import fontkit from 'fontkit';
 import PDFDocument from 'pdfkit';
 import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
@@ -112,6 +113,9 @@ const LABELS = {
 export class InvoicePdfService {
   private readonly logger = new Logger(InvoicePdfService.name);
   private fonts: Record<FontName, Buffer> | null = null;
+  private coverage?: { hasGlyphForCodePoint: (codePoint: number) => boolean };
+  /** Characters already reported, so a name repeated on every line warns once per process. */
+  private readonly reportedMissing = new Set<number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -406,6 +410,29 @@ export class InvoicePdfService {
     return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: timezone }).format(value);
   }
 
+  /**
+   * A character the embedded font has no glyph for is drawn as an empty box, which nobody
+   * notices until a customer does. The font is asked before the page is drawn and the missing
+   * code points are logged with the text they came from; the character is not dropped.
+   */
+  private warnMissingGlyphs(text: string): void {
+    this.coverage ??= fontkit.openSync(join(FONT_DIR, 'IBMPlexSansArabic-Regular.ttf')) as unknown as {
+      hasGlyphForCodePoint: (codePoint: number) => boolean;
+    };
+    const missing: number[] = [];
+    for (const character of Array.from(text)) {
+      if (/\s/.test(character)) continue;
+      const codePoint = character.codePointAt(0) as number;
+      if (this.reportedMissing.has(codePoint)) continue;
+      if (!this.coverage.hasGlyphForCodePoint(codePoint)) missing.push(codePoint);
+    }
+    if (missing.length === 0) return;
+    for (const codePoint of missing) this.reportedMissing.add(codePoint);
+    this.logger.warn(
+      `Invoice PDF: the embedded font has no glyph for ${missing.map((codePoint) => `U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}`).join(', ')}; the page will show a box there. Text: "${text}"`
+    );
+  }
+
   private prepare(doc: PDFKit.PDFDocument, options: { font: FontName; size: number; color?: string }): void {
     doc.font(options.font).fontSize(options.size).fillColor(options.color ?? INK);
   }
@@ -449,6 +476,7 @@ export class InvoicePdfService {
     options: { font: FontName; size: number; color?: string; align: 'left' | 'right' | 'center'; base?: 'rtl' | 'ltr' }
   ): number {
     this.prepare(doc, options);
+    this.warnMissingGlyphs(text);
     const pieces = this.pieces(doc, text, options.base ?? 'rtl');
     const total = pieces.reduce((sum, piece) => sum + piece.width + piece.space, 0);
     let cursor = options.align === 'right' ? x + width - total : options.align === 'center' ? x + (width - total) / 2 : x;
