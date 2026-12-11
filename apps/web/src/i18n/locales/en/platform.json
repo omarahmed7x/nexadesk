@@ -50,7 +50,8 @@
       "tickets": "Tickets",
       "created": "Created",
       "action": "Action"
-    }
+    },
+    "includeTest": "Show test tenants"
   },
   "plans": {
     "title": "Plans",
@@ -70,7 +71,8 @@
       "growth": "Growth",
       "scale": "Scale",
       "enterprise": "Enterprise"
-    }
+    },
+    "includeInactive": "Show inactive plans"
   },
   "settings": {
     "title": "Platform settings",
@@ -123,6 +125,41 @@
       "organization": "Organization",
       "plan": "Plan",
       "platform_settings": "Platform settings"
+    },
+    "change": {
+      "suspended": "Suspended «{{name}}» — reason: {{reason}}",
+      "reactivated": "Reactivated «{{name}}»",
+      "planCreated": "Created the «{{name}}» plan",
+      "planUpdated": "Changed the plan: {{fields}}",
+      "settingsUpdated": "Changed platform settings: {{fields}}",
+      "generic": "Administrative change",
+      "reactivatedUnknown": "Reactivated an organization"
+    },
+    "fields": {
+      "name": "Name",
+      "slug": "Slug",
+      "status": "Status",
+      "reason": "Reason",
+      "key": "Key",
+      "maxUsers": "User limit",
+      "maxCustomers": "Customer limit",
+      "maxTicketsPerMonth": "Tickets per month",
+      "storageLimitMb": "Storage",
+      "isActive": "Active",
+      "sortOrder": "Order",
+      "monthlyPrice": "Monthly price",
+      "annualPrice": "Annual price",
+      "defaultLocale": "Default locale",
+      "defaultTheme": "Default theme",
+      "maintenanceMode": "Maintenance mode",
+      "maintenanceNote": "Maintenance message",
+      "securityPolicy": "Security policy",
+      "mailSettings": "Sender identity",
+      "features": "Features"
+    },
+    "bool": {
+      "on": "on",
+      "off": "off"
     }
   }
 }

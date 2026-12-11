@@ -35,13 +35,14 @@ export function PlatformOrganizationsPage(): React.ReactElement {
   const timeZone = useUiStore((state) => state.timeZone);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [includeTest, setIncludeTest] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const organizations = useQuery({
-    queryKey: ['platform-organizations', search, status],
+    queryKey: ['platform-organizations', search, status, includeTest],
     queryFn: () =>
       request<{ items: OrganizationRow[]; total: number }>(
-        `/platform/organizations?limit=100${search ? `&search=${encodeURIComponent(search)}` : ''}${status ? `&status=${status}` : ''}`
+        `/platform/organizations?limit=100${search ? `&search=${encodeURIComponent(search)}` : ''}${status ? `&status=${status}` : ''}${includeTest ? '&includeTest=true' : ''}`
       )
   });
 
@@ -86,6 +87,10 @@ export function PlatformOrganizationsPage(): React.ReactElement {
                 <option value="active">{t('organizations.status.active')}</option>
                 <option value="suspended">{t('organizations.status.suspended')}</option>
               </select>
+              <label className="flex items-center gap-1.5 text-xs text-ink-2">
+                <input type="checkbox" checked={includeTest} onChange={(event) => setIncludeTest(event.target.checked)} />
+                {t('organizations.includeTest')}
+              </label>
             </div>
           }
         />

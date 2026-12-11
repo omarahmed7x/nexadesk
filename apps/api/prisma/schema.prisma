@@ -100,6 +100,8 @@ model Organization {
   status          OrganizationStatus @default(active)
   /// Whether the organization asks customers for a rating (docs/06 §6). Off means no request.
   csatEnabled     Boolean            @default(true) @map("csat_enabled")
+  /// A tenant created from a reserved test domain: hidden from the platform list by default.
+  isTest          Boolean            @default(false) @map("is_test")
   ownerUserId     String?            @map("owner_user_id") @db.Uuid
   suspendedAt     DateTime?          @map("suspended_at") @db.Timestamptz(6)
   suspendedReason String?            @map("suspended_reason")

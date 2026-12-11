@@ -50,7 +50,8 @@
       "tickets": "التذاكر",
       "created": "تاريخ الإنشاء",
       "action": "إجراء"
-    }
+    },
+    "includeTest": "إظهار مؤسسات الاختبار"
   },
   "plans": {
     "title": "الخطط",
@@ -70,7 +71,8 @@
       "growth": "النمو",
       "scale": "التوسع",
       "enterprise": "المؤسسات"
-    }
+    },
+    "includeInactive": "إظهار الخطط الموقوفة"
   },
   "settings": {
     "title": "إعدادات المنصة",
@@ -123,6 +125,41 @@
       "organization": "مؤسسة",
       "plan": "خطة",
       "platform_settings": "إعدادات المنصة"
+    },
+    "change": {
+      "suspended": "أوقفت «{{name}}» — السبب: {{reason}}",
+      "reactivated": "أعادت تفعيل «{{name}}»",
+      "planCreated": "أضافت خطة «{{name}}»",
+      "planUpdated": "عدّلت الخطة: {{fields}}",
+      "settingsUpdated": "عدّلت إعدادات المنصة: {{fields}}",
+      "generic": "تغيير إداري",
+      "reactivatedUnknown": "أعادت تفعيل مؤسسة"
+    },
+    "fields": {
+      "name": "الاسم",
+      "slug": "المعرّف",
+      "status": "الحالة",
+      "reason": "السبب",
+      "key": "المفتاح",
+      "maxUsers": "حد المستخدمين",
+      "maxCustomers": "حد العملاء",
+      "maxTicketsPerMonth": "حد التذاكر شهريًا",
+      "storageLimitMb": "التخزين",
+      "isActive": "مفعّلة",
+      "sortOrder": "الترتيب",
+      "monthlyPrice": "السعر الشهري",
+      "annualPrice": "السعر السنوي",
+      "defaultLocale": "اللغة الافتراضية",
+      "defaultTheme": "الثيم الافتراضي",
+      "maintenanceMode": "وضع الصيانة",
+      "maintenanceNote": "نص الصيانة",
+      "securityPolicy": "سياسة الأمان",
+      "mailSettings": "هوية المُرسل",
+      "features": "الميزات"
+    },
+    "bool": {
+      "on": "مُفعّل",
+      "off": "مُتوقف"
     }
   }
 }

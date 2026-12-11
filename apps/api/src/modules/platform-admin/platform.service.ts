@@ -149,6 +149,48 @@ export class PlatformService {
   }
 
   /**
+   * The tenant tables (memberships, customers, tickets, subscriptions) are under row level
+   * security, and the platform's raw client has no organization, so a direct count reads zero.
+   * Every per-organization number therefore comes through the organization's own transaction:
+   * the same policies the tenant sees, no bypass.
+   */
+  private async tenantCounts(organizationId: string): Promise<{
+    members: number;
+    customers: number;
+    tickets: number;
+    openTickets: number;
+    invoices: number;
+    plan: string | null;
+    subscriptionStatus: string | null;
+    currentPeriodEnd: Date | null;
+  }> {
+    return this.platform.withOrganization(organizationId, '', async (tx) => {
+      const [members, customers, tickets, openTickets, invoices, subscription] = await Promise.all([
+        tx.membership.count({ where: { organizationId, deletedAt: null } }),
+        tx.customer.count({ where: { organizationId, deletedAt: null } }),
+        tx.ticket.count({ where: { organizationId, deletedAt: null } }),
+        tx.ticket.count({ where: { organizationId, deletedAt: null, status: { in: [...OPEN_TICKET_STATUSES] } } }),
+        tx.invoice.count({ where: { organizationId } }),
+        tx.subscription.findFirst({
+          where: { organizationId, status: { in: ['trial', 'active', 'past_due', 'canceled'] } },
+          orderBy: { createdAt: 'desc' },
+          include: { plan: { select: { key: true } } }
+        })
+      ]);
+      return {
+        members,
+        customers,
+        tickets,
+        openTickets,
+        invoices,
+        plan: subscription?.plan.key ?? null,
+        subscriptionStatus: subscription?.status ?? null,
+        currentPeriodEnd: subscription?.currentPeriodEnd ?? null
+      };
+    });
+  }
+
+  /**
    * A separate sign-in for a separate scope. The account must carry `is_platform_admin`; the
    * session row has no organization. There is no refresh token for platform sessions on
    * purpose: the access token is short lived and the admin signs in again.
@@ -202,10 +244,13 @@ export class PlatformService {
   async organizations(query: {
     search?: string;
     status?: string;
+    includeTest?: boolean;
     limit: number;
     offset: number;
   }): Promise<{ items: OrganizationRow[]; total: number }> {
-    const where: Prisma.OrganizationWhereInput = { deletedAt: null };
+    // Test tenants are hidden unless the administrator asks for them: a platform list that opens
+    // on thousands of generated names is not a list anybody can work from.
+    const where: Prisma.OrganizationWhereInput = { deletedAt: null, ...(query.includeTest ? {} : { isTest: false }) };
     if (query.status) where.status = query.status as Prisma.EnumOrganizationStatusFilter;
     if (query.search) {
       where.OR = [
@@ -233,7 +278,17 @@ export class PlatformService {
       this.db.organization.count({ where })
     ]);
 
-    return { items: rows.map((row) => this.toRow(row)), total };
+    const items = await Promise.all(
+      rows.map(async (row) => {
+        const counts = await this.tenantCounts(row.id);
+        return this.toRow({
+          ...row,
+          _count: { memberships: counts.members, customers: counts.customers, tickets: counts.tickets },
+          subscriptions: counts.plan ? [{ status: counts.subscriptionStatus ?? 'active', plan: { key: counts.plan } }] : []
+        });
+      })
+    );
+    return { items, total };
   }
 
   async organization(id: string): Promise<OrganizationDetail> {
@@ -253,26 +308,27 @@ export class PlatformService {
     });
     if (!row) throw new NotFoundException({ code: 'ORGANIZATION_NOT_FOUND', message: 'No such organization' });
 
-    const openTickets = await this.db.ticket.count({
-      where: { organizationId: id, status: { in: [...OPEN_TICKET_STATUSES] } }
-    });
+    const counts = await this.tenantCounts(id);
     const owner = row.ownerUserId
       ? await this.db.user.findFirst({ where: { id: row.ownerUserId }, select: { fullName: true, email: true } })
       : null;
-    const subscription = row.subscriptions[0];
 
     return {
-      ...this.toRow(row),
+      ...this.toRow({
+        ...row,
+        _count: { memberships: counts.members, customers: counts.customers, tickets: counts.tickets },
+        subscriptions: counts.plan ? [{ status: counts.subscriptionStatus ?? 'active', plan: { key: counts.plan } }] : []
+      }),
       ownerName: owner?.fullName ?? null,
       ownerEmail: owner?.email ?? null,
       counts: {
-        members: row._count.memberships,
-        customers: row._count.customers,
-        tickets: row._count.tickets,
-        openTickets,
-        invoices: row._count.invoices
+        members: counts.members,
+        customers: counts.customers,
+        tickets: counts.tickets,
+        openTickets: counts.openTickets,
+        invoices: counts.invoices
       },
-      currentPeriodEnd: subscription?.currentPeriodEnd ?? null
+      currentPeriodEnd: counts.currentPeriodEnd
     };
   }
 
@@ -332,22 +388,33 @@ export class PlatformService {
       action: 'organization.reactivated',
       entityType: 'organization',
       entityId: id,
-      before: { status: before.status, reason: before.suspendedReason },
-      after: { status: 'active' }
+      before: { status: before.status, reason: before.suspendedReason, name: before.name, slug: before.slug },
+      after: { status: 'active', name: before.name, slug: before.slug }
     });
 
     return this.toRow({ ...row, _count: { memberships: 0, customers: 0, tickets: 0 }, subscriptions: [] });
   }
 
   /** Every plan, including the ones switched off, with how many organizations sit on each. */
-  async plans(): Promise<PlanRow[]> {
+  async plans(includeInactive = false): Promise<PlanRow[]> {
     const rows = await this.db.subscriptionPlan.findMany({
-      include: {
-        features: { orderBy: { featureKey: 'asc' } },
-        _count: { select: { subscriptions: { where: { status: { in: ['trial', 'active', 'past_due'] } } } } }
-      },
+      where: includeInactive ? {} : { isActive: true },
+      include: { features: { orderBy: { featureKey: 'asc' } } },
       orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }]
     });
+
+    // Subscriptions are a tenant table, so the count comes through each real organization's own
+    // transaction. A test tenant on a plan would inflate the number an administrator reads.
+    const organizations = await this.db.organization.findMany({
+      where: { deletedAt: null, isTest: false },
+      select: { id: true }
+    });
+    const perOrganization = await Promise.all(organizations.map((row) => this.tenantCounts(row.id)));
+    const subscribers = new Map<string, number>();
+    for (const row of perOrganization) {
+      if (!row.plan) continue;
+      subscribers.set(row.plan, (subscribers.get(row.plan) ?? 0) + 1);
+    }
     return rows.map((row) => ({
       id: row.id,
       key: row.key,
@@ -367,7 +434,7 @@ export class PlatformService {
         enabled: feature.isEnabled,
         limit: feature.limitValue
       })),
-      subscriptionCount: row._count.subscriptions
+      subscriptionCount: subscribers.get(row.key) ?? 0
     }));
   }
 
@@ -534,22 +601,28 @@ export class PlatformService {
   }
 
   async metrics(): Promise<PlatformMetrics> {
-    const [byStatus, users, tickets, openTickets, subscriptions, plans] = await Promise.all([
+    const [byStatus, users, organizations, plans] = await Promise.all([
       this.db.organization.groupBy({ by: ['status'], where: { deletedAt: null }, _count: { _all: true } }),
       this.db.user.count({ where: { deletedAt: null } }),
-      this.db.ticket.count(),
-      this.db.ticket.count({ where: { status: { in: [...OPEN_TICKET_STATUSES] } } }),
-      this.db.subscription.groupBy({
-        by: ['planId'],
-        where: { status: { in: ['trial', 'active', 'past_due'] } },
-        _count: { _all: true }
-      }),
+      this.db.organization.findMany({ where: { deletedAt: null, isTest: false }, select: { id: true } }),
       this.db.subscriptionPlan.findMany({ select: { id: true, key: true } })
     ]);
 
+    // The ticket and subscription numbers come through each organization's own transaction, so
+    // they are the numbers that organization sees, not a raw cross-tenant count.
+    const perOrganization = await Promise.all(organizations.map((row) => this.tenantCounts(row.id)));
+    const tickets = perOrganization.reduce((sum, row) => sum + row.tickets, 0);
+    const openTickets = perOrganization.reduce((sum, row) => sum + row.openTickets, 0);
+    const byPlan = new Map<string, number>();
+    for (const row of perOrganization) {
+      if (!row.plan) continue;
+      byPlan.set(row.plan, (byPlan.get(row.plan) ?? 0) + 1);
+    }
+    const subscriptions = [...byPlan.entries()].map(([key, count]) => ({ planId: key, _count: { _all: count } }));
+
     const statusCount = (status: string): number =>
       byStatus.find((row) => row.status === status)?._count._all ?? 0;
-    const planKey = new Map(plans.map((plan) => [plan.id, plan.key]));
+    void plans;
 
     return {
       organizations: {
@@ -560,10 +633,7 @@ export class PlatformService {
       },
       users,
       tickets: { total: tickets, open: openTickets },
-      subscriptions: subscriptions.map((row) => ({
-        plan: planKey.get(row.planId) ?? 'unknown',
-        count: row._count._all
-      }))
+      subscriptions: subscriptions.map((row) => ({ plan: row.planId, count: row._count._all }))
     };
   }
 

@@ -33,8 +33,12 @@ export function PlatformPlansPage(): React.ReactElement {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Record<string, Partial<PlanRow>>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [includeInactive, setIncludeInactive] = useState(false);
 
-  const plans = useQuery({ queryKey: ['platform-plans'], queryFn: () => request<PlanRow[]>('/platform/plans') });
+  const plans = useQuery({
+    queryKey: ['platform-plans', includeInactive],
+    queryFn: () => request<PlanRow[]>(`/platform/plans${includeInactive ? '?includeInactive=true' : ''}`)
+  });
 
   const change = (id: string, field: keyof PlanRow, value: number): void => {
     setEditing((current) => ({ ...current, [id]: { ...current[id], [field]: value } }));
@@ -59,9 +63,15 @@ export function PlatformPlansPage(): React.ReactElement {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold text-ink">{t('plans.title')}</h1>
-        <p className="mt-1 text-sm text-ink-muted">{t('plans.subtitle')}</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold text-ink">{t('plans.title')}</h1>
+          <p className="mt-1 text-sm text-ink-muted">{t('plans.subtitle')}</p>
+        </div>
+        <label className="flex items-center gap-1.5 text-xs text-ink-2">
+          <input type="checkbox" checked={includeInactive} onChange={(event) => setIncludeInactive(event.target.checked)} />
+          {t('plans.includeInactive')}
+        </label>
       </div>
 
       {plans.isLoading ? (

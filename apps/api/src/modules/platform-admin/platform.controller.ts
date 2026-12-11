@@ -28,6 +28,10 @@ const loginSchema = z.object({
 const listSchema = z.object({
   search: z.string().trim().max(120).optional(),
   status: z.enum(['active', 'suspended', 'trial', 'expired', 'deleted']).optional(),
+  includeTest: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((value) => value === true || value === 'true')
+    .optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0)
 });
@@ -175,8 +179,8 @@ export class PlatformController {
   @Get('plans')
   @RequirePermissions('platform.plans.manage')
   @ApiOperation({ summary: 'Every plan, including inactive ones, with its live subscription count' })
-  plans(): Promise<PlanRow[]> {
-    return this.platform.plans();
+  plans(@Query('includeInactive') includeInactive?: string): Promise<PlanRow[]> {
+    return this.platform.plans(includeInactive === 'true');
   }
 
   @Post('plans')

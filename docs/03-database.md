@@ -205,7 +205,7 @@ erDiagram
 | الجدول | الحقول الأساسية | المفاتيح والقيود | الفهارس | العلاقات وسياسة الحذف | الاحتفاظ |
 |--------|------------------|-------------------|---------|------------------------|----------|
 | `platform_settings` | `default_locale`, `default_theme`, `security_policy jsonb`, `mail_settings jsonb`, `maintenance_mode`, `maintenance_message`, `updated_by` | صف واحد: `unique(singleton)` = `true` | — | `updated_by → users` SET NULL | دائم + مُدقَّق |
-| `organizations` | `name`, `slug`, `status`, `owner_user_id`, `suspended_at`, `suspended_reason`, `archived_at`, `deleted_at` | `unique(slug)` | `(status)`, `(created_at)` | `owner_user_id → users` RESTRICT. حذف: ممنوع نهائي — أرشفة فقط | دائم |
+| `organizations` | `name`, `slug`, `status`, `owner_user_id`, `suspended_at`, `suspended_reason`, `archived_at`, `deleted_at`, `is_test` | `unique(slug)` | `(status)`, `(created_at)`, `(is_test)` | `owner_user_id → users` RESTRICT. حذف: ممنوع نهائي — أرشفة فقط | دائم |
 | `subscription_plans` | `key`, `name`, `description`, `monthly_price`, `annual_price`, `currency`, `max_users`, `max_customers`, `max_tickets_per_month`, `storage_limit_mb`, `is_active`, `sort_order` | `unique(key)` | `(is_active, sort_order)` | تُعطّل بـ`is_active`، ممنوع حذفها (مراجعها اشتراكات) | دائم |
 | `plan_features` ✚ | `plan_id`, `feature_key`, `is_enabled`, `limit_value` | `unique(plan_id, feature_key)` | `(feature_key)` | `plan_id → subscription_plans` CASCADE | دائم |
 | `subscriptions` | `organization_id`, `plan_id`, `status`, `billing_cycle`, `started_at`, `current_period_start`, `current_period_end`, `trial_ends_at`, `canceled_at`, `cancel_at_period_end`, `seats`, `created_by` | قيد جزئي: اشتراك نشط/تجريبي واحد لكل شركة `unique(organization_id) where status in ('trial','active')` | `(organization_id, status)`, `(status, current_period_end)` | `organization_id → organizations` RESTRICT، `plan_id` RESTRICT | دائم (تاريخ مالي) |
@@ -383,6 +383,12 @@ erDiagram
 > `plan.created`, `plan.updated`). مفيش `organization_id` لأنه بيغطي تغييرات مش تابعة لشركة واحدة زي
 > حدود الخطة. السياسة عليه `app.platform_admin = 'on'` بس، والـGUC ده مبيتظبطش غير في
 > `PlatformPrismaService.withPlatform`، والصلاحية `SELECT, INSERT` فقط — append-only زي سجل الشركة.
+
+**`organizations.is_test` (١١ ديسمبر ٢٠٢٦):** عمود `boolean not null default false` + فهرس
+`(is_test)`. الشركات اللي اتولدت من الاختبارات الآلية أو من بذور الـe2e بتتعلّم `true`، والشاشات
+والمؤشرات بتستبعدها افتراضيًا. الـbackfill في الmigration علّم الشركات اللي بريد مالكها على
+`@example.test` أو `@example.com` بس؛ أي شركة حقيقية تفضل `false`. العمود مش بيأثر على RLS ولا
+على حدود الباقات — بيأثر على العرض والتقارير بس.
 
 **قاعدة الحذف النهائي:** مفيش أي مسار في التطبيق بيعمل `DELETE` على `organizations` أو `users` أو `tickets`. الحذف الفعلي بيتم بأمر إداري موثق (script) بعد تصدير البيانات، وبيسجل في `audit_logs` بنوع `admin_purge`.
 **ومن ١١ ديسمبر ٢٠٢٦ القاعدة دي محفوظة بالـgrant مش بالكود بس:** migration `20261211101000_no_hard_delete`
