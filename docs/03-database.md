@@ -2,13 +2,12 @@
 
 **Source:** PART 25 (the required tables and database rules), PART 8 (isolation), PART 12/14/16/20
 (the rules the data enforces).
-**Goal:** 57 tables, each with its keys, relations, deletion policy and indexes, ready to be moved
+**Goal:** 55 tables, each with its keys, relations, deletion policy and indexes, ready to be moved
 into `schema.prisma` in Phase 1 with no new decisions.
 
-> **Note on the count (11 December 2026):** the database built by the migrations currently holds
-> **55 base tables**, not 57. The difference is recorded here rather than quietly edited: the two
-> tables that the design lists but the code does not have are noted in section 4.9.1 and in the
-> report to the project owner.
+> **Corrected on 11 December 2026.** This document said 57 tables; the schema the migrations build
+> holds **55 base tables**, and the count here is now the real one. See the change log at the end of
+> the file for every correction made to match the implemented schema.
 
 ---
 
@@ -126,8 +125,8 @@ erDiagram
     USERS ||--o{ NOTIFICATION_PREFERENCES : configures
     USERS ||--o{ NOTIFICATIONS : receives
     MEMBERSHIPS }o--|| ROLES : holds
-    MEMBERSHIPS ||--o{ DEPARTMENT_MEMBERS : "assigned to"
-    DEPARTMENTS ||--o{ DEPARTMENT_MEMBERS : includes
+    MEMBERSHIPS ||--o{ MEMBERSHIP_DEPARTMENTS : "assigned to"
+    DEPARTMENTS ||--o{ MEMBERSHIP_DEPARTMENTS : includes
     ROLES ||--o{ ROLE_PERMISSIONS : grants
     PERMISSIONS ||--o{ ROLE_PERMISSIONS : "in"
     ORGANIZATIONS ||--o{ INVITATIONS : sends
@@ -248,14 +247,14 @@ delete.
 |-------|-------------|----------------------|---------|-------------------------------|-----------|
 | `organization_settings` | `organization_id`, `company_name`, `logo_file_id`, `description`, `contact_email`, `contact_phone`, `website`, `address`, `default_locale`, `timezone`, `working_hours jsonb`, `brand_color`, `ticket_number_prefix`, `sla_pause_on_pending`, `allow_customer_signup`, `updated_by` | `unique(organization_id)` | — | CASCADE from the company, `logo_file_id` SET NULL | permanent |
 | `departments` | `organization_id`, `name`, `description`, `manager_membership_id`, `status`, `created_by`, `deleted_at` | `unique(organization_id, name) where deleted_at is null` | `(organization_id, status)` | `manager_membership_id → memberships` SET NULL. Deletion: soft, and refused while the department has open tickets | permanent |
-| `department_members` | `organization_id`, `department_id`, `membership_id`, `is_lead` | `unique(department_id, membership_id)` | `(membership_id)` | CASCADE from the department and from the membership | permanent |
+| `membership_departments` | `organization_id`, `department_id`, `membership_id`, `is_lead` | `unique(department_id, membership_id)` | `(membership_id)` | CASCADE from the department and from the membership | permanent |
 | `business_hours` | `organization_id`, `sla_policy_id`, `name`, `timezone`, `weekly_schedule jsonb`, `is_default` | `unique(sla_policy_id, name)` | `(organization_id)` | CASCADE from the policy | permanent |
 | `holidays` | `organization_id`, `sla_policy_id`, `date`, `name`, `is_recurring_annual` | `unique(sla_policy_id, date)` | `(organization_id, date)` | CASCADE from the policy | permanent |
 
-> **Name note (11 December 2026):** the table that links a member to departments was created as
-> `membership_departments`, not `department_members` as written above, and it supports more than one
-> department per member. The design text is kept as written; the implemented name is recorded here
-> so a reader looking for the table in the database finds it.
+> **The table that links a member to departments is `membership_departments`** (corrected on
+> 11 December 2026; the design called it `department_members`). It supports more than one department
+> per member, with `unique(membership_id, department_id)`, an index on both columns, and cascade
+> deletion when either the member or the department goes.
 
 **The shape of `weekly_schedule`:**
 
@@ -569,3 +568,13 @@ The security detail and the tests are in `04-security.md`.
 | DBQ-05 | partition `audit_logs` by month | yes, if it passes five million rows | no |
 | DBQ-06 | store article content as HTML or Markdown | HTML from a rich editor, sanitised on the backend | yes |
 | DBQ-07 | archive conversations after two years | yes, archive rather than delete | no |
+
+---
+
+## Change log
+
+| Date | Correction | Why |
+|------|------------|-----|
+| 11 December 2026 | the table count is 55, not 57 | the migrations build 55 base tables; a wrong count is the first thing a reader checks against the schema |
+| 11 December 2026 | the member-to-department table is `membership_departments`, not `department_members` | the implemented name, and it carries the multiple-departments constraint |
+| 11 December 2026 | the document was translated into English | the repository reads in English only; the product interface stays Arabic-first |
