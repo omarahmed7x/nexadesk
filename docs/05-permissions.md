@@ -196,7 +196,7 @@ route**, and this is their state in detail:
   `reports.view.own`, `files.upload`, `files.delete`, `users.activity.view` — their screens and routes
   do not exist, so the key in the catalogue represents intent rather than a working function.
 - **Ticket scope — implemented (11 December 2026):** the gap that used to be here is closed. The new
-  `member_departments` table (membership to department, more than one department per member,
+  `membership_departments` table (membership to department, more than one department per member,
   `unique(membership_id, department_id)`, indexes on both columns, cascade deletion when the
   membership or the department goes) is what decides the departments. The condition lives in
   `apps/api/src/modules/tickets/ticket-scope.ts` and is applied to lists, search, filters, detail by
@@ -372,3 +372,12 @@ in `04-security.md`). The summary that travels into any review:
 | PRM-03 | can an Owner withhold a specific permission from an Admin? | yes, by editing a custom copy of the Admin role | yes |
 | PRM-04 | `tickets.delete` for the owner only? | yes | no |
 | PRM-05 | one role per membership or more? | one for now | yes (same as DBQ-03) |
+
+---
+
+## Change log
+
+| Date | Correction | Why |
+|------|------------|-----|
+| 11 December 2026 | the member-to-department table is `membership_departments`, not `member_departments` | the name in the schema; a reader looking for the table has to find it |
+| 11 December 2026 | the document was translated into English | the repository reads in English only; the product interface stays Arabic-first |
