@@ -96,6 +96,10 @@ prisma.$extends({
 - كل جدول tenant **لازم** يكون في `TENANT_MODELS`. جدول جديد بينسى = اختبار آلي بيفشل (بيقرا قائمة الجداول من الـSchema ويقارنها بالمجموعة).
 - أي استعلام خام (`$queryRaw`) لازم يكون جوه `withTenantTransaction` اللي بيعمل `SET LOCAL app.organization_id`.
 - عمليات المنصة (Super Admin) بتمر من `PlatformPrismaService` منفصل، استخدامه محصور في `platform-admin` module، وكل استدعاء له بيتسجل في التدقيق.
+- **الـappend-only محفوظ بgrant حقيقي (١١ ديسمبر ٢٠٢٦):** صلاحيات الداتابيز الافتراضية كانت بتدي دور
+  التطبيق `UPDATE` و`DELETE` على كل جدول جديد، فالـ`GRANT SELECT, INSERT` لوحده مكانش كافي. الـmigration
+  `20261211095000_append_only_grants` بيسحب الحقوق الزيادة من `audit_logs` و`platform_audit_logs`
+  و`DELETE` من `platform_settings`، والاختبار `test/append-only.e2e-spec.ts` بيثبتها من ناحية الداتابيز.
 - الـJobs بتفتح Context لكل شركة على حدة، ومهمة بلا `organizationId` بتترفض قبل التنفيذ.
 
 ### 3.3 مصفوفة إثبات العزل (Isolation Test Matrix)
