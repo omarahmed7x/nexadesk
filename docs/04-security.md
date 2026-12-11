@@ -118,14 +118,14 @@ prisma.$extends({
 | ISO-05 | `GET /conversations/:id/messages` لمحادثة شركة B | 404 | Integration |
 | ISO-06 | تحميل ملف بـ`fileId` تبع شركة B | 404 | Integration |
 | ISO-07 | Socket: الانضمام لغرفة محادثة شركة B | رفض + قطع الاتصال | E2E |
-| ISO-08 | Socket: إرسال رسالة لمحادثة مش عضو فيها | رفض | E2E |
-| ISO-09 | بحث بكلمة موجودة عند شركة B | صفر نتيجة من B | Integration |
-| ISO-10 | تصدير تقرير مع `departmentId` تبع شركة B | 400/404، لا ملف | Integration |
+| ISO-08 | Socket: إرسال رسالة لمحادثة مش عضو فيها | رفض الانضمام لغرفة شركة تانية متغطي (`realtime.e2e-spec.ts`)؛ **مفيش اختبار مباشر** لإرسال رسالة لمحادثة مش عضو فيها | E2E |
+| ISO-09 | بحث بكلمة موجودة عند شركة B | صفر نتيجة من B، ونفس البحث جوّه B بيلاقي (`iso-matrix.e2e-spec.ts`) | Integration |
+| ISO-10 | تصدير تقرير مع `departmentId` تبع شركة B | **البند مش مطابق للتنفيذ**: تصدير التقارير (`/reports/tickets/export.csv`) مش بياخد `departmentId` خالص، بيتفلتر بالفترة وبصلاحية `reports.export` | Integration |
 | ISO-11 | `GET /audit-logs` بفلتر شركة B | 403/404 | Integration |
 | ISO-12 | تعديل `organizationId` في Body أثناء الإنشاء | يتجاهل ويستخدم الشركة من التوكن | Integration |
 | ISO-13 | توكن شركة A مع ترويسة `X-Organization-Id: B` | 403 | Integration |
 | ISO-14 | عضو معطّل في الشركة يستخدم توكن قديم | 401/403 | Integration |
-| ISO-15 | مستخدم محذوف من الشركة يستخدم توكن ساري | 403 | Integration |
+| ISO-15 | مستخدم محذوف من الشركة يستخدم توكن ساري | 403 `MEMBERSHIP_REVOKED` (`iso-matrix.e2e-spec.ts`) | Integration |
 | ISO-16 | Super Admin يفتح مسار شركة عادي | 403 (مسار منفصل) | Integration |
 | ISO-17 | مستخدم شركة عادي يفتح مسار منصة | 403 | Integration |
 | ISO-18 | استعلام خام بدون Context شركة | استثناء + 500 مسجل، صفر صفوف | Unit |
@@ -135,7 +135,7 @@ prisma.$extends({
 | ISO-22 | مفتاح كاش بلا شركة | **مش منفذ**: مفيش طبقة كاش بالمفاتيح دي في النسخة الحالية — البند بيتفعّل لما الكاش يتبني | Unit |
 | ISO-23 | دعوة شركة B تُقبل بحساب موجود في شركة A | ترفض أو تنشئ عضوية في B فقط | Integration |
 | ISO-24 | عميل البوابة يفتح تذكرة عميل تاني في نفس الشركة | 404 | E2E |
-| ISO-25 | تذكرة بعميل من شركة تانية (محاولة ربط) | مرفوضة بقيد قاعدة البيانات | Integration |
+| ISO-25 | تذكرة بعميل من شركة تانية (محاولة ربط) | مرفوضة، ومفيش تذكرة بتتعمل (`iso-matrix.e2e-spec.ts`) | Integration |
 
 ---
 
