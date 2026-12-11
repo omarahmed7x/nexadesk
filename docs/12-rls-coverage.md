@@ -72,6 +72,7 @@
 | `conversation_messages` | Phase 4 | نفس migration إنشاء جدول رسائل المحادثات | صفوف الشركة الحالية بس | رسالة من محادثة شركة B مش بتظهر، وإعادة الإرسال بنفس `client_message_id` ما بتكررش |
 | `stored_files` | Phase 3 — ✅ منفذ في `20261209150000_support_foundation` | نفس migration إنشاء جدول الملفات | صفوف الشركة + `visibility` بتمنع الوصول العام | تنزيل ملف بمعرّف شركة B بيرجع 404، والملف المحذوف ناعم ما بيترجعش |
 | `audit_logs` | Phase 7 | نفس migration إنشاء جدول سجل التدقيق | قراءة بصلاحية منفصلة، وممنوع `UPDATE`/`DELETE` من التطبيق (سياسة append-only) | ISO-11: `GET /audit-logs` بفلتر شركة B بيرجع 403/404، ومحاولة تعديل سجل مرفوضة على مستوى القاعدة |
+| `platform_audit_logs` | Phase 7 | migration `20261211080000_platform_audit_logs` | السياسة `app.platform_admin = 'on'` بس، والـGUC بيتظبط في `PlatformPrismaService` وحده؛ `SELECT, INSERT` فقط | T-21: `GET /platform/audit-logs` بتوكن شركة بيرجع 403 (`platform-admin.e2e-spec.ts`) |
 
 > ملاحظة: `departments`, `categories`, `sla_policies`, `knowledge_base_articles`, `notifications` وغيرها من جداول الشركة مش من السبعة المعتمدة، لكنها هتاخد نفس المعاملة وقت إنشائها. السبعة هي الحد الأدنى المتعاقد عليه، مش الحد الأقصى.
 
@@ -112,5 +113,6 @@ pnpm --filter @nexadesk/api test:e2e    # عزل وصلاحيات وRLS
 | ١٠ ديسمبر ٢٠٢٦ | `20261210094500_message_attachments` | `message_attachments` (مرفقات رسائل المحادثة) بنفس سياسة المحادثات، والفهرس الفريد على (الرسالة، الملف) |
 | ١١ ديسمبر ٢٠٢٦ | `20261211060000_customer_satisfaction` | `customer_satisfaction` بنفس القاعدة، ومفتاح فريد على `ticket_id` هو اللي بينفّذ «تقييم واحد لكل تذكرة» وبيمنع طلب تاني بعد إعادة الفتح |
 | ١١ ديسمبر ٢٠٢٦ | `20261211070000_audit_logs` | `audit_logs` بسياسته، والـgrant `SELECT, INSERT` بس عشان السجل ما يتعدلش ولا يتمسح من التطبيق |
+| ١١ ديسمبر ٢٠٢٦ | `20261211080000_platform_audit_logs` | `platform_audit_logs` بسياسته `app.platform_admin`، والـgrant `SELECT, INSERT` بس |
 | ١١ ديسمبر ٢٠٢٦ | `20261211050000_usage_notices` | `usage_notices` بنفس القاعدة، وسياسة الشركة في نفس الـmigration. الجدول إضافي: مفيش جدول قديم اتغيّر، والإشعارات نفسها في `notifications` الموجودة |
 | ١١ ديسمبر ٢٠٢٦ | `20261211030000_billing` | `subscriptions`, `subscription_events`, `invoices`, `invoice_line_items`, `payment_transactions` بنفس القاعدة. `subscription_plans` و`plan_features` جداول منصة (بدون `organization_id`) فمالهاش RLS، والصلاحية عليها `SELECT` للـapp role بس |

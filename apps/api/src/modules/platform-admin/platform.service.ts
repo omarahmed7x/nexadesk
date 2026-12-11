@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PLATFORM_PERMISSIONS } from '@nexadesk/shared';
 import type { TenantContext } from '../../database/tenant-context';
 import { AuditService } from '../audit/audit.service';
+import { PlatformAuditService } from './platform-audit.service';
 import { PasswordService } from '../auth/password.service';
 import { SessionService, type SessionRequestMeta } from '../auth/session.service';
 import { TokenService } from '../auth/token.service';
@@ -34,6 +35,38 @@ export interface OrganizationDetail extends OrganizationRow {
   currentPeriodEnd: Date | null;
 }
 
+export interface PlanRow {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  monthlyPrice: string;
+  annualPrice: string;
+  currency: string;
+  maxUsers: number;
+  maxCustomers: number;
+  maxTicketsPerMonth: number;
+  storageLimitMb: number;
+  isActive: boolean;
+  sortOrder: number;
+  features: Array<{ key: string; enabled: boolean; limit: number | null }>;
+  subscriptionCount: number;
+}
+
+export interface PlanPatch {
+  name?: string;
+  description?: string;
+  monthlyPrice?: number;
+  annualPrice?: number;
+  maxUsers?: number;
+  maxCustomers?: number;
+  maxTicketsPerMonth?: number;
+  storageLimitMb?: number;
+  isActive?: boolean;
+  sortOrder?: number;
+  features?: Array<{ key: string; enabled: boolean; limit: number | null }>;
+}
+
 export interface PlatformMetrics {
   organizations: { total: number; active: number; suspended: number; trial: number };
   users: number;
@@ -55,6 +88,7 @@ export class PlatformService {
   constructor(
     private readonly platform: PlatformPrismaService,
     private readonly audit: AuditService,
+    private readonly platformAudit: PlatformAuditService,
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly tokens: TokenService
@@ -194,6 +228,13 @@ export class PlatformService {
       });
       return updated;
     });
+    await this.platformAudit.record(actorUserId, {
+      action: 'organization.suspended',
+      entityType: 'organization',
+      entityId: id,
+      before: { status: before.status, name: before.name, slug: before.slug },
+      after: { status: 'suspended', reason }
+    });
 
     return this.toRow({ ...row, _count: { memberships: 0, customers: 0, tickets: 0 }, subscriptions: [] });
   }
@@ -216,8 +257,151 @@ export class PlatformService {
       });
       return updated;
     });
+    await this.platformAudit.record(actorUserId, {
+      action: 'organization.reactivated',
+      entityType: 'organization',
+      entityId: id,
+      before: { status: before.status, reason: before.suspendedReason },
+      after: { status: 'active' }
+    });
 
     return this.toRow({ ...row, _count: { memberships: 0, customers: 0, tickets: 0 }, subscriptions: [] });
+  }
+
+  /** Every plan, including the ones switched off, with how many organizations sit on each. */
+  async plans(): Promise<PlanRow[]> {
+    const rows = await this.db.subscriptionPlan.findMany({
+      include: {
+        features: { orderBy: { featureKey: 'asc' } },
+        _count: { select: { subscriptions: { where: { status: { in: ['trial', 'active', 'past_due'] } } } } }
+      },
+      orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }]
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      key: row.key,
+      name: row.name,
+      description: row.description,
+      monthlyPrice: row.monthlyPrice.toFixed(2),
+      annualPrice: row.annualPrice.toFixed(2),
+      currency: row.currency,
+      maxUsers: row.maxUsers,
+      maxCustomers: row.maxCustomers,
+      maxTicketsPerMonth: row.maxTicketsPerMonth,
+      storageLimitMb: row.storageLimitMb,
+      isActive: row.isActive,
+      sortOrder: row.sortOrder,
+      features: row.features.map((feature) => ({
+        key: feature.featureKey,
+        enabled: feature.isEnabled,
+        limit: feature.limitValue
+      })),
+      subscriptionCount: row._count.subscriptions
+    }));
+  }
+
+  async createPlan(input: PlanPatch & { key: string; name: string }, actorUserId: string): Promise<PlanRow> {
+    const existing = await this.db.subscriptionPlan.findUnique({ where: { key: input.key } });
+    if (existing) throw new ConflictException({ code: 'PLAN_KEY_TAKEN', message: 'A plan with that key already exists' });
+
+    const created = await this.platform.withPlatform(actorUserId, (tx) =>
+      tx.subscriptionPlan.create({
+        data: {
+          key: input.key,
+          name: input.name,
+          description: input.description ?? '',
+          monthlyPrice: input.monthlyPrice ?? 0,
+          annualPrice: input.annualPrice ?? 0,
+          maxUsers: input.maxUsers ?? 1,
+          maxCustomers: input.maxCustomers ?? 0,
+          maxTicketsPerMonth: input.maxTicketsPerMonth ?? 0,
+          storageLimitMb: input.storageLimitMb ?? 0,
+          isActive: input.isActive ?? false,
+          sortOrder: input.sortOrder ?? 0,
+          features: {
+            create: (input.features ?? []).map((feature) => ({
+              featureKey: feature.key,
+              isEnabled: feature.enabled,
+              limitValue: feature.limit
+            }))
+          }
+        }
+      })
+    );
+
+    await this.platformAudit.record(actorUserId, {
+      action: 'plan.created',
+      entityType: 'plan',
+      entityId: created.id,
+      after: { key: created.key, name: created.name, isActive: created.isActive }
+    });
+
+    const rows = await this.plans();
+    const row = rows.find((plan) => plan.id === created.id);
+    if (!row) throw new NotFoundException({ code: 'PLAN_NOT_FOUND', message: 'No such plan' });
+    return row;
+  }
+
+  /**
+   * A plan's limits are read live by the entitlement checks, so this changes what every
+   * organization on the plan may do from the next request on. The before/after goes into the
+   * platform trail, because the change belongs to no single tenant.
+   */
+  async updatePlan(id: string, patch: PlanPatch, actorUserId: string): Promise<PlanRow> {
+    const before = await this.db.subscriptionPlan.findFirst({ where: { id }, include: { features: true } });
+    if (!before) throw new NotFoundException({ code: 'PLAN_NOT_FOUND', message: 'No such plan' });
+
+    await this.platform.withPlatform(actorUserId, async (tx) => {
+      await tx.subscriptionPlan.update({
+        where: { id },
+        data: {
+          ...(patch.name !== undefined ? { name: patch.name } : {}),
+          ...(patch.description !== undefined ? { description: patch.description } : {}),
+          ...(patch.monthlyPrice !== undefined ? { monthlyPrice: patch.monthlyPrice } : {}),
+          ...(patch.annualPrice !== undefined ? { annualPrice: patch.annualPrice } : {}),
+          ...(patch.maxUsers !== undefined ? { maxUsers: patch.maxUsers } : {}),
+          ...(patch.maxCustomers !== undefined ? { maxCustomers: patch.maxCustomers } : {}),
+          ...(patch.maxTicketsPerMonth !== undefined ? { maxTicketsPerMonth: patch.maxTicketsPerMonth } : {}),
+          ...(patch.storageLimitMb !== undefined ? { storageLimitMb: patch.storageLimitMb } : {}),
+          ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
+          ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {})
+        }
+      });
+      for (const feature of patch.features ?? []) {
+        await tx.planFeature.upsert({
+          where: { planId_featureKey: { planId: id, featureKey: feature.key } },
+          create: { planId: id, featureKey: feature.key, isEnabled: feature.enabled, limitValue: feature.limit },
+          update: { isEnabled: feature.enabled, limitValue: feature.limit }
+        });
+      }
+    });
+
+    await this.platformAudit.record(actorUserId, {
+      action: 'plan.updated',
+      entityType: 'plan',
+      entityId: id,
+      before: {
+        name: before.name,
+        monthlyPrice: before.monthlyPrice.toFixed(2),
+        annualPrice: before.annualPrice.toFixed(2),
+        maxUsers: before.maxUsers,
+        maxCustomers: before.maxCustomers,
+        maxTicketsPerMonth: before.maxTicketsPerMonth,
+        storageLimitMb: before.storageLimitMb,
+        isActive: before.isActive,
+        features: before.features.map((feature) => ({
+          key: feature.featureKey,
+          enabled: feature.isEnabled,
+          limit: feature.limitValue
+        }))
+      },
+      after: patch as unknown as Prisma.InputJsonValue
+    });
+
+    const rows = await this.plans();
+    const updated = rows.find((row) => row.id === id);
+    if (!updated) throw new NotFoundException({ code: 'PLAN_NOT_FOUND', message: 'No such plan' });
+    return updated;
   }
 
   async metrics(): Promise<PlatformMetrics> {

@@ -277,9 +277,10 @@
 | GET | `/platform/audit-logs` | `platform.audit.view` | تدقيق المنصة |
 **مسارات المنصة (١١ ديسمبر ٢٠٢٦، منفذة):** `POST /platform/auth/login`، `GET /platform/metrics`،
 `GET /platform/organizations`، `GET /platform/organizations/:id`،
-`POST /platform/organizations/:id/suspend`، `POST /platform/organizations/:id/reactivate`.
-الباقي من الجدول فوق (`/platform/plans`، `/platform/settings`، `/platform/audit-logs`) لسه مش منفذ،
-وكذلك شاشات المنصة. الشكل المتفق عليه مع قواعد docs/04 (T-21) وdocs/05 (§2.13):
+`POST /platform/organizations/:id/suspend`، `POST /platform/organizations/:id/reactivate`،
+`GET /platform/plans`، `POST /platform/plans`، `PATCH /platform/plans/:id`،
+`GET /platform/audit-logs`، `GET /platform/audit-logs/actions`.
+الباقي: `/platform/settings` (محتاج جدول إعدادات، مش مبني)، وشاشات المنصة. الشكل المتفق عليه مع قواعد docs/04 (T-21) وdocs/05 (§2.13):
 
 - **جلسة منفصلة:** `POST /platform/auth/login` بيمنح access token بـ`scope: 'platform'`، من غير
   `org` ولا `mem`. صف الجلسة في `user_sessions` بيتسجل بـ`organization_id = NULL` (العمود nullable
@@ -290,9 +291,11 @@
   مستويات إدارة بعدين التغيير سطر واحد.
 - **الوصول للبيانات:** `PlatformPrismaService` جوّه `platform-admin` module بس، وهو اللي بيملك
   الكلاينت الخام و`withOrganization(id)` للكتابة جوه نطاق الشركة المستهدفة.
-- **التدقيق:** كل عملية كتابة (إيقاف/إعادة تفعيل) بتتسجل في سجل تدقيق الشركة المستهدفة نفسها
-  (`organization.suspended` / `organization.reactivated`) بنوع `user` والمستخدم هو مدير المنصة،
-  فالأثر بيبان للشركة وللمنصة.
+- **التدقيق:** كل عملية كتابة (إيقاف/إعادة تفعيل) بتتسجل مرتين: في سجل تدقيق الشركة المستهدفة
+  (`organization.suspended` / `organization.reactivated`) فالأثر بيبان للشركة نفسها، وفي
+  `platform_audit_logs` مع تغييرات الخطط (`plan.created` / `plan.updated`) اللي مالهاش شركة واحدة.
+- **حدود الخطة بتتقرأ لايف:** `PATCH /platform/plans/:id` بيغيّر اللي كل المؤسسات على الخطة مسموح
+  تعمله من الطلب اللي بعده، عشان كده قبل/بعد بيتسجلوا في سجل المنصة.
 - **الواجهة:** مفيش شاشة منصة في السلايس دي؛ الشاشات محتاجة مراجعة تصميم من عمر الأول.
 - **الإيقاف:** بيحوّل حالة الشركة لـ`suspended` وبيقطع كل جلساتها الحالية (`user_sessions`)،
   فالوصول بيقف فورًا من غير ما حد يستنى انتهاء التوكن.

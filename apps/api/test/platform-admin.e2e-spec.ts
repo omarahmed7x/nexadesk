@@ -194,6 +194,65 @@ describe('platform administration (e2e)', () => {
       .expect(404);
   });
 
+  it('creates and edits a plan, and keeps both changes in the platform trail', async () => {
+    const created = await request(server())
+      .post('/api/v1/platform/plans')
+      .set(platform())
+      .send({
+        key: `sandbox-${stamp}`,
+        name: 'Sandbox plan',
+        description: 'Used by the platform suite only',
+        monthlyPrice: 11,
+        annualPrice: 111,
+        maxUsers: 3,
+        maxCustomers: 30,
+        maxTicketsPerMonth: 300,
+        storageLimitMb: 512,
+        isActive: false,
+        sortOrder: 90,
+        features: [{ key: 'reports.export', enabled: true, limit: null }]
+      })
+      .expect(201);
+    expect(created.body.key).toBe(`sandbox-${stamp}`);
+    expect(created.body.subscriptionCount).toBe(0);
+
+    const patched = await request(server())
+      .patch(`/api/v1/platform/plans/${created.body.id}`)
+      .set(platform())
+      .send({ maxUsers: 9, features: [{ key: 'reports.export', enabled: false, limit: null }] })
+      .expect(200);
+    expect(patched.body.maxUsers).toBe(9);
+    expect(patched.body.features).toEqual([{ key: 'reports.export', enabled: false, limit: null }]);
+
+    const trail = await request(server())
+      .get('/api/v1/platform/audit-logs?entityType=plan')
+      .set(platform())
+      .expect(200);
+    const actions = (trail.body.items as Array<{ action: string; actorName: string | null }>).map((row) => row.action);
+    // Newest first; earlier runs leave their own plan rows behind, so only the first two are ours.
+    expect(actions.slice(0, 2)).toEqual(['plan.updated', 'plan.created']);
+    expect(trail.body.items[0].actorName).toBe('Owner');
+
+    const again = await request(server())
+      .post('/api/v1/platform/plans')
+      .set(platform())
+      .send({ key: `sandbox-${stamp}`, name: 'Duplicate' })
+      .expect(409);
+    expect(again.body.error.code).toBe('PLAN_KEY_TAKEN');
+  });
+
+  it('shows the platform trail and refuses it to a tenant session', async () => {
+    const trail = await request(server()).get('/api/v1/platform/audit-logs').set(platform()).expect(200);
+    const actions = (trail.body.items as Array<{ action: string }>).map((row) => row.action);
+    expect(actions).toEqual(expect.arrayContaining(['organization.suspended', 'organization.reactivated']));
+    expect(trail.body.total).toBeGreaterThanOrEqual(4);
+
+    const actionsList = await request(server()).get('/api/v1/platform/audit-logs/actions').set(platform()).expect(200);
+    expect(actionsList.body).toEqual(expect.arrayContaining(['organization.suspended', 'plan.created']));
+
+    await request(server()).get('/api/v1/platform/audit-logs').set(auth(ownerB)).expect(403);
+  });
+
   it('reports platform metrics across every tenant', async () => {
     const metrics = await request(server()).get('/api/v1/platform/metrics').set(platform()).expect(200);
     expect(metrics.body.organizations.total).toBeGreaterThanOrEqual(2);

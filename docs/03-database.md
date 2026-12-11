@@ -326,6 +326,7 @@ erDiagram
 | `customer_satisfaction` ✚ | `organization_id`, `ticket_id`, `customer_id`, `rating smallint`, `comment`, `submitted_at`, `request_token_hash`, `request_sent_at`, `request_expires_at`, `hidden_at`, `hidden_by_user_id` | `unique(ticket_id)`، `unique(request_token_hash)`، `CHECK (rating IS NULL OR rating between 1 and 5)` — الصف بيتعمل وقت `resolved` والتقييم بيتكتب بعدين، فالـ`NULL` معناها "لسه ما قيّمش" | `(organization_id, submitted_at desc)` | CASCADE من التذكرة | دائم |
 | `report_exports` | `organization_id`, `requested_by`, `report_type`, `format`, `filters jsonb`, `status`, `file_id`, `row_count`, `error`, `expires_at` | — | `(organization_id, created_at desc)`, `(status)` | `file_id` SET NULL | ٣٠ يومًا (الملف نفسه) |
 | `audit_logs` | `organization_id`, `actor_user_id`, `actor_type`, `action`, `entity_type`, `entity_id`, `before jsonb`, `after jsonb`, `ip`, `user_agent`, `request_id` | — | `(organization_id, created_at desc)`, `(entity_type, entity_id)`, `(actor_user_id, created_at desc)` | `actor_user_id` SET NULL (السجل يبقى). ممنوع UPDATE/DELETE من التطبيق | ٢ سنة (أو حسب سياسة الشركة) |
+| `platform_audit_logs` | `actor_user_id`, `action`, `entity_type`, `entity_id`, `before jsonb`, `after jsonb`, `ip`, `request_id`, `created_at` | — (مش جدول شركة) | `(created_at desc)`, `(entity_type, entity_id)`, `(actor_user_id, created_at desc)` | `actor_user_id` SET NULL. ممنوع UPDATE/DELETE من التطبيق | ٢ سنة |
 | `stored_files` | `organization_id`, `owner_user_id`, `storage_driver`, `storage_key`, `original_name`, `mime_type`, `size_bytes`, `checksum_sha256`, `visibility`, `scan_status`, `status`, `entity_type`, `entity_id`, `deleted_at` | `unique(storage_key)` | `(organization_id, created_at desc)`, `(entity_type, entity_id)`, `(status)` | `owner_user_id` SET NULL. حذف: ناعم ثم حذف فعلي للبايتات بعد ٣٠ يومًا | دائم للبيانات الوصفية |
 | `file_scan_results` ✚ | `file_id`, `provider`, `status`, `threat_name`, `scanned_at`, `raw jsonb` | `unique(file_id, provider)` | `(status)` | CASCADE من الملف | سنة |
 
@@ -369,6 +370,12 @@ erDiagram
 | `memberships → tickets.assigned` | SET NULL | تعيين يبقى فاضي مش يتحذف |
 | `sla_policies → tickets` | RESTRICT | السياسة تُعطّل، ما تتحذفش |
 | `subscription_plans → subscriptions` | RESTRICT | الخطة تُعطّل، ما تتحذفش |
+
+> **منفذ** في migration `20261211080000_platform_audit_logs` (إضافية بالكامل): `platform_audit_logs`
+> بيسجل اللي إدارة المنصة عملته عبر المؤسسات (`organization.suspended`, `organization.reactivated`,
+> `plan.created`, `plan.updated`). مفيش `organization_id` لأنه بيغطي تغييرات مش تابعة لشركة واحدة زي
+> حدود الخطة. السياسة عليه `app.platform_admin = 'on'` بس، والـGUC ده مبيتظبطش غير في
+> `PlatformPrismaService.withPlatform`، والصلاحية `SELECT, INSERT` فقط — append-only زي سجل الشركة.
 
 **قاعدة الحذف النهائي:** مفيش أي مسار في التطبيق بيعمل `DELETE` على `organizations` أو `users` أو `tickets`. الحذف الفعلي بيتم بأمر إداري موثق (script) بعد تصدير البيانات، وبيسجل في `audit_logs` بنوع `admin_purge`.
 

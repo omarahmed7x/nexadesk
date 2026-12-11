@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
+import { PlatformAuditService } from './platform-audit.service';
 import { PlatformController } from './platform.controller';
 import { PlatformPrismaService } from './platform-prisma.service';
 import { PlatformService } from './platform.service';
@@ -12,7 +13,7 @@ import { PlatformService } from './platform.service';
 @Module({
   imports: [AuthModule],
   controllers: [PlatformController],
-  providers: [PlatformService, PlatformPrismaService],
+  providers: [PlatformService, PlatformPrismaService, PlatformAuditService],
   exports: [PlatformService]
 })
 export class PlatformModule {}

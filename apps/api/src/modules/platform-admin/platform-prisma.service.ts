@@ -22,6 +22,14 @@ export class PlatformPrismaService {
     return this.prisma.unscoped;
   }
 
+  /**
+   * A write that belongs to the platform itself (the platform audit trail, a plan's limits):
+   * no tenant, marked as a platform transaction so the platform-only policy lets it through.
+   */
+  async withPlatform<T>(userId: string, callback: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.prisma.withPlatformScope(userId, callback);
+  }
+
   /** A write aimed at one organization, with that organization's RLS context and audit trail. */
   async withOrganization<T>(
     organizationId: string,

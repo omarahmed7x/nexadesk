@@ -107,6 +107,19 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Platform scope: no organization, and the transaction is marked as a platform one so the
+   * platform-only policies (platform_audit_logs) let it through. Only PlatformPrismaService
+   * calls this (docs/04-security.md T-21).
+   */
+  async withPlatformScope<T>(userId: string, callback: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.base.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.user_id', ${userId}, true)`;
+      await tx.$executeRaw`SELECT set_config('app.platform_admin', 'on', true)`;
+      return callback(tx);
+    });
+  }
+
+  /**
    * User scope only: sign-in needs the memberships of one user before any organization
    * is chosen. The RLS policies allow a user to read their own rows and the roles they hold.
    */
