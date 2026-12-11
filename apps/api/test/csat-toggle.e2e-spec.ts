@@ -112,14 +112,65 @@ describe('CSAT toggle (e2e)', () => {
     await request(server()).patch('/api/v1/settings').set(auth(owner)).send({ csatEnabled: true }).expect(200);
   });
 
-  it('refuses a rating the organization disabled', async () => {
-    const ticketId = await resolvedTicket('rating-refuse');
+  it('refuses a rating through the portal while the feature is off, and takes it when it is on', async () => {
+    const portalPassword = 'Portal-Pass-2026!x';
+    const email = `csat-portal-${stamp}@example.test`;
+    const customer = await request(server())
+      .post('/api/v1/customers')
+      .set(auth(owner))
+      .send({ fullName: 'Portal Csat', email })
+      .expect(201);
+
+    const ticket = await request(server())
+      .post('/api/v1/tickets')
+      .set(auth(owner))
+      .send({ subject: 'Portal rating', description: 'Resolve and rate from the portal.', customerId: customer.body.id })
+      .expect(201);
+    await request(server())
+      .post(`/api/v1/tickets/${ticket.body.id}/messages`)
+      .set(auth(owner))
+      .send({ body: 'Done, please check.', isInternal: false })
+      .expect(201);
+    const current = await request(server()).get(`/api/v1/tickets/${ticket.body.id}`).set(auth(owner)).expect(200);
+    await request(server())
+      .patch(`/api/v1/tickets/${ticket.body.id}/status`)
+      .set(auth(owner))
+      .send({ status: 'resolved', version: current.body.version })
+      .expect(200);
+
+    // The customer's portal account: invite, accept, sign in.
+    await request(server()).post(`/api/v1/customers/${customer.body.id}/portal/invite`).set(auth(owner)).expect(200);
+    await request(server())
+      .post('/api/v1/portal/accept')
+      .send({ token: tokenFrom(email, '/portal/accept'), password: portalPassword })
+      .expect(200);
+    const portal = (await request(server()).post('/api/v1/portal/login').send({ email, password: portalPassword }).expect(200))
+      .body as { accessToken: string };
+    const asCustomer = { Authorization: `Bearer ${portal.accessToken}` };
+
+    // With the feature on, the portal offers the rating and takes it.
+    const on = await request(server()).get(`/api/v1/portal/tickets/${ticket.body.id}/rating`).set(asCustomer).expect(200);
+    expect(on.body).toMatchObject({ canRate: true, enabled: true });
+
+    // Turned off: the portal says so and refuses the answer.
     await request(server()).patch('/api/v1/settings').set(auth(owner)).send({ csatEnabled: false }).expect(200);
-    // The portal path is the one that matters, and it needs a portal session; the staff route has
-    // no rating endpoint, so the refusal is proved on the service through the settings state.
-    const settings = await request(server()).get('/api/v1/settings').set(auth(owner)).expect(200);
-    expect(settings.body.csatEnabled).toBe(false);
-    void ticketId;
+    const off = await request(server()).get(`/api/v1/portal/tickets/${ticket.body.id}/rating`).set(asCustomer).expect(200);
+    expect(off.body).toMatchObject({ canRate: false, enabled: false });
+
+    const refused = await request(server())
+      .post(`/api/v1/portal/tickets/${ticket.body.id}/rate`)
+      .set(asCustomer)
+      .send({ rating: 5 })
+      .expect(403);
+    expect(refused.body.error.code).toBe('CSAT_DISABLED');
+
+    // Back on: the same customer, the same ticket, the rating goes through.
     await request(server()).patch('/api/v1/settings').set(auth(owner)).send({ csatEnabled: true }).expect(200);
+    const accepted = await request(server())
+      .post(`/api/v1/portal/tickets/${ticket.body.id}/rate`)
+      .set(asCustomer)
+      .send({ rating: 4 })
+      .expect(201);
+    expect(accepted.body).toMatchObject({ rating: 4, canRate: false });
   });
 });
