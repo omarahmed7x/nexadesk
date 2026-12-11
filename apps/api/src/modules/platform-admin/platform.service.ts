@@ -154,6 +154,19 @@ export class PlatformService {
    * Every per-organization number therefore comes through the organization's own transaction:
    * the same policies the tenant sees, no bypass.
    */
+  /**
+   * Per-tenant counts open one transaction each, so they run a few at a time: a full parallel
+   * fan-out over every organization exhausts the connection pool and the request fails.
+   */
+  private async tenantCountsAll(organizationIds: string[]): Promise<Awaited<ReturnType<PlatformService['tenantCounts']>>[]> {
+    const results: Awaited<ReturnType<PlatformService['tenantCounts']>>[] = [];
+    for (let index = 0; index < organizationIds.length; index += 4) {
+      const chunk = organizationIds.slice(index, index + 4);
+      results.push(...(await Promise.all(chunk.map((id) => this.tenantCounts(id)))));
+    }
+    return results;
+  }
+
   private async tenantCounts(organizationId: string): Promise<{
     members: number;
     customers: number;
@@ -409,7 +422,7 @@ export class PlatformService {
       where: { deletedAt: null, isTest: false },
       select: { id: true }
     });
-    const perOrganization = await Promise.all(organizations.map((row) => this.tenantCounts(row.id)));
+    const perOrganization = await this.tenantCountsAll(organizations.map((row) => row.id));
     const subscribers = new Map<string, number>();
     for (const row of perOrganization) {
       if (!row.plan) continue;
@@ -603,7 +616,7 @@ export class PlatformService {
 
   async metrics(): Promise<PlatformMetrics> {
     const [byStatus, users, organizations, plans] = await Promise.all([
-      this.db.organization.groupBy({ by: ['status'], where: { deletedAt: null }, _count: { _all: true } }),
+      this.db.organization.groupBy({ by: ['status'], where: { deletedAt: null, isTest: false }, _count: { _all: true } }),
       this.db.user.count({ where: { deletedAt: null } }),
       this.db.organization.findMany({ where: { deletedAt: null, isTest: false }, select: { id: true } }),
       this.db.subscriptionPlan.findMany({ select: { id: true, key: true } })
@@ -611,7 +624,7 @@ export class PlatformService {
 
     // The ticket and subscription numbers come through each organization's own transaction, so
     // they are the numbers that organization sees, not a raw cross-tenant count.
-    const perOrganization = await Promise.all(organizations.map((row) => this.tenantCounts(row.id)));
+    const perOrganization = await this.tenantCountsAll(organizations.map((row) => row.id));
     const tickets = perOrganization.reduce((sum, row) => sum + row.tickets, 0);
     const openTickets = perOrganization.reduce((sum, row) => sum + row.openTickets, 0);
     const byPlan = new Map<string, number>();
