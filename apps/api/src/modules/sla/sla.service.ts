@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { addWorkingMinutes, alwaysOnCalendar, type BusinessCalendar, type WeeklySchedule } from './business-calendar';
 import { evaluateSla } from './sla-state';
@@ -62,7 +63,10 @@ export interface HolidayRow {
 
 @Injectable()
 export class SlaService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService
+  ) {}
 
   /**
    * The policy that applies to a priority: an active policy for that priority first, then the
@@ -404,6 +408,23 @@ export class SlaService {
     const targetsChanged =
       input.firstResponseMinutes !== undefined || input.resolutionMinutes !== undefined;
     if (targetsChanged) await this.recomputeOpenTickets(tenant, policyId);
+    await this.audit.record(tenant, {
+      action: 'sla.policy_updated',
+      entityType: 'sla_policy',
+      entityId: policyId,
+      before: {
+        firstResponseMinutes: existing.firstResponseMinutes,
+        resolutionMinutes: existing.resolutionMinutes,
+        pauseOnPending: existing.pauseOnPending,
+        isActive: existing.isActive
+      },
+      after: {
+        firstResponseMinutes: row.firstResponseMinutes,
+        resolutionMinutes: row.resolutionMinutes,
+        pauseOnPending: row.pauseOnPending,
+        isActive: row.isActive
+      }
+    });
     return this.toPolicyRow(row);
   }
 

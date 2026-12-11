@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import type { TenantContext } from '../../database/tenant-context';
 
 export interface RoleRow {
@@ -15,7 +16,10 @@ export interface RoleRow {
 
 @Injectable()
 export class RolesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService
+  ) {}
 
   async list(tenant: TenantContext): Promise<RoleRow[]> {
     const roles = await this.prisma.scoped.role.findMany({
@@ -53,6 +57,12 @@ export class RolesService {
       }
     });
     await this.replacePermissions(tenant, role.id, input.permissionKeys);
+    await this.audit.record(tenant, {
+      action: 'role.created',
+      entityType: 'role',
+      entityId: role.id,
+      after: { name: role.name, permissionCount: input.permissionKeys.length }
+    });
     return (await this.list(tenant)).find((entry) => entry.id === role.id) as RoleRow;
   }
 

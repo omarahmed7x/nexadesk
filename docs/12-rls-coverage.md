@@ -46,6 +46,7 @@
 | `conversation_read_states` | `conversation_read_states_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس الاختبار: تعليم كمقروء من شركة B على محادثة شركة A يرجع 404 |
 | `message_attachments` | `message_attachments_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس اختبار المحادثات: ملف من محادثة تانية يترفض 404 عند الربط برسالة |
 | `customer_satisfaction` | `customer_satisfaction_tenant_isolation` (ALL) | صفوف الشركة الحالية بس، والبوابة بتفلتر كمان على العميل | `csat.e2e-spec.ts` → «never lets a customer rate a ticket that is not theirs»: عميل تاني على نفس المؤسسة بياخد 404 على التقييم |
+| `audit_logs` | `audit_logs_tenant_isolation` (ALL) | صفوف الشركة الحالية بس، والصلاحية على الجدول `SELECT, INSERT` فقط (append-only) | `audit-log.e2e-spec.ts` → «never shows one organization the other organization trail» |
 | `usage_notices` | `usage_notices_tenant_isolation` (ALL) | صفوف الشركة الحالية بس، والـpass بيدخل بسياق كل شركة لوحده | `usage-notices.e2e-spec.ts` → «keeps one organization’s notices away from another»: إشعارات شركة مش ظاهرة في جرس شركة تانية، والقراءة بره سياق الشركة بترجع صفر |
 | `notifications` | `notifications_tenant_isolation` (ALL) | صفوف الشركة الحالية بس، والخدمة بتفلتر كمان على المستلم | `conversations.e2e-spec.ts` → «tells the other members about a new message, and lets them clear it»: مؤسسة تانية بتحاول تقرأ أو تمسح إشعار غيرها فبترجع 404 |
 
@@ -110,5 +111,6 @@ pnpm --filter @nexadesk/api test:e2e    # عزل وصلاحيات وRLS
 | ١٠ ديسمبر ٢٠٢٦ | `20261210071518_notifications` | `notifications` بنفس القاعدة، وعمولة الاحتفاظ ٩٠ يومًا في عمود `expires_at` |
 | ١٠ ديسمبر ٢٠٢٦ | `20261210094500_message_attachments` | `message_attachments` (مرفقات رسائل المحادثة) بنفس سياسة المحادثات، والفهرس الفريد على (الرسالة، الملف) |
 | ١١ ديسمبر ٢٠٢٦ | `20261211060000_customer_satisfaction` | `customer_satisfaction` بنفس القاعدة، ومفتاح فريد على `ticket_id` هو اللي بينفّذ «تقييم واحد لكل تذكرة» وبيمنع طلب تاني بعد إعادة الفتح |
+| ١١ ديسمبر ٢٠٢٦ | `20261211070000_audit_logs` | `audit_logs` بسياسته، والـgrant `SELECT, INSERT` بس عشان السجل ما يتعدلش ولا يتمسح من التطبيق |
 | ١١ ديسمبر ٢٠٢٦ | `20261211050000_usage_notices` | `usage_notices` بنفس القاعدة، وسياسة الشركة في نفس الـmigration. الجدول إضافي: مفيش جدول قديم اتغيّر، والإشعارات نفسها في `notifications` الموجودة |
 | ١١ ديسمبر ٢٠٢٦ | `20261211030000_billing` | `subscriptions`, `subscription_events`, `invoices`, `invoice_line_items`, `payment_transactions` بنفس القاعدة. `subscription_plans` و`plan_features` جداول منصة (بدون `organization_id`) فمالهاش RLS، والصلاحية عليها `SELECT` للـapp role بس |

@@ -22,6 +22,7 @@ import { ResetPasswordPage } from '@/features/auth/reset-password-page';
 import { AcceptInvitationPage } from '@/features/auth/accept-invitation-page';
 import { VerifyEmailPage } from '@/features/auth/verify-email-page';
 import { SessionsPage } from '@/features/auth/sessions-page';
+import { AuditLogPage } from '@/features/audit/audit-log-page';
 import { RequireAuth } from '@/features/auth/session';
 import { PhasePlaceholderPage } from '@/pages/phase-placeholder-page';
 import { NotFoundPage } from '@/pages/not-found-page';
@@ -97,6 +98,7 @@ export const router = createBrowserRouter([
       { path: 'users', element: <UsersPage /> },
       { path: 'roles', element: <RolesPage /> },
       { path: 'sessions', element: <SessionsPage /> },
+      { path: 'audit-logs', element: <AuditLogPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'departments', element: <DepartmentsPage /> },
       { path: 'sla', element: <SlaPoliciesPage /> },

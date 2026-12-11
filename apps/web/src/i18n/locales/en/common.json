@@ -21,7 +21,8 @@
     "billing": "Billing",
     "roles": "Roles and permissions",
     "sessions": "Sessions",
-    "sla": "Service levels"
+    "sla": "Service levels",
+    "auditLogs": "Audit log"
   },
   "actions": {
     "search": "Search",

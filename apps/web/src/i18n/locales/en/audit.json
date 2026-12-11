@@ -1,0 +1,60 @@
+{
+  "title": "Audit log",
+  "subtitle": "Every sensitive change in the organization, who made it and when. Append-only: the application cannot edit or delete an entry.",
+  "filters": {
+    "entityType": "Entity type",
+    "action": "Action",
+    "all": "All",
+    "clear": "Clear filter"
+  },
+  "columns": {
+    "time": "Time",
+    "actor": "User",
+    "action": "Action",
+    "entity": "Entity",
+    "change": "Change"
+  },
+  "system": "System",
+  "unknownActor": "Deleted user",
+  "loading": "Loading the log…",
+  "empty": "Nothing recorded yet",
+  "emptyBody": "The first change to a ticket, customer or member shows up here.",
+  "count": "{{count}} rows",
+  "noChange": "No details",
+  "entityTypes": {
+    "ticket": "Ticket",
+    "customer": "Customer",
+    "membership": "Member",
+    "role": "Role",
+    "sla_policy": "SLA policy"
+  },
+  "actions": {
+    "ticket.status_changed": "Changed the ticket status",
+    "ticket.priority_changed": "Changed the ticket priority",
+    "ticket.assigned": "Assigned the ticket",
+    "ticket.unassigned": "Unassigned the ticket",
+    "customer.created": "Created a customer",
+    "customer.updated": "Edited a customer",
+    "customer.deactivated": "Deactivated a customer",
+    "user.role_changed": "Changed a member's role",
+    "user.status_changed": "Changed a member's status",
+    "role.created": "Created a role",
+    "sla.policy_updated": "Edited an SLA policy"
+  },
+  "fields": {
+    "status": "Status",
+    "priority": "Priority",
+    "role": "Role",
+    "assignedMembershipId": "Assignee",
+    "assigned_membership_id": "Assignee",
+    "fullName": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "firstResponseMinutes": "First response target",
+    "resolutionMinutes": "Resolution target",
+    "pauseOnPending": "Pause on pending",
+    "isActive": "Active",
+    "name": "Name",
+    "permissionCount": "Permission count"
+  }
+}

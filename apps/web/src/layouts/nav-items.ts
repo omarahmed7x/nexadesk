@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   MessagesSquare,
   PieChart,
+  ScrollText,
   Settings,
   ShieldCheck,
   Timer,
@@ -51,6 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'users', path: '/users', ns: 'common', icon: Users },
       { key: 'roles', path: '/roles', ns: 'common', icon: ShieldCheck },
+      { key: 'auditLogs', path: '/audit-logs', ns: 'common', icon: ScrollText },
       { key: 'departments', path: '/departments', ns: 'common', icon: Building2 },
       { key: 'sla', path: '/sla', ns: 'common', icon: Timer },
       { key: 'billing', path: '/billing', ns: 'common', icon: CreditCard },

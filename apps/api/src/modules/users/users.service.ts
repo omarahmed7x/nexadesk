@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import type { TenantContext } from '../../database/tenant-context';
 
 export interface UserRow {
@@ -16,7 +17,10 @@ export interface UserRow {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService
+  ) {}
 
   /**
    * Every query here goes through the scoped client, so the organization comes from the
@@ -59,7 +63,15 @@ export class UsersService {
     }
 
     await this.guardLastOwner(tenant, membershipId, role.key);
+    const previous = await this.prisma.scoped.role.findUnique({ where: { id: membership.roleId }, select: { key: true } });
     await this.prisma.scoped.membership.update({ where: { id: membershipId }, data: { roleId } });
+    await this.audit.record(tenant, {
+      action: 'user.role_changed',
+      entityType: 'membership',
+      entityId: membershipId,
+      before: { role: previous?.key ?? null },
+      after: { role: role.key }
+    });
   }
 
   async setStatus(tenant: TenantContext, membershipId: string, status: 'active' | 'suspended'): Promise<void> {
@@ -74,6 +86,13 @@ export class UsersService {
     if (status !== 'active') await this.guardLastOwner(tenant, membershipId, 'suspended');
 
     await this.prisma.scoped.membership.update({ where: { id: membershipId }, data: { status } });
+    await this.audit.record(tenant, {
+      action: 'user.status_changed',
+      entityType: 'membership',
+      entityId: membershipId,
+      before: { status: membership.status },
+      after: { status }
+    });
     if (status !== 'active') {
       // A suspended member keeps no live session.
       await this.prisma.unscoped.userSession.updateMany({

@@ -45,7 +45,8 @@ export const TENANT_MODELS = [
   'Invoice',
   'InvoiceLineItem',
   'PaymentTransaction',
-  'KnowledgeArticleTag'
+  'KnowledgeArticleTag',
+  'AuditLog'
 ] as const;
 
 export type TenantModel = (typeof TENANT_MODELS)[number];

@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { EntitlementsService } from '../billing/entitlements.service';
 import { CsatService } from '../csat/csat.service';
+import { AuditService } from '../audit/audit.service';
 import { SlaService, type TicketSla } from '../sla/sla.service';
 import { StorageService } from '../storage/storage.service';
 import type { TenantContext } from '../../database/tenant-context';
@@ -95,7 +96,8 @@ export class TicketsService {
     private readonly storage: StorageService,
     private readonly sla: SlaService,
     private readonly entitlements: EntitlementsService,
-    private readonly csat: CsatService
+    private readonly csat: CsatService,
+    private readonly audit: AuditService
   ) {}
 
   /**
@@ -644,6 +646,14 @@ export class TicketsService {
       }
     });
 
+    await this.audit.record(tenant, {
+      action: 'ticket.status_changed',
+      entityType: 'ticket',
+      entityId: ticketId,
+      before: { status: ticket.status },
+      after: { status: input.status }
+    });
+
     // A rating request goes out on `resolved`, not `closed` (docs/06 §6). It is best effort: a
     // mail problem must not turn a successful status change into an error for the agent, and the
     // unique key on the ticket means a reopened-then-resolved ticket is not asked twice.
@@ -691,6 +701,13 @@ export class TicketsService {
     });
 
     await this.sla.replanForPriority(tenant, { id: ticketId, priority: input.priority, createdAt: ticket.createdAt });
+    await this.audit.record(tenant, {
+      action: 'ticket.priority_changed',
+      entityType: 'ticket',
+      entityId: ticketId,
+      before: { priority: ticket.priority },
+      after: { priority: input.priority }
+    });
     return this.get(tenant, ticketId);
   }
 
@@ -727,6 +744,13 @@ export class TicketsService {
           toValue: membershipId
         }
       });
+    });
+    await this.audit.record(tenant, {
+      action: membershipId ? 'ticket.assigned' : 'ticket.unassigned',
+      entityType: 'ticket',
+      entityId: ticketId,
+      before: { assignedMembershipId: ticket.assignedMembershipId },
+      after: { assignedMembershipId: membershipId }
     });
     return this.get(tenant, ticketId);
   }

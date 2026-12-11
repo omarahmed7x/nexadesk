@@ -127,6 +127,7 @@ model Organization {
   conversations            Conversation[]
   notifications            Notification[]
   usageNotices             UsageNotice[]
+  auditLogs                AuditLog[]
   satisfactions            CustomerSatisfaction[]
   knowledgeCategories      KnowledgeCategory[]
   knowledgeArticles        KnowledgeArticle[]
@@ -175,6 +176,7 @@ model User {
   customersPortal       Customer[]               @relation("CustomerPortalUser")
   storedFilesOwned      StoredFile[]             @relation("StoredFileOwner")
   articleFeedback       ArticleFeedback[]
+  auditLogs             AuditLog[]
 
   @@index([status])
   @@index([isPlatformAdmin])
@@ -1367,6 +1369,34 @@ model UsageNotice {
 /// Customer satisfaction (docs/06 §6): one row per ticket, created when the ticket is resolved
 /// and answered at most once from the portal. The unique key on `ticketId` is both the
 /// "one rating per ticket" rule and the reason a reopened-then-resolved ticket is not asked again.
+/// Append-only trail of who changed what (docs/04-security.md T-20). The application role has
+/// SELECT and INSERT only; the migration does not grant UPDATE or DELETE.
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  /// Null once the person is deleted: the entry stays, the link does not.
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  /// 'user' for a person acting through the API, 'system' for a scheduled pass.
+  actorType      String   @default("user") @map("actor_type")
+  action         String
+  entityType     String   @map("entity_type")
+  entityId       String?  @map("entity_id") @db.Uuid
+  before         Json?
+  after          Json?
+  ip             String?
+  userAgent      String?  @map("user_agent")
+  requestId      String?  @map("request_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([entityType, entityId])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
 model CustomerSatisfaction {
   id               String    @id @default(uuid()) @db.Uuid
   organizationId   String    @map("organization_id") @db.Uuid

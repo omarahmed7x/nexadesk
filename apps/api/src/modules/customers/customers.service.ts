@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { EntitlementsService } from '../billing/entitlements.service';
 import type { TenantContext } from '../../database/tenant-context';
 
@@ -40,7 +41,8 @@ export interface CustomerInput {
 export class CustomersService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly entitlements: EntitlementsService
+    private readonly entitlements: EntitlementsService,
+    private readonly audit: AuditService
   ) {}
 
   async list(
@@ -134,6 +136,12 @@ export class CustomersService {
         createdByMembershipId: tenant.membershipId || null
       }
     });
+    await this.audit.record(tenant, {
+      action: 'customer.created',
+      entityType: 'customer',
+      entityId: created.id,
+      after: { fullName: created.fullName, email: created.email, status: created.status }
+    });
     return this.get(tenant, created.id);
   }
 
@@ -147,7 +155,20 @@ export class CustomersService {
         throw new BadRequestException({ code: 'CUSTOMER_EXISTS', message: 'That email already belongs to a customer' });
       }
     }
+    const before = await this.get(tenant, id);
     await this.prisma.scoped.customer.update({ where: { id }, data: { ...input } });
+    await this.audit.record(tenant, {
+      action: 'customer.updated',
+      entityType: 'customer',
+      entityId: id,
+      before: { fullName: before.fullName, email: before.email, phone: before.phone, status: before.status },
+      after: {
+        fullName: input.fullName ?? before.fullName,
+        email: input.email ?? before.email,
+        phone: input.phone ?? before.phone,
+        status: input.status ?? before.status
+      }
+    });
     return this.get(tenant, id);
   }
 
@@ -157,6 +178,13 @@ export class CustomersService {
     await this.prisma.scoped.customer.update({
       where: { id },
       data: { status: 'inactive', deletedAt: new Date() }
+    });
+    await this.audit.record(tenant, {
+      action: 'customer.deactivated',
+      entityType: 'customer',
+      entityId: id,
+      before: { status: 'active' },
+      after: { status: 'inactive' }
     });
   }
 

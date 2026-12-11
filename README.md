@@ -20,7 +20,7 @@ the bottom of this file, and the phase table below says what each phase still ow
 | 4 | Conversations: threads, messages, unread state, assignment, closing, live delivery, in-app notifications, files on messages, retry after a failed send, Redis across instances. Customer portal: sign-in, password reset, ticket list and detail, unread indicator, help pages | Done |
 | 5 | SLA engine, configurable business hours and holidays, knowledge base, and CSAT (rating request on resolve, one rating per ticket from the portal, average on the dashboard) | Done |
 | 6 | Analytics: dashboard and reports (ticket volume, SLA compliance, breach log), with the ticket and SLA reports downloadable as CSV behind `reports.export` | Done |
-| 7 | Business management: plans, subscription, invoices and simulated payment, settings. Platform administration and audit are not built | In progress |
+| 7 | Business management: plans, subscription, invoices and simulated payment, settings, and the append-only audit log with its screen. Platform administration (organizations across tenants) is not built | In progress |
 | 8 | Quality and security hardening | Planned |
 | 9 | Production readiness: CI/CD, deployment, final documentation | Planned |
 
@@ -293,6 +293,11 @@ holiday re-plans the open tickets), and the SLA numbers are reported on the repo
 Changing a ticket's priority re-plans both deadlines from the ticket's creation time under the
 policy the new priority matches (`PATCH /tickets/:id/priority`), records the move in the activity
 feed, and keeps any breach already recorded: that is history, not current state.
+
+The audit log records who changed what for tickets, customers, members, roles and SLA policies,
+and the screen reads it behind `audit_logs.view`. The table is append-only by grant: the
+application role holds SELECT and INSERT and nothing else, so no code path can edit or delete an
+entry.
 
 What is not built yet, and is therefore not claimed: a dedicated worker process for the sweep (it
 runs inside the API process; the lock, the cursor and the run record are what make moving it to a

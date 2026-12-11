@@ -1,0 +1,60 @@
+{
+  "title": "سجل التدقيق",
+  "subtitle": "كل تغيير حسّاس في المؤسسة، مين عمله وامتى. السجل للإضافة بس: مفيش تعديل ولا حذف من التطبيق.",
+  "filters": {
+    "entityType": "نوع الكيان",
+    "action": "العملية",
+    "all": "الكل",
+    "clear": "إزالة الفلتر"
+  },
+  "columns": {
+    "time": "الوقت",
+    "actor": "المستخدم",
+    "action": "العملية",
+    "entity": "الكيان",
+    "change": "التغيير"
+  },
+  "system": "النظام",
+  "unknownActor": "مستخدم محذوف",
+  "loading": "جارٍ تحميل السجل…",
+  "empty": "مفيش سجل لسه",
+  "emptyBody": "أول تغيير على تذكرة أو عميل أو مستخدم هيظهر هنا.",
+  "count": "{{count}} صف",
+  "noChange": "بدون تفاصيل",
+  "entityTypes": {
+    "ticket": "تذكرة",
+    "customer": "عميل",
+    "membership": "عضو",
+    "role": "دور",
+    "sla_policy": "سياسة مستوى خدمة"
+  },
+  "actions": {
+    "ticket.status_changed": "غيّر حالة التذكرة",
+    "ticket.priority_changed": "غيّر أولوية التذكرة",
+    "ticket.assigned": "عيّن التذكرة",
+    "ticket.unassigned": "أزال إسناد التذكرة",
+    "customer.created": "أنشأ عميلًا",
+    "customer.updated": "عدّل عميلًا",
+    "customer.deactivated": "عطّل عميلًا",
+    "user.role_changed": "غيّر دور عضو",
+    "user.status_changed": "غيّر حالة عضو",
+    "role.created": "أنشأ دورًا",
+    "sla.policy_updated": "عدّل سياسة مستوى الخدمة"
+  },
+  "fields": {
+    "status": "الحالة",
+    "priority": "الأولوية",
+    "role": "الدور",
+    "assignedMembershipId": "الإسناد",
+    "assigned_membership_id": "الإسناد",
+    "fullName": "الاسم",
+    "email": "البريد",
+    "phone": "الهاتف",
+    "firstResponseMinutes": "هدف أول رد",
+    "resolutionMinutes": "هدف الحل",
+    "pauseOnPending": "الإيقاف عند الانتظار",
+    "isActive": "مفعّلة",
+    "name": "الاسم",
+    "permissionCount": "عدد الصلاحيات"
+  }
+}
