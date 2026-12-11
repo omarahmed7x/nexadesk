@@ -34,6 +34,24 @@ describe('ResendMailProvider', () => {
     expect(body).toMatchObject({ from: 'NexaDesk <onboarding@resend.dev>', to: ['someone@example.test'], reply_to: 'support@nexadesk.dev' });
   });
 
+  it('uses the sender the platform settings chose, over the environment', async () => {
+    let seen: RequestInit | null = null;
+    global.fetch = (async (_url: string, init: RequestInit) => {
+      seen = init;
+      return new Response(JSON.stringify({ id: 'resend-456' }), { status: 200 });
+    }) as typeof fetch;
+
+    const provider = new ResendMailProvider(
+      config({ RESEND_API_KEY: 're_test_key', MAIL_FROM: 'NexaDesk <onboarding@resend.dev>', MAIL_REPLY_TO: 'support@nexadesk.dev' })
+    );
+    await provider.send({ ...message, from: 'NexaDesk Support <no-reply@nexadesk.dev>', replyTo: null });
+
+    const body = JSON.parse((seen as unknown as RequestInit).body as string);
+    expect(body.from).toBe('NexaDesk Support <no-reply@nexadesk.dev>');
+    // A null replyTo on the message means the settings said so, and the env value is not used.
+    expect(body.reply_to).toBeUndefined();
+  });
+
   it('marks a rate limit as worth retrying', async () => {
     global.fetch = (async () => new Response(JSON.stringify({ message: 'Too many requests' }), { status: 429 })) as typeof fetch;
     const provider = new ResendMailProvider(config({ RESEND_API_KEY: 'k', MAIL_FROM: 'a@b.c' }));

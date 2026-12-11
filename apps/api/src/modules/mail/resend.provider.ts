@@ -24,12 +24,16 @@ export class ResendMailProvider implements MailProvider {
 
   async send(message: MailMessage): Promise<MailProviderResult> {
     const apiKey = this.config.get<string>('RESEND_API_KEY');
-    const from = this.config.get<string>('MAIL_FROM');
+    // The sender comes from the platform settings when they name one, so changing it is a setting
+    // change and not a redeploy. The environment stays the fallback.
+    const from = message.from ?? this.config.get<string>('MAIL_FROM');
     if (!apiKey || !from) {
       throw new MailSendError('Resend is not configured (RESEND_API_KEY or MAIL_FROM is missing)', false);
     }
 
-    const replyTo = this.config.get<string>('MAIL_REPLY_TO');
+    // `null` on the message means the settings said "no reply-to"; `undefined` means the settings
+    // did not say, so the environment decides.
+    const replyTo = message.replyTo === undefined ? this.config.get<string>('MAIL_REPLY_TO') : message.replyTo;
     let response: Response;
     try {
       response = await fetch(this.endpoint, {

@@ -23,6 +23,13 @@ export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  /**
+   * The sender the platform settings chose for this message, as `Name <address>`. Falls back to
+   * MAIL_FROM when the settings row does not name one (docs/13-email-delivery.md §5).
+   */
+  from?: string;
+  /** Falls back to MAIL_REPLY_TO. */
+  replyTo?: string | null;
 }
 
 /** What a provider gives back once it has accepted the message. */

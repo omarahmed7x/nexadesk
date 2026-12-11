@@ -37,8 +37,35 @@ export interface MailEnqueueResult {
 @Injectable()
 export class MailService {
   private readonly logger = new Logger('Mail');
+
+  private async senderIdentity(): Promise<{ from?: string; replyTo?: string | null }> {
+    if (this.senderCache && Date.now() - this.senderCache.at < 60_000) {
+      return { from: this.senderCache.from, replyTo: this.senderCache.replyTo };
+    }
+    try {
+      const row = await this.prisma.unscoped.platformSettings.findFirst({
+        where: { singleton: true },
+        select: { mailSettings: true }
+      });
+      const settings = (row?.mailSettings ?? {}) as { fromName?: string; fromEmail?: string; replyTo?: string | null };
+      if (!settings.fromEmail) return {};
+      const identity = {
+        from: settings.fromName ? `${settings.fromName} <${settings.fromEmail}>` : settings.fromEmail,
+        replyTo: settings.replyTo ?? null,
+        at: Date.now()
+      };
+      this.senderCache = identity;
+      return { from: identity.from, replyTo: identity.replyTo };
+    } catch {
+      // A settings read that fails must never stop a message: the environment values still work.
+      return {};
+    }
+  }
   private readonly provider: MailProvider;
   private readonly driver: string;
+
+  /** The platform's sender identity, read from the settings row at most once a minute. */
+  private senderCache: { from: string; replyTo: string | null; at: number } | null = null;
 
   constructor(
     config: ConfigService,
@@ -88,7 +115,10 @@ export class MailService {
 
   /** Used by the worker: the actual send, with no bookkeeping. */
   async deliver(job: MailJob): Promise<MailProviderResult> {
-    return this.provider.send({ to: job.to, subject: job.subject, text: job.text });
+    // The sender identity travels with the send, so a settings change takes effect on the next
+    // message instead of on the next deploy.
+    const identity = await this.senderIdentity();
+    return this.provider.send({ to: job.to, subject: job.subject, text: job.text, ...identity });
   }
 
   private async record(
