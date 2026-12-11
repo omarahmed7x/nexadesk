@@ -5,6 +5,21 @@ import { RealtimePublisher } from '../../gateways/realtime-publisher';
 import { evaluateSla } from './sla-state';
 import { isUniqueViolation } from './unique-violation';
 
+export interface SweepPassOptions {
+  now?: Date;
+  /** Stop before starting another organization once this epoch-ms time has passed. */
+  deadlineAt?: number;
+  /** Start after this organization, so a capped pass continues where the last one stopped. */
+  afterOrganizationId?: string | null;
+}
+
+export interface SweepPassState {
+  truncated: boolean;
+  resumedFrom: string | null;
+  nextCursor: string | null;
+  totalOrganizations: number;
+}
+
 export interface SweepResult {
   checked: number;
   breached: number;
@@ -106,12 +121,32 @@ export class SlaSweepService {
     return result;
   }
 
-  /** Every organization in turn. The job runs without a caller, so it opens a context per tenant. */
-  async sweepAll(now: Date = new Date()): Promise<{ organizations: number } & SweepResult> {
-    const organizations = await this.prisma.unscoped.organization.findMany({ select: { id: true }, take: 500 });
+  /**
+   * Every organization in turn. The job runs without a caller, so it opens a context per tenant.
+   *
+   * A pass can be given a deadline and a starting point: when the deadline passes it stops
+   * before starting another organization and hands back the cursor to resume from, so a cap
+   * that keeps tripping still walks the whole table over several passes instead of sweeping
+   * the first few organizations forever. The sweep is idempotent, so a resumed pass costs
+   * nothing but the reads.
+   */
+  async sweepAll(options: SweepPassOptions = {}): Promise<{ organizations: number } & SweepResult & SweepPassState> {
+    const now = options.now ?? new Date();
+    const all = await this.prisma.unscoped.organization.findMany({ select: { id: true }, orderBy: { id: 'asc' }, take: 500 });
+    const startAt = options.afterOrganizationId ? all.findIndex((row) => row.id === options.afterOrganizationId) + 1 : 0;
+    // Resuming from a cursor that no longer exists starts at the beginning rather than nowhere.
+    const ordered = startAt > 0 && startAt < all.length ? [...all.slice(startAt), ...all.slice(0, startAt)] : all;
     const total: SweepResult = { checked: 0, breached: 0, atRisk: 0, met: 0, paused: 0 };
+    let processed = 0;
+    let nextCursor: string | null = null;
 
-    for (const organization of organizations) {
+    for (const organization of ordered) {
+      if (options.deadlineAt !== undefined && processed > 0 && Date.now() >= options.deadlineAt) {
+        // Stop before starting another organization, and remember the last one finished.
+        nextCursor = ordered[processed - 1]?.id ?? null;
+        break;
+      }
+      processed += 1;
       // A job has no user, so the context carries the organization only; row-level security
       // still applies because the tenant transaction sets the organization variable.
       const tenant: TenantContext = {
@@ -134,6 +169,13 @@ export class SlaSweepService {
       }
     }
 
-    return { organizations: organizations.length, ...total };
+    return {
+      organizations: processed,
+      ...total,
+      truncated: nextCursor !== null,
+      resumedFrom: options.afterOrganizationId ?? null,
+      nextCursor,
+      totalOrganizations: all.length
+    };
   }
 }

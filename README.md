@@ -273,8 +273,14 @@ into a state (`ok`, `at_risk` inside the last hour, `breached`, `met`) and
 `sla-sweep.service.ts` records a breach once per type, moves the state and emits `sla:warning`
 and `ticket:updated` to the organization. `SlaSchedulerService` runs that sweep inside the API
 process every `SLA_SWEEP_INTERVAL_SECONDS` (default 60, minimum 5); it skips paused rows and never
-stacks a second pass on top of a slow one. The sweep is idempotent, so two instances running it
-write the same breach row once, and `POST /sla/sweep` runs the same pass on demand.
+stacks a second pass on top of a slow one. One instance sweeps at a time: the pass holds a Redis
+lock with a lease, a pass that cannot take it skips the tick, and the lock is released by
+compare-and-delete so a pass that overran its lease cannot free the next one's. A pass stops
+starting new organizations after `SLA_SWEEP_MAX_PASS_MS` (default 20000) and stores the
+organization it stopped at as a cursor, so the next pass resumes after it instead of restarting
+from the top; every pass records when it ran, how long it took, how many organizations and
+breaches it saw, whether it was truncated and the last failure. `GET /sla/sweep/status` reports
+that record, and `POST /sla/sweep` runs the same pass on demand.
 
 The deadline follows the ticket: the first public reply stops the first-response clock (and records
 a late one as a breach), `pending` pauses the clock when the policy's `pause_on_pending` is on and
@@ -285,8 +291,8 @@ Configurable business hours and holidays exist (`GET/PUT /sla/policies/:id/calen
 holiday re-plans the open tickets), and the SLA numbers are reported on the reports screen.
 
 What is not built yet, and is therefore not claimed: recomputing the deadlines when a ticket's
-priority changes, a dedicated worker process for the sweep (it runs inside the API process, one
-pass at a time, and two instances sweep concurrently without a distributed lock), CSAT, report
+priority changes, a dedicated worker process for the sweep (it runs inside the API process; the
+lock, the cursor and the run record are what make moving it to a worker safe later), CSAT, report
 exports, a real payment provider (payments are simulated and say so), tax rules per country (the
 rate is a constant), the 80% and 95% usage warnings (the screen shows the percentage but nothing
 notifies), and manual retry of a failed email from the interface.

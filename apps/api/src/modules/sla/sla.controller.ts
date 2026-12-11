@@ -7,6 +7,7 @@ import type { TenantContext } from '../../database/tenant-context';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { SlaService, type BusinessHoursView, type HolidayRow, type SlaBreachRow, type SlaPolicyRow } from './sla.service';
 import { SlaSweepService, type SweepResult } from './sla-sweep.service';
+import { SlaSchedulerService } from './sla-scheduler.service';
 
 const policyParamsSchema = z.object({ id: z.string().uuid() });
 const holidayParamsSchema = z.object({ id: z.string().uuid(), holidayId: z.string().uuid() });
@@ -45,8 +46,19 @@ const breachesQuerySchema = z.object({
 export class SlaController {
   constructor(
     private readonly sweep: SlaSweepService,
-    private readonly sla: SlaService
+    private readonly sla: SlaService,
+    private readonly scheduler: SlaSchedulerService
   ) {}
+
+  /**
+   * What the scheduled sweep has actually done: the last pass with its real numbers, whether a
+   * pass holds the lock right now, and where the next pass will resume from.
+   */
+  @Get('sweep/status')
+  @RequirePermissions('sla.view')
+  sweepStatus() {
+    return this.scheduler.status();
+  }
 
   /**
    * The same sweep the scheduled job runs, on demand. It exists so a test and an operator can

@@ -1,44 +1,114 @@
+import type { ConfigService } from '@nestjs/config';
 import { SlaSchedulerService } from './sla-scheduler.service';
-import type { SlaSweepService } from './sla-sweep.service';
+import type { SlaSweepService, SweepPassOptions } from './sla-sweep.service';
+import type { SweepCoordinator, SweepRunRecord } from './sweep-coordinator.service';
 
-function schedulerWith(result: { organizations: number; breached: number } = { organizations: 2, breached: 1 }) {
-  const calls: Date[] = [];
+function configFrom(env: Record<string, string | undefined>): ConfigService {
+  return { get: (key: string) => env[key] } as unknown as ConfigService;
+}
+
+interface Harness {
+  scheduler: SlaSchedulerService;
+  calls: SweepPassOptions[];
+  records: SweepRunRecord[];
+  cursors: Array<string | null>;
+  released: string[];
+}
+
+function harness(options: {
+  env?: Record<string, string | undefined>;
+  sweepResult?: Record<string, unknown>;
+  lock?: { token: string; degraded: boolean } | null;
+  cursor?: string | null;
+  fail?: Error;
+} = {}): Harness {
+  const calls: SweepPassOptions[] = [];
+  const records: SweepRunRecord[] = [];
+  const cursors: Array<string | null> = [];
+  const released: string[] = [];
   const sweep = {
-    sweepAll: async (now: Date) => {
-      calls.push(now);
-      return { organizations: result.organizations, checked: 5, breached: result.breached, atRisk: 0, met: 0, paused: 0 };
+    sweepAll: async (passOptions: SweepPassOptions = {}) => {
+      calls.push(passOptions);
+      if (options.fail) throw options.fail;
+      return {
+        organizations: 2,
+        checked: 5,
+        breached: 1,
+        atRisk: 0,
+        met: 0,
+        paused: 0,
+        truncated: false,
+        resumedFrom: passOptions.afterOrganizationId ?? null,
+        nextCursor: null,
+        totalOrganizations: 2,
+        ...(options.sweepResult ?? {})
+      };
     }
   } as unknown as SlaSweepService;
-  return { scheduler: new SlaSchedulerService(sweep), calls };
+  const coordinator = {
+    acquire: async () => (options.lock === undefined ? { token: 'lock-1', degraded: false } : options.lock),
+    release: async (token: string) => {
+      released.push(token);
+    },
+    record: async (record: SweepRunRecord) => {
+      records.push(record);
+    },
+    cursor: async () => options.cursor ?? null,
+    setCursor: async (id: string | null) => {
+      cursors.push(id);
+    },
+    status: async () => ({
+      lastRun: records.at(-1) ?? null,
+      cursor: options.cursor ?? null,
+      lockHeld: false,
+      lockTtlMs: null,
+      redisReachable: true
+    })
+  } as unknown as SweepCoordinator;
+  return { scheduler: new SlaSchedulerService(sweep, coordinator, configFrom(options.env ?? {})), calls, records, cursors, released };
 }
 
 describe('SlaSchedulerService', () => {
-  const originalInterval = process.env.SLA_SWEEP_INTERVAL_SECONDS;
-  const originalNodeEnv = process.env.NODE_ENV;
-
-  afterEach(() => {
-    if (originalInterval === undefined) delete process.env.SLA_SWEEP_INTERVAL_SECONDS;
-    else process.env.SLA_SWEEP_INTERVAL_SECONDS = originalInterval;
-    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = originalNodeEnv;
-  });
-
   it('defaults to a minute and ignores values that would sweep too often', () => {
-    delete process.env.SLA_SWEEP_INTERVAL_SECONDS;
-    expect(schedulerWith().scheduler.intervalSeconds).toBe(60);
-    process.env.SLA_SWEEP_INTERVAL_SECONDS = '1';
-    expect(schedulerWith().scheduler.intervalSeconds).toBe(60);
-    process.env.SLA_SWEEP_INTERVAL_SECONDS = 'not-a-number';
-    expect(schedulerWith().scheduler.intervalSeconds).toBe(60);
-    process.env.SLA_SWEEP_INTERVAL_SECONDS = '30';
-    expect(schedulerWith().scheduler.intervalSeconds).toBe(30);
+    expect(harness().scheduler.intervalSeconds).toBe(60);
+    expect(harness({ env: { SLA_SWEEP_INTERVAL_SECONDS: '1' } }).scheduler.intervalSeconds).toBe(60);
+    expect(harness({ env: { SLA_SWEEP_INTERVAL_SECONDS: 'not-a-number' } }).scheduler.intervalSeconds).toBe(60);
+    expect(harness({ env: { SLA_SWEEP_INTERVAL_SECONDS: '30' } }).scheduler.intervalSeconds).toBe(30);
   });
 
-  it('sweeps every organization once per tick and reports the new breaches', async () => {
-    const { scheduler, calls } = schedulerWith({ organizations: 3, breached: 2 });
+  it('caps a pass at 20s by default and refuses a cap too small to be useful', () => {
+    expect(harness().scheduler.maxPassMs).toBe(20_000);
+    expect(harness({ env: { SLA_SWEEP_MAX_PASS_MS: '200' } }).scheduler.maxPassMs).toBe(20_000);
+    expect(harness({ env: { SLA_SWEEP_MAX_PASS_MS: '5000' } }).scheduler.maxPassMs).toBe(5_000);
+    expect(harness({ env: { SLA_SWEEP_MAX_PASS_MS: '9999999' } }).scheduler.maxPassMs).toBe(300_000);
+  });
+
+  it('sweeps once, stores the run record and releases the lock', async () => {
+    const { scheduler, calls, records, released } = harness();
     const result = await scheduler.tick(new Date('2026-12-10T09:00:00.000Z'));
-    expect(result).toEqual({ ran: true, organizations: 3, breached: 2 });
+    expect(result.ran).toBe(true);
+    expect(result.breached).toBe(1);
     expect(calls).toHaveLength(1);
+    expect(records).toHaveLength(1);
+    expect(records[0]?.breached).toBe(1);
+    expect(records[0]?.failure).toBeNull();
+    expect(released).toEqual(['lock-1']);
+  });
+
+  it('gives the pass a deadline instead of letting it run unbounded', async () => {
+    const { scheduler, calls } = harness();
+    const before = Date.now();
+    await scheduler.tick();
+    const deadline = calls[0]?.deadlineAt ?? 0;
+    expect(deadline).toBeGreaterThanOrEqual(before + 20_000 - 50);
+    expect(deadline).toBeLessThanOrEqual(Date.now() + 20_000 + 50);
+  });
+
+  it('skips the tick when another instance holds the lock', async () => {
+    const { scheduler, calls, records } = harness({ lock: null });
+    expect(await scheduler.tick()).toEqual({ ran: false, reason: 'locked' });
+    expect(calls).toHaveLength(0);
+    expect(records).toHaveLength(0);
   });
 
   it('does not stack a second sweep on top of a slow one', async () => {
@@ -49,38 +119,64 @@ describe('SlaSchedulerService', () => {
     const sweep = {
       sweepAll: async () => {
         await gate;
-        return { organizations: 1, checked: 1, breached: 0, atRisk: 0, met: 0, paused: 0 };
+        return {
+          organizations: 1,
+          checked: 1,
+          breached: 0,
+          atRisk: 0,
+          met: 0,
+          paused: 0,
+          truncated: false,
+          resumedFrom: null,
+          nextCursor: null,
+          totalOrganizations: 1
+        };
       }
     } as unknown as SlaSweepService;
-    const scheduler = new SlaSchedulerService(sweep);
+    const coordinator = {
+      acquire: async () => ({ token: 'lock-1', degraded: false }),
+      release: async () => undefined,
+      record: async () => undefined,
+      cursor: async () => null,
+      setCursor: async () => undefined,
+      status: async () => ({ lastRun: null, cursor: null, lockHeld: true, lockTtlMs: 1, redisReachable: true })
+    } as unknown as SweepCoordinator;
+    const scheduler = new SlaSchedulerService(sweep, coordinator, configFrom({}));
 
     const first = scheduler.tick();
-    expect(await scheduler.tick()).toEqual({ ran: false });
+    expect(await scheduler.tick()).toEqual({ ran: false, reason: 'busy' });
     release(undefined);
     expect((await first).ran).toBe(true);
   });
 
-  it('keeps a failed sweep from killing the process or the next tick', async () => {
-    let attempts = 0;
-    const sweep = {
-      sweepAll: async () => {
-        attempts += 1;
-        if (attempts === 1) throw new Error('database is down');
-        return { organizations: 1, checked: 1, breached: 0, atRisk: 0, met: 0, paused: 0 };
-      }
-    } as unknown as SlaSweepService;
-    const scheduler = new SlaSchedulerService(sweep);
-
-    expect(await scheduler.tick()).toEqual({ ran: false });
-    expect((await scheduler.tick()).ran).toBe(true);
+  it('resumes after the stored cursor and keeps the new one', async () => {
+    const { scheduler, calls, cursors } = harness({ cursor: 'org-7', sweepResult: { truncated: true, nextCursor: 'org-9' } });
+    const result = await scheduler.tick();
+    expect(calls[0]?.afterOrganizationId).toBe('org-7');
+    expect(cursors).toEqual(['org-9']);
+    expect(result.truncated).toBe(true);
   });
 
-  it('starts no timer under test', () => {
-    process.env.NODE_ENV = 'test';
-    const { scheduler } = schedulerWith();
-    const spy = jest.spyOn(global, 'setInterval');
-    scheduler.onModuleInit();
-    expect(spy).not.toHaveBeenCalled();
-    spy.mockRestore();
+  it('clears the cursor when a pass reaches the end of the list', async () => {
+    const { scheduler, cursors } = harness({ cursor: 'org-7' });
+    await scheduler.tick();
+    expect(cursors).toEqual([null]);
+  });
+
+  it('records a failure, releases the lock and reports it', async () => {
+    const { scheduler, records, released } = harness({ fail: new Error('database is down') });
+    expect(await scheduler.tick()).toEqual({ ran: false, reason: 'failed' });
+    expect(records[0]?.failure).toBe('database is down');
+    expect(released).toEqual(['lock-1']);
+  });
+
+  it('reports the last run with the pass limits', async () => {
+    const { scheduler } = harness({ env: { SLA_SWEEP_INTERVAL_SECONDS: '30', SLA_SWEEP_MAX_PASS_MS: '5000' } });
+    await scheduler.tick();
+    const status = await scheduler.status();
+    expect(status.intervalSeconds).toBe(30);
+    expect(status.maxPassMs).toBe(5_000);
+    expect(status.lastRun?.organizations).toBe(2);
+    expect(status.redisReachable).toBe(true);
   });
 });

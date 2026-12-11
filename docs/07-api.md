@@ -220,6 +220,7 @@
 | GET | `/portal/tickets/:id` | `portal.tickets.view.own` | التذكرة + المحادثة العامة فقط ✅ منفذ |
 | POST | `/portal/tickets/:id/messages` | `portal.tickets.reply` | رد العميل ✅ منفذ |
 | POST | `/sla/sweep` | `tickets.update` | تشغيل المسح فورًا (نفس اللي الـWorker هيعمله) ✅ منفذ |
+| GET | `/sla/sweep/status` | `sla.view` | آخر دورة مسح بأرقامها + القفل + مكان الاستكمال ✅ منفذ |
 | GET | `/knowledge/articles` | `knowledge.view` | المقالات |
 | POST | `/knowledge/articles` | `knowledge.create` | إنشاء |
 | GET | `/knowledge/articles/:id` | `knowledge.view` | تفاصيل + ترجمات |
@@ -369,7 +370,7 @@ Headers: X-Signature: t=<ts>,v1=<hmac_sha256(ts + "." + rawBody, secret)>
 
 **منفذ (١٠ ديسمبر ٢٠٢٦):** `ticket:updated` و`sla:warning` بقوا بينبعتوا من محرّك SLA
 (`apps/api/src/modules/sla/sla-sweep.service.ts`) لغرفة المؤسسة لما حالة الاستحقاق تتغير.
-المحرّك نفسه بيشتغل من `POST /sla/sweep` دلوقتي؛ الـWorker الدوري لسه مش متوصل.
+المحرّك بيشتغل من الـscheduler الدوري جوه الـAPI (قفل Redis + سقف زمني + كورسور + سجل آخر تشغيل)، و`POST /sla/sweep` بيشغّل نفس الدورة على الطلب. الـworker المستقل لسه مش متوصل.
 
 **جلسة البوابة (١٠ ديسمبر ٢٠٢٦):** التوكن بقى بيحمل `scope` (`team` أو `portal`) و`customer` للعميل.
 `JwtAuthGuard` بيرفض الاتجاهين: جلسة عميل على مسار فريق بـ`PORTAL_SESSION_ON_TEAM_ROUTE`، وجلسة

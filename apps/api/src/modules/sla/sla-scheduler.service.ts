@@ -1,17 +1,43 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SlaSweepService } from './sla-sweep.service';
+import { SweepCoordinator, type SweepStatus } from './sweep-coordinator.service';
 
 const DEFAULT_INTERVAL_SECONDS = 60;
 /** Below this the sweep would run more often than a deadline can meaningfully change. */
 const MIN_INTERVAL_SECONDS = 5;
+const DEFAULT_MAX_PASS_MS = 20_000;
+const MIN_MAX_PASS_MS = 1_000;
+const MAX_MAX_PASS_MS = 300_000;
+/** A pass may overrun its cap by this much before its lock can be taken by another instance. */
+const LOCK_HEADROOM_MS = 15_000;
+
+export interface TickResult {
+  ran: boolean;
+  reason?: 'busy' | 'locked' | 'failed';
+  organizations?: number;
+  breached?: number;
+  truncated?: boolean;
+  durationMs?: number;
+}
 
 /**
- * Runs the sweep on its own, inside the API process.
+ * Runs the SLA sweep on its own, inside the API process (docs/06 §2.6).
  *
- * A dedicated worker process would be the right home for this once there is more than one job;
- * until then one interval per API instance is enough because the sweep is idempotent: two
- * instances sweeping the same organization write the same breach row once, thanks to
- * unique(ticket_id, breach_type).
+ * What makes this a scheduled job rather than a timer:
+ * - **One sweep at a time across instances.** The pass holds a Redis lock with a lease; a second
+ *   instance that cannot take it skips the tick and says so.
+ * - **A per-pass time cap.** The pass stops starting new organizations once the cap is spent, so
+ *   a slow database cannot hold the lock forever or stretch one tick across several intervals.
+ * - **Resume, not restart.** The organization it stopped at is stored as a cursor and the next
+ *   pass starts after it, wrapping around, so every organization is reached even when the cap
+ *   keeps tripping.
+ * - **A last-run record.** When the pass finished, how long it took, how many organizations and
+ *   breaches it saw, whether it was truncated, and the last failure. `GET /sla/sweep/status`
+ *   reads it, so "is the scheduler working?" is a question with a real answer.
+ *
+ * A dedicated worker process is still the right home for this once there is more than one job;
+ * the lock and the record are what make the move safe when it happens.
  */
 @Injectable()
 export class SlaSchedulerService implements OnModuleInit, OnModuleDestroy {
@@ -19,21 +45,39 @@ export class SlaSchedulerService implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private running = false;
 
-  constructor(private readonly sweep: SlaSweepService) {}
+  constructor(
+    private readonly sweep: SlaSweepService,
+    private readonly coordinator: SweepCoordinator,
+    private readonly config: ConfigService
+  ) {}
 
   get intervalSeconds(): number {
-    const raw = Number(process.env.SLA_SWEEP_INTERVAL_SECONDS ?? DEFAULT_INTERVAL_SECONDS);
+    const raw = Number(this.config.get<string>('SLA_SWEEP_INTERVAL_SECONDS') ?? DEFAULT_INTERVAL_SECONDS);
     if (!Number.isFinite(raw) || raw < MIN_INTERVAL_SECONDS) return DEFAULT_INTERVAL_SECONDS;
     return Math.floor(raw);
+  }
+
+  /** How long one pass may spend before it stops and hands the rest to the next pass. */
+  get maxPassMs(): number {
+    const raw = Number(this.config.get<string>('SLA_SWEEP_MAX_PASS_MS') ?? DEFAULT_MAX_PASS_MS);
+    if (!Number.isFinite(raw) || raw < MIN_MAX_PASS_MS) return DEFAULT_MAX_PASS_MS;
+    return Math.min(Math.floor(raw), MAX_MAX_PASS_MS);
   }
 
   onModuleInit(): void {
     // Tests call the sweep directly, so no timer runs under test.
     if (process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => void this.tick(), this.intervalSeconds * 1000);
-    // A timer must never be the reason the process stays alive on shutdown.
-    this.timer.unref?.();
-    this.logger.log(`SLA sweep every ${this.intervalSeconds}s`);
+    // The first pass is jittered so instances started together do not all reach for the lock
+    // in the same instant.
+    const firstDelayMs = Math.floor(Math.random() * this.intervalSeconds * 1000);
+    const start = setTimeout(() => {
+      void this.tick();
+      this.timer = setInterval(() => void this.tick(), this.intervalSeconds * 1000);
+      // A timer must never be the reason the process stays alive on shutdown.
+      this.timer.unref?.();
+    }, firstDelayMs);
+    start.unref?.();
+    this.logger.log(`SLA sweep every ${this.intervalSeconds}s, at most ${this.maxPassMs}ms per pass`);
   }
 
   onModuleDestroy(): void {
@@ -42,22 +86,77 @@ export class SlaSchedulerService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** One pass. Never overlapping: a slow database must not stack sweeps on top of each other. */
-  async tick(now: Date = new Date()): Promise<{ ran: boolean; organizations?: number; breached?: number }> {
-    if (this.running) return { ran: false };
+  async tick(now: Date = new Date()): Promise<TickResult> {
+    if (this.running) return { ran: false, reason: 'busy' };
     this.running = true;
+    const startedAt = new Date();
+    const lease = await this.coordinator.acquire(this.maxPassMs + LOCK_HEADROOM_MS);
+    if (!lease) {
+      this.running = false;
+      return { ran: false, reason: 'locked' };
+    }
+
     try {
-      const result = await this.sweep.sweepAll(now);
-      if (result.breached > 0) {
+      const cursor = await this.coordinator.cursor();
+      const result = await this.sweep.sweepAll({
+        now,
+        deadlineAt: startedAt.getTime() + this.maxPassMs,
+        afterOrganizationId: cursor
+      });
+      await this.coordinator.setCursor(result.nextCursor);
+      const finishedAt = new Date();
+      await this.coordinator.record({
+        startedAt: startedAt.toISOString(),
+        finishedAt: finishedAt.toISOString(),
+        durationMs: finishedAt.getTime() - startedAt.getTime(),
+        organizations: result.organizations,
+        checked: result.checked,
+        breached: result.breached,
+        truncated: result.truncated,
+        resumedFrom: result.resumedFrom,
+        nextCursor: result.nextCursor,
+        failure: null
+      });
+
+      if (result.truncated) {
         this.logger.warn(
-          `SLA sweep recorded ${result.breached} new breach(es) across ${result.organizations} organization(s)`
+          `SLA sweep stopped at its ${this.maxPassMs}ms cap after ${result.organizations} of ${result.totalOrganizations} organization(s); the next pass resumes after ${result.nextCursor}`
         );
       }
-      return { ran: true, organizations: result.organizations, breached: result.breached };
+      if (result.breached > 0) {
+        this.logger.warn(`SLA sweep recorded ${result.breached} new breach(es) across ${result.organizations} organization(s)`);
+      }
+      return {
+        ran: true,
+        organizations: result.organizations,
+        breached: result.breached,
+        truncated: result.truncated,
+        durationMs: finishedAt.getTime() - startedAt.getTime()
+      };
     } catch (caught) {
+      const finishedAt = new Date();
       this.logger.error(`SLA sweep failed: ${(caught as Error).message}`);
-      return { ran: false };
+      await this.coordinator.record({
+        startedAt: startedAt.toISOString(),
+        finishedAt: finishedAt.toISOString(),
+        durationMs: finishedAt.getTime() - startedAt.getTime(),
+        organizations: 0,
+        checked: 0,
+        breached: 0,
+        truncated: false,
+        resumedFrom: null,
+        nextCursor: await this.coordinator.cursor(),
+        failure: (caught as Error).message
+      });
+      return { ran: false, reason: 'failed' };
     } finally {
+      await this.coordinator.release(lease.token);
       this.running = false;
     }
+  }
+
+  /** What the scheduler has actually done, for the status endpoint and for an operator. */
+  async status(): Promise<SweepStatus & { intervalSeconds: number; maxPassMs: number }> {
+    return { ...(await this.coordinator.status()), intervalSeconds: this.intervalSeconds, maxPassMs: this.maxPassMs };
   }
 }
