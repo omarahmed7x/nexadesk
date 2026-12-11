@@ -1,791 +1,809 @@
-# 01 — جرد المتطلبات الكامل
+# 01 — The complete requirements inventory
 
-**المصدر:** كل أجزاء المواصفات (PART 1 → PART 37).
-**الغرض:** كل جملة في المواصفات لها صف هنا. لو متطلب مش في الجدول ده، يبقى مش موجود في المشروع.
-
----
-
-## إزاي تقرا الجداول
-
-| العمود | معناه |
-|--------|-------|
-| **الكود** | معرّف ثابت بيتنقل للكود والاختبارات وتقارير المراحل. مش بيتغير. |
-| **المتطلب** | نص المتطلب مختصر بدون فقدان المعنى. |
-| **المصدر** | رقم الجزء في المواصفات. `P12` = PART 12. |
-| **النوع** | وظيفة / قاعدة / غير وظيفي / قرار. |
-| **الأولوية** | أساسي (المنتج مش شغال من غيره) / مهم (قبل الإطلاق) / لاحق. |
-| **المرحلة** | رقم Phase في `10-roadmap.md` اللي بيتنفذ فيه. |
-
-**ملاحظة عن العمود الأخير:** أي صف نوعه `قرار` معناه إن المواصفات ساكتة أو متعارضة، والقرار مرفوع في `11-decisions-needed.md`. المتطلب نفسه ثابت، اللي متغير هو الطريقة.
+**Source:** every part of the specification (PART 1 to PART 37).
+**Purpose:** every sentence in the specification has a row here. If a requirement is not in this table,
+it is not in the project.
 
 ---
 
-## 0. قواعد العملية والالتزام (PART 1، PART 37)
+## How to read the tables
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| PROC-01 | اقرأ المواصفات كاملة قبل البدء | P1 | غير وظيفي | أساسي | 0 |
-| PROC-02 | ممنوع تجاهل أي متطلب أو اختصار أي وحدة | P1 | غير وظيفي | أساسي | كل المراحل |
-| PROC-03 | ممنوع بيانات وهمية بدل Backend حقيقي | P1، P36.26 | غير وظيفي | أساسي | كل المراحل |
-| PROC-04 | ممنوع أزرار غير فعّالة | P1، P36.3 | غير وظيفي | أساسي | كل المراحل |
-| PROC-05 | ممنوع صفحات فاضية | P1 | غير وظيفي | أساسي | كل المراحل |
-| PROC-06 | ممنوع بيانات ثابتة في الـDashboard بدل قاعدة البيانات | P1، P17 | غير وظيفي | أساسي | 6 |
-| PROC-07 | ممنوع تكرار منطق الأعمال في أكثر من مكان | P1، P26 | غير وظيفي | أساسي | كل المراحل |
-| PROC-08 | ممنوع Business Logic داخل React Components | P1 | غير وظيفي | أساسي | كل المراحل |
-| PROC-09 | ممنوع الاعتماد على الـFrontend لحماية الصلاحيات | P1، P9 | قاعدة | أساسي | 2 |
-| PROC-10 | ممنوع الوصول لبيانات شركة تانية بأي طريقة | P1، P8 | قاعدة | أساسي | 2 |
-| PROC-11 | أي حل مؤقت لازم يتوثق، وممنوع حلول مؤقتة غير موثقة | P1، P37 | غير وظيفي | أساسي | كل المراحل |
-| PROC-12 | ممنوع Secrets داخل الكود | P1، P28، P36.25 | غير وظيفي | أساسي | 1 |
-| PROC-13 | الميزة ما تتعدش مكتملة غير بعد تنفيذها واختبارها فعليًا | P1، P30، P36 | غير وظيفي | أساسي | كل المراحل |
-| PROC-14 | عند تعارض متطلبين: وثّق التعارض واختار الأكثر أمانًا وقابلية للصيانة | P1 | قاعدة | أساسي | كل المراحل |
-| PROC-15 | ممنوع ادعاء تنفيذ أو اختبار ميزة لم تتنفذ | P1، P37 | غير وظيفي | أساسي | كل المراحل |
-| PROC-16 | قبل كل مرحلة: اقرأ متطلباتها، راجع الملفات، افهم المعمارية، حدد الملفات المتأثرة | P37 | غير وظيفي | أساسي | كل المراحل |
-| PROC-17 | بعد كل مرحلة: تقرير فيه المنفذ، الملفات المنشأة والمعدلة، تغييرات قاعدة البيانات، الـAPIs، الاختبارات ونتائجها، المشاكل المعروفة، المتبقي | P37 | غير وظيفي | أساسي | كل المراحل |
-| PROC-18 | ممنوع تجاوز المراحل | P37 | غير وظيفي | أساسي | كل المراحل |
-| PROC-19 | ممنوع Fake Authentication | P37 | قاعدة | أساسي | 2 |
-| PROC-20 | ممنوع تجاهل أخطاء TypeScript أو إخفاؤها بـ`any` بدون سبب موثق | P37 | غير وظيفي | أساسي | كل المراحل |
-| PROC-21 | ممنوع `console.log` بدل Logging مناسب في الإنتاج | P37 | غير وظيفي | أساسي | 1 |
-| PROC-22 | ممنوع حذف بيانات موجودة بدون Migration آمنة | P37 | قاعدة | أساسي | كل المراحل |
-| PROC-23 | نجاح الـBuild مش دليل على اكتمال الميزة | P37 | غير وظيفي | أساسي | كل المراحل |
-| PROC-24 | لو متطلب مستحيل بسبب خدمة خارجية: Integration Interface واضح + توثيق ما يلزم لتفعيله، وممنوع الادعاء إنه شغال | P37 | غير وظيفي | أساسي | حسب الوحدة |
-| PROC-25 | ممنوع إنشاء صفحات متكررة بتصميمات مختلفة | P37 | غير وظيفي | أساسي | 1، 9 |
-| PROC-26 | ممنوع تغيير تصميم مكتمل بدون ضرورة | P37 | غير وظيفي | مهم | كل المراحل |
-| PROC-27 | ممنوع تجاوز أي مرحلة أو البدء في كود التطبيق قبل اعتماد التصميم | P37 | غير وظيفي | أساسي | 0 |
+| Column | Meaning |
+|--------|---------|
+| **Code** | a stable identifier that travels into the code, the tests and the phase reports. It does not change. |
+| **Requirement** | the requirement text, shortened without losing meaning. |
+| **Source** | the part number in the specification. `P12` means PART 12. |
+| **Type** | function / rule / non-functional / decision. |
+| **Priority** | essential (the product does not work without it) / important (before launch) / later. |
+| **Phase** | the phase number in `10-roadmap.md` where it is built. |
+
+**A note on the last column:** a row typed `decision` means the specification is silent or contradicts
+itself, and the decision is raised in `11-decisions-needed.md`. The requirement itself is fixed; what
+varies is the way it is done.
 
 ---
 
-## 1. المنتج والمستخدمون (PART 2)
+## 0. Process and commitment rules (PART 1, PART 37)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| PRD-01 | منصة SaaS متعددة الشركات لإدارة خدمة العملاء من مكان واحد | P2 | وظيفة | أساسي | 2 |
-| PRD-02 | كل شركة لها مساحة عمل مستقلة بإعداداتها وموظفيها وعملائها | P2 | وظيفة | أساسي | 2 |
-| PRD-03 | ثلاثة مستويات: Platform Administration، Organization Workspace، Customer Portal | P2 | وظيفة | أساسي | 2، 3 |
-| PRD-04 | دعم عدد كبير من الشركات مع عزل منطقي وأمني كامل | P2، P8 | قاعدة | أساسي | 2 |
-| PRD-05 | ستة أدوار افتراضية: Super Admin، Owner، Admin، Manager، Support Agent، Customer | P2 | وظيفة | أساسي | 2 |
-| PRD-06 | دعم Custom Roles بجانب الأدوار الافتراضية | P2، P9 | وظيفة | مهم | 2 |
-| PRD-07 | المنتج قابل للتشغيل والاستخدام الحقيقي مش Prototype | P1، P2 | غير وظيفي | أساسي | كل المراحل |
-
----
-
-## 2. حزمة التقنيات (PART 3)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| STK-01 | Frontend: React + TypeScript + Vite | P3 | غير وظيفي | أساسي | 1 |
-| STK-02 | React Router، Tailwind CSS، shadcn/ui | P3 | غير وظيفي | أساسي | 1 |
-| STK-03 | TanStack Query للبيانات، Zustand للحالة، React Hook Form + Zod للفورم | P3 | غير وظيفي | أساسي | 1 |
-| STK-04 | i18next + react-i18next، Recharts، Lucide، Socket.IO Client، date-fns | P3 | غير وظيفي | أساسي | 1 |
-| STK-05 | Backend: Node.js + NestJS + TypeScript + REST API | P3 | غير وظيفي | أساسي | 1 |
-| STK-06 | Prisma ORM + PostgreSQL | P3 | غير وظيفي | أساسي | 1 |
-| STK-07 | Redis + BullMQ للمهام الخلفية والكاش | P3 | غير وظيفي | أساسي | 1 |
-| STK-08 | Socket.IO للاتصال الفوري | P3 | غير وظيفي | أساسي | 4 |
-| STK-09 | JWT + Argon2id + Swagger/OpenAPI | P3 | غير وظيفي | أساسي | 1، 2 |
-| STK-10 | اختبارات: Jest، Supertest، React Testing Library، Playwright | P3 | غير وظيفي | أساسي | 8 |
-| STK-11 | بنية تحتية: Docker، Docker Compose، GitHub Actions، S3-Compatible Storage، Nginx عند الحاجة | P3، P32 | غير وظيفي | أساسي | 1، 9 |
-| STK-12 | إصدارات مستقرة متوافقة وقت بدء التنفيذ، ومسجلة في ملفات المشروع | P3 | غير وظيفي | مهم | 1 |
-
----
-
-## 3. تعدد اللغات و RTL (PART 4)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| I18N-01 | لغتان: العربية `ar` والإنجليزية `en`، والافتراضي العربية | P4.1 | وظيفة | أساسي | 1 |
-| I18N-02 | المستخدم يغيّر اللغة من داخل التطبيق بدون تسجيل خروج | P4.1 | وظيفة | أساسي | 1 |
-| I18N-03 | تغيير اللغة بدون إعادة تحميل الصفحة بالكامل | P4.1 | وظيفة | أساسي | 1 |
-| I18N-04 | اختيار اللغة يفضل محفوظ بعد الخروج وإعادة فتح التطبيق | P4.1 | وظيفة | أساسي | 1 |
-| I18N-05 | ملفات ترجمة منظمة: ١٤ ملف لكل لغة (common, auth, dashboard, tickets, customers, users, departments, conversations, knowledge-base, notifications, reports, billing, settings, validation) | P4.2 | غير وظيفي | أساسي | 1 |
-| I18N-06 | ممنوع نصوص قابلة للترجمة مكتوبة داخل المكونات — كله Translation Keys | P4.2 | قاعدة | أساسي | كل المراحل |
-| I18N-07 | العربية: `dir="rtl"`، Sidebar يمين، القوائم والمحاذاة والأيقونات بالاتجاه الصحيح | P4.3 | وظيفة | أساسي | 1 |
-| I18N-08 | الإنجليزية: `dir="ltr"`، Sidebar شمال، كل المكونات تتكيف | P4.3 | وظيفة | أساسي | 1 |
-| I18N-09 | الجداول والنوافذ المنبثقة وحقول الإدخال تدعم الاتجاهين | P4.3 | وظيفة | أساسي | 1 |
-| I18N-10 | استخدام CSS Logical Properties بدل `left/right` | P4.3 | غير وظيفي | أساسي | 1 |
-| I18N-11 | عدم عكس الأيقونات الدلالية الثابتة (بحث، حذف، إعدادات) | P4.3 | قاعدة | مهم | 1 |
-| I18N-12 | حقول لها اتجاه محتوى ثابت: Email، Phone، URL، IDs، Serial Numbers، Technical Codes | P4.3 | وظيفة | مهم | 1 |
-| I18N-13 | خطوط: Alexandria أو IBM Plex Sans Arabic للعربية، Inter للإنجليزية، بتحميل محسّن وFallback | P4.4 | غير وظيفي | مهم | 1 |
-| I18N-14 | تنسيق الأرقام والعملات والتواريخ والوقت والنسب بـIntl API | P4.5 | وظيفة | أساسي | 1 |
-| I18N-15 | كل مستخدم له منطقته الزمنية، والتواريخ تُخزن UTC وتُعرض حسب إعداداته | P4.5 | قاعدة | أساسي | 1، 2 |
-| I18N-16 | ممنوع تخزين تاريخ بصيغة نصية مترجمة | P4.5 | قاعدة | أساسي | كل المراحل |
-| I18N-17 | اختبار قبول RTL/LTR على كل الصفحات في ٤ حالات: عربي فاتح، عربي غامق، إنجليزي فاتح، إنجليزي غامق | P4.6 | غير وظيفي | أساسي | 8 |
-| I18N-18 | دعم العربية ما يُعتبرش مكتمل بترجمة الكلمات فقط بدون ضبط الاتجاه والتصميم | P4.6 | قاعدة | أساسي | 8 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| PROC-01 | read the specification in full before starting | P1 | non-functional | essential | 0 |
+| PROC-02 | ignoring a requirement or shortening a module is forbidden | P1 | non-functional | essential | all phases |
+| PROC-03 | fake data instead of a real backend is forbidden | P1, P36.26 | non-functional | essential | all phases |
+| PROC-04 | buttons that do nothing are forbidden | P1, P36.3 | non-functional | essential | all phases |
+| PROC-05 | empty pages are forbidden | P1 | non-functional | essential | all phases |
+| PROC-06 | hardcoded data on the dashboard instead of the database is forbidden | P1, P17 | non-functional | essential | 6 |
+| PROC-07 | duplicating business logic in more than one place is forbidden | P1, P26 | non-functional | essential | all phases |
+| PROC-08 | business logic inside React components is forbidden | P1 | non-functional | essential | all phases |
+| PROC-09 | relying on the frontend to protect permissions is forbidden | P1, P9 | rule | essential | 2 |
+| PROC-10 | reaching another company's data by any means is forbidden | P1, P8 | rule | essential | 2 |
+| PROC-11 | any temporary solution must be documented, and undocumented temporary solutions are forbidden | P1, P37 | non-functional | essential | all phases |
+| PROC-12 | secrets in the code are forbidden | P1, P28, P36.25 | non-functional | essential | 1 |
+| PROC-13 | a feature is not complete until it is actually built and tested | P1, P30, P36 | non-functional | essential | all phases |
+| PROC-14 | when two requirements conflict: document the conflict and choose the safer, more maintainable option | P1 | rule | essential | all phases |
+| PROC-15 | claiming a feature was built or tested when it was not is forbidden | P1, P37 | non-functional | essential | all phases |
+| PROC-16 | before each phase: read its requirements, review the files, understand the architecture, identify the affected files | P37 | non-functional | essential | all phases |
+| PROC-17 | after each phase: a report with what was built, the files created and changed, the database changes, the APIs, the tests and their results, the known issues, and what remains | P37 | non-functional | essential | all phases |
+| PROC-18 | skipping phases is forbidden | P37 | non-functional | essential | all phases |
+| PROC-19 | fake authentication is forbidden | P37 | rule | essential | 2 |
+| PROC-20 | ignoring TypeScript errors, or hiding them with `any` without a documented reason, is forbidden | P37 | non-functional | essential | all phases |
+| PROC-21 | `console.log` instead of proper logging in production is forbidden | P37 | non-functional | essential | 1 |
+| PROC-22 | deleting existing data without a safe migration is forbidden | P37 | rule | essential | all phases |
+| PROC-23 | a successful build is not proof that a feature is complete | P37 | non-functional | essential | all phases |
+| PROC-24 | when a requirement is impossible because of an external service: a clear integration interface plus documentation of what enabling it needs, and claiming it works is forbidden | P37 | non-functional | essential | per module |
+| PROC-25 | creating duplicate pages with different designs is forbidden | P37 | non-functional | essential | 1, 9 |
+| PROC-26 | changing a finished design without need is forbidden | P37 | non-functional | important | all phases |
+| PROC-27 | skipping a phase, or starting application code before the design is approved, is forbidden | P37 | non-functional | essential | 0 |
 
 ---
 
-## 4. نظام التصميم والهوية (PART 5)
+## 1. The product and its users (PART 2)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| UI-01 | تصميم Modern، Premium، Minimalist، Enterprise، متسق، متاح، متجاوب | P5 | غير وظيفي | أساسي | 1 |
-| UI-02 | ممنوع Admin Template تقليدي أو تصميم مزدحم | P5 | غير وظيفي | أساسي | 1 |
-| UI-03 | هوية بصرية: Indigo/Blue أساسي، خلفية محايدة، سطوح أبيض/سليت، نص داكن، نجاح أخضر، تحذير عنبري، خطر أحمر | P5.1 | وظيفة | مهم | 1 |
-| UI-04 | كل الألوان CSS Variables وDesign Tokens | P5.1 | غير وظيفي | أساسي | 1 |
-| UI-05 | Sidebar قابل للطي | P5.2 | وظيفة | أساسي | 1 |
-| UI-06 | Top Navigation Bar + Breadcrumbs | P5.2 | وظيفة | أساسي | 1 |
-| UI-07 | Global Search في الشريط العلوي | P5.2، P24 | وظيفة | مهم | 9 |
-| UI-08 | Organization Switcher | P5.2 | وظيفة | مهم | 2 |
-| UI-09 | Notification Center + عدّاد غير المقروء | P5.2، P16 | وظيفة | أساسي | 4 |
-| UI-10 | User Profile Menu | P5.2 | وظيفة | أساسي | 1 |
-| UI-11 | Theme Switcher (فاتح/غامق/النظام) | P5.2، P5.4 | وظيفة | أساسي | 1 |
-| UI-12 | Language Switcher | P5.2 | وظيفة | أساسي | 1 |
-| UI-13 | ٣٤ مكون مشترك: Button، Input، Textarea، Select، MultiSelect، DatePicker، DateRangePicker، Checkbox، Radio، Switch، Tooltip، Dropdown، Popover، Dialog، Drawer، Tabs، Accordion، DataTable، Pagination، Badge، Avatar، AvatarGroup، Card، StatCard، ChartCard، EmptyState، LoadingSkeleton، ErrorState، Toast، ConfirmationDialog، FileUploader، SearchInput، RichTextEditor | P5.3 | وظيفة | أساسي | 1 |
-| UI-14 | توحيد أحجام الأزرار والحواف والمسافات والارتفاعات | P5.3 | غير وظيفي | أساسي | 1 |
-| UI-15 | الوضعان الفاتح والغامق لكل المكونات والرسوم والجداول والنوافذ | P5.4 | وظيفة | أساسي | 1 |
-| UI-16 | دعم 360، 390، 768، 1024، 1440، 1920 بكسل | P5.5 | وظيفة | أساسي | 1 |
-| UI-17 | ممنوع Horizontal Overflow غير مقصود | P5.5 | غير وظيفي | أساسي | 8 |
-| UI-18 | تجربة موبايل مصممة مش تصغير لواجهة ديسكتوب | P5.5 | غير وظيفي | أساسي | 1 |
-| UI-19 | حركات بسيطة: Dropdown، Modal، Sidebar، Hover، Skeleton، Toast — بدون مبالغة | P5.6 | وظيفة | مهم | 1 |
-| UI-20 | دعم `prefers-reduced-motion` | P5.6 | غير وظيفي | مهم | 1 |
-| UI-21 | استهداف WCAG 2.2 AA: تنقل كيبورد، مؤشرات تركيز، Screen Readers، تباين، HTML دلالي، فورم متاحة، ARIA | P5.7 | غير وظيفي | مهم | 8 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| PRD-01 | a multi-tenant SaaS platform for managing customer service from one place | P2 | function | essential | 2 |
+| PRD-02 | each company has an independent workspace with its settings, staff and customers | P2 | function | essential | 2 |
+| PRD-03 | three levels: platform administration, organization workspace, customer portal | P2 | function | essential | 2, 3 |
+| PRD-04 | support many companies with complete logical and security isolation | P2, P8 | rule | essential | 2 |
+| PRD-05 | six default roles: Super Admin, Owner, Admin, Manager, Support Agent, Customer | P2 | function | essential | 2 |
+| PRD-06 | custom roles alongside the default roles | P2, P9 | function | important | 2 |
+| PRD-07 | the product is usable for real work, not a prototype | P1, P2 | non-functional | essential | all phases |
 
 ---
 
-## 5. الصفحات العامة (PART 6)
+## 2. The technology stack (PART 3)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| PUB-01 | Landing Page بأقسام: Header، Logo، Navigation، Hero، Product Overview، Features، Benefits، How It Works، Pricing، FAQ، Testimonials، CTA، Footer | P6.1 | وظيفة | مهم | 7 |
-| PUB-02 | Landing تدعم العربية والإنجليزية | P6.1 | وظيفة | مهم | 7 |
-| PUB-03 | صفحة Pricing بالخطط والأسعار والمميزات وحدود كل خطة | P6.1 | وظيفة | مهم | 7 |
-| PUB-04 | صفحة About | P6.1 | وظيفة | لاحق | 9 |
-| PUB-05 | صفحة Contact بنموذج تواصل مع الإدارة | P6.1 | وظيفة | لاحق | 9 |
-| PUB-06 | صفحة Terms of Service | P6.1 | وظيفة | مهم | 9 |
-| PUB-07 | صفحة Privacy Policy | P6.1 | وظيفة | مهم | 9 |
-| PUB-08 | صفحة 404 احترافية | P6.1 | وظيفة | مهم | 1 |
-
----
-
-## 6. المصادقة والجلسات (PART 7، PART 28)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| AUTH-01 | سبع صفحات: Login، Register، Forgot Password، Reset Password، Email Verification، Account Locked، Session Expired | P7 | وظيفة | أساسي | 2 |
-| AUTH-02 | التسجيل بياخد: الاسم، البريد، كلمة المرور، تأكيدها، اسم الشركة، الموافقة على الشروط | P7 | وظيفة | أساسي | 2 |
-| AUTH-03 | تسجيل ناجح = ٩ خطوات: تحقق، منع تكرار البريد، إنشاء Organization، إنشاء User، إنشاء Membership، تعيين Owner Role، إعدادات الشركة الافتراضية، اشتراك تجريبي لو مسموح، إرسال رسالة تحقق | P7 | قاعدة | أساسي | 2 |
-| AUTH-04 | الـ٩ خطوات في Transaction واحدة — أي فشل يرجّع كل حاجة | P7، P8 | قاعدة | أساسي | 2 |
-| AUTH-05 | الدخول بـEmail + Password + Remember Me | P7 | وظيفة | أساسي | 2 |
-| AUTH-06 | Rate Limiting على الدخول | P7، P28 | قاعدة | أساسي | 2 |
-| AUTH-07 | Lockout Policy بعد محاولات فاشلة متكررة + صفحة Account Locked | P7 | قاعدة | أساسي | 2 |
-| AUTH-08 | Refresh Token Rotation | P7، P28 | قاعدة | أساسي | 2 |
-| AUTH-09 | تخزين آمن للجلسات وإمكانية إلغائها | P7، P22 | قاعدة | أساسي | 2 |
-| AUTH-10 | ممنوع تخزين Access Tokens الحساسة في LocalStorage | P7 | قاعدة | أساسي | 2 |
-| AUTH-11 | Cookies آمنة HttpOnly + حماية CSRF مناسبة | P7، P28 | قاعدة | أساسي | 2 |
-| AUTH-12 | Argon2id لتخزين كلمات المرور | P3، P28 | قاعدة | أساسي | 2 |
-| AUTH-13 | التحقق من البريد عبر رابط موقّع بمدة صلاحية | P7، P25 | وظيفة | أساسي | 2 |
-| AUTH-14 | استعادة كلمة المرور عبر رابط موقّع لمرة واحدة | P7، P25 | وظيفة | أساسي | 2 |
-| AUTH-15 | صفحة Session Expired بتجربة واضحة للتجديد | P7 | وظيفة | مهم | 2 |
-| AUTH-16 | تسجيل الدخول والخروج في سجل التدقيق | P19 | قاعدة | أساسي | 2 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| STK-01 | frontend: React, TypeScript, Vite | P3 | non-functional | essential | 1 |
+| STK-02 | React Router, Tailwind CSS, shadcn/ui | P3 | non-functional | essential | 1 |
+| STK-03 | TanStack Query for data, Zustand for state, React Hook Form with Zod for forms | P3 | non-functional | essential | 1 |
+| STK-04 | i18next with react-i18next, Recharts, Lucide, Socket.IO client, date-fns | P3 | non-functional | essential | 1 |
+| STK-05 | backend: Node.js, NestJS, TypeScript, REST API | P3 | non-functional | essential | 1 |
+| STK-06 | Prisma ORM and PostgreSQL | P3 | non-functional | essential | 1 |
+| STK-07 | Redis and BullMQ for background work and caching | P3 | non-functional | essential | 1 |
+| STK-08 | Socket.IO for live delivery | P3 | non-functional | essential | 4 |
+| STK-09 | JWT, Argon2id, Swagger and OpenAPI | P3 | non-functional | essential | 1, 2 |
+| STK-10 | tests: Jest, Supertest, React Testing Library, Playwright | P3 | non-functional | essential | 8 |
+| STK-11 | infrastructure: Docker, Docker Compose, GitHub Actions, S3-compatible storage, Nginx where needed | P3, P32 | non-functional | essential | 1, 9 |
+| STK-12 | stable versions compatible at the time work starts, recorded in the project files | P3 | non-functional | important | 1 |
 
 ---
 
-## 7. تعدد الشركات والعزل (PART 8)
+## 3. Languages and RTL (PART 4)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| TEN-01 | كل شركة تملك: Organization ID، Members، Customers، Departments، Tickets، Conversations، SLA Policies، Knowledge Base، Settings، Subscription | P8 | قاعدة | أساسي | 2 |
-| TEN-02 | التحقق من Organization ID في كل عملية | P8 | قاعدة | أساسي | 2 |
-| TEN-03 | ممنوع الثقة في `organizationId` القادم من الـFrontend بدون التحقق من العضوية | P8 | قاعدة | أساسي | 2 |
-| TEN-04 | Organization Context في كل طلب | P8 | غير وظيفي | أساسي | 2 |
-| TEN-05 | Tenant Guards على كل مسار محمي | P8 | غير وظيفي | أساسي | 2 |
-| TEN-06 | Membership Validation (العضوية نشطة والدور ساري) | P8 | قاعدة | أساسي | 2 |
-| TEN-07 | Scoped Database Queries — كل استعلام مقيد بالشركة | P8 | قاعدة | أساسي | 2 |
-| TEN-08 | Ownership Validation على مستوى الكيان (التذكرة تبع الشركة والعضو) | P8 | قاعدة | أساسي | 3 |
-| TEN-09 | Transactions في العمليات الحساسة | P8، P26 | قاعدة | أساسي | 2 |
-| TEN-10 | دراسة PostgreSQL RLS كطبقة دفاع إضافية، وتنفيذها لو ملائمة للتصميم | P8 | قرار | مهم | 2 |
-| TEN-11 | اختبارات تحاول الوصول لبيانات شركة تانية بـIDs مختلفة، وكلها لازم تفشل | P8، P30 | غير وظيفي | أساسي | 8 |
-| TEN-12 | ممنوع أي تسريب بيانات بين الشركات في الكاش أو الـSockets أو التقارير أو التصدير | P8، P29 | قاعدة | أساسي | 4، 6 |
-
----
-
-## 8. المستخدمون والأدوار والصلاحيات (PART 9)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| USR-01 | جدول المستخدمين يعرض: Avatar، Full Name، Email، Role، Department، Status، Last Login، Created At | P9 | وظيفة | أساسي | 2 |
-| USR-02 | إضافة مستخدم | P9 | وظيفة | أساسي | 2 |
-| USR-03 | تعديل مستخدم | P9 | وظيفة | أساسي | 2 |
-| USR-04 | تعطيل مستخدم وإعادة تفعيله | P9 | وظيفة | أساسي | 2 |
-| USR-05 | دعوة مستخدم بالبريد | P9، P25 | وظيفة | أساسي | 2 |
-| USR-06 | إعادة إرسال الدعوة | P9 | وظيفة | أساسي | 2 |
-| USR-07 | إلغاء الدعوة | P9 | وظيفة | أساسي | 2 |
-| USR-08 | تغيير دور المستخدم | P9 | وظيفة | أساسي | 2 |
-| USR-09 | تعيين قسم للمستخدم | P9، P10 | وظيفة | أساسي | 3 |
-| USR-10 | عرض نشاط المستخدم | P9، P19 | وظيفة | مهم | 3 |
-| USR-11 | ممنوع حذف آخر Owner نشط للشركة | P9 | قاعدة | أساسي | 2 |
-| USR-12 | خمسة أدوار افتراضية: Owner، Admin، Manager، Agent، Customer | P9 | وظيفة | أساسي | 2 |
-| USR-13 | نظام صلاحيات تفصيلي بمفاتيح زي `users.view`، `tickets.assign`، `billing.manage` | P9 | وظيفة | أساسي | 2 |
-| USR-14 | دعم Custom Roles | P9 | وظيفة | مهم | 2 |
-| USR-15 | دعم تعدد الصلاحيات للدور الواحد | P9 | وظيفة | أساسي | 2 |
-| USR-16 | تعيين الأدوار للمستخدمين | P9 | وظيفة | أساسي | 2 |
-| USR-17 | Permission Guards على الـBackend | P9 | غير وظيفي | أساسي | 2 |
-| USR-18 | واجهة Permission Matrix | P9 | وظيفة | مهم | 7 |
-| USR-19 | أي صلاحية تتعدل تنعكس على الـBackend والـFrontend | P9 | قاعدة | أساسي | 2 |
-| USR-20 | الـFrontend يخفي اللي الدور ما يقدرش يعمله، والـBackend يرفضه في كل الأحوال | P9، P28 | قاعدة | أساسي | 2 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| I18N-01 | two languages, Arabic `ar` and English `en`, with Arabic as the default | P4.1 | function | essential | 1 |
+| I18N-02 | the user changes the language inside the application without signing out | P4.1 | function | essential | 1 |
+| I18N-03 | the language changes without a full page reload | P4.1 | function | essential | 1 |
+| I18N-04 | the language choice survives signing out and reopening the application | P4.1 | function | essential | 1 |
+| I18N-05 | organised translation files: 14 files per language (common, auth, dashboard, tickets, customers, users, departments, conversations, knowledge-base, notifications, reports, billing, settings, validation) | P4.2 | non-functional | essential | 1 |
+| I18N-06 | translatable text hardcoded inside components is forbidden — everything goes through translation keys | P4.2 | rule | essential | all phases |
+| I18N-07 | Arabic: `dir="rtl"`, the sidebar on the right, menus, alignment and icons in the correct direction | P4.3 | function | essential | 1 |
+| I18N-08 | English: `dir="ltr"`, the sidebar on the left, every component adapting | P4.3 | function | essential | 1 |
+| I18N-09 | tables, dialogs and input fields support both directions | P4.3 | function | essential | 1 |
+| I18N-10 | CSS logical properties instead of `left`/`right` | P4.3 | non-functional | essential | 1 |
+| I18N-11 | fixed semantic icons (search, delete, settings) are not mirrored | P4.3 | rule | important | 1 |
+| I18N-12 | fields with a fixed content direction: email, phone, URL, ids, serial numbers, technical codes | P4.3 | function | important | 1 |
+| I18N-13 | fonts: Alexandria or IBM Plex Sans Arabic for Arabic, Inter for English, with optimised loading and a fallback | P4.4 | non-functional | important | 1 |
+| I18N-14 | numbers, currencies, dates, times and percentages formatted through the Intl API | P4.5 | function | essential | 1 |
+| I18N-15 | every user has a time zone; dates are stored in UTC and displayed per their settings | P4.5 | rule | essential | 1, 2 |
+| I18N-16 | storing a date as translated text is forbidden | P4.5 | rule | essential | all phases |
+| I18N-17 | an RTL and LTR acceptance test on every page in four states: Arabic light, Arabic dark, English light, English dark | P4.6 | non-functional | essential | 8 |
+| I18N-18 | supporting Arabic is not complete with translated words alone, without the direction and the design | P4.6 | rule | essential | 8 |
 
 ---
 
-## 9. الأقسام (PART 10)
+## 4. The design system and identity (PART 5)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| DEP-01 | حقول القسم: الاسم، الوصف، المدير، الأعضاء، الحالة، تاريخ الإنشاء | P10 | وظيفة | أساسي | 3 |
-| DEP-02 | إنشاء قسم | P10 | وظيفة | أساسي | 3 |
-| DEP-03 | تعديل قسم | P10 | وظيفة | أساسي | 3 |
-| DEP-04 | تفعيل/تعطيل قسم | P10 | وظيفة | أساسي | 3 |
-| DEP-05 | عرض أعضاء القسم | P10 | وظيفة | أساسي | 3 |
-| DEP-06 | تعيين موظفين للقسم | P10 | وظيفة | أساسي | 3 |
-| DEP-07 | منع حذف قسم مرتبط بتذاكر نشطة إلا بمعالجة آمنة للارتباطات | P10، P25 | قاعدة | أساسي | 3 |
-| DEP-08 | ممنوع تعيين موظف غير عضو بالشركة كمدير قسم | P12، P8 | قاعدة | أساسي | 3 |
-
----
-
-## 10. العملاء (PART 11)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| CRM-01 | بيانات العميل: الاسم، البريد، الهاتف، الشركة، الصورة، نوع العميل، الحالة، تاريخ الإنشاء | P11 | وظيفة | أساسي | 3 |
-| CRM-02 | صفحة العميل بخمس تابات: Overview، Tickets، Conversations، Activity، Internal Notes | P11 | وظيفة | أساسي | 3 |
-| CRM-03 | إنشاء عميل | P11 | وظيفة | أساسي | 3 |
-| CRM-04 | تعديل عميل | P11 | وظيفة | أساسي | 3 |
-| CRM-05 | تعطيل عميل | P11 | وظيفة | أساسي | 3 |
-| CRM-06 | بحث وتصفية في العملاء | P11 | وظيفة | أساسي | 3 |
-| CRM-07 | تصدير العملاء | P11، P17 | وظيفة | مهم | 6 |
-| CRM-08 | عرض تاريخ العميل الكامل | P11 | وظيفة | أساسي | 3 |
-| CRM-09 | إضافة ملاحظة داخلية على العميل | P11، P25 | وظيفة | أساسي | 3 |
-| CRM-10 | عميل واحد بأكثر من تذكرة وأكثر من محادثة | P11 | قاعدة | أساسي | 3 |
-| CRM-11 | العميل ما يشوفش تذاكر عميل تاني | P12 | قاعدة | أساسي | 3 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| UI-01 | a modern, premium, minimalist, enterprise, consistent, accessible and responsive design | P5 | non-functional | essential | 1 |
+| UI-02 | a conventional admin template or a crowded design is forbidden | P5 | non-functional | essential | 1 |
+| UI-03 | visual identity: indigo or blue primary, neutral background, white and slate surfaces, dark text, green success, amber warning, red danger | P5.1 | function | important | 1 |
+| UI-04 | every colour is a CSS variable and a design token | P5.1 | non-functional | essential | 1 |
+| UI-05 | a collapsible sidebar | P5.2 | function | essential | 1 |
+| UI-06 | a top navigation bar with breadcrumbs | P5.2 | function | essential | 1 |
+| UI-07 | global search in the top bar | P5.2, P24 | function | important | 9 |
+| UI-08 | an organization switcher | P5.2 | function | important | 2 |
+| UI-09 | a notification centre with an unread counter | P5.2, P16 | function | essential | 4 |
+| UI-10 | a user profile menu | P5.2 | function | essential | 1 |
+| UI-11 | a theme switcher (light, dark, system) | P5.2, P5.4 | function | essential | 1 |
+| UI-12 | a language switcher | P5.2 | function | essential | 1 |
+| UI-13 | 34 shared components: Button, Input, Textarea, Select, MultiSelect, DatePicker, DateRangePicker, Checkbox, Radio, Switch, Tooltip, Dropdown, Popover, Dialog, Drawer, Tabs, Accordion, DataTable, Pagination, Badge, Avatar, AvatarGroup, Card, StatCard, ChartCard, EmptyState, LoadingSkeleton, ErrorState, Toast, ConfirmationDialog, FileUploader, SearchInput, RichTextEditor | P5.3 | function | essential | 1 |
+| UI-14 | consistent button sizes, radii, spacing and elevation | P5.3 | non-functional | essential | 1 |
+| UI-15 | light and dark themes for every component, chart, table and dialog | P5.4 | function | essential | 1 |
+| UI-16 | support for 360, 390, 768, 1024, 1440 and 1920 pixels | P5.5 | function | essential | 1 |
+| UI-17 | unintended horizontal overflow is forbidden | P5.5 | non-functional | essential | 8 |
+| UI-18 | a designed mobile experience, not a shrunken desktop interface | P5.5 | non-functional | essential | 1 |
+| UI-19 | simple motion: dropdown, modal, sidebar, hover, skeleton, toast — with no exaggeration | P5.6 | function | important | 1 |
+| UI-20 | support for `prefers-reduced-motion` | P5.6 | non-functional | important | 1 |
+| UI-21 | aim at WCAG 2.2 AA: keyboard navigation, focus indicators, screen readers, contrast, semantic HTML, accessible forms, ARIA | P5.7 | non-functional | important | 8 |
 
 ---
 
-## 11. التذاكر (PART 12) — الوحدة الأساسية
+## 5. Public pages (PART 6)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| TKT-01 | أعمدة القائمة: Ticket Number، Subject، Customer، Department، Assigned Agent، Priority، Status، Created At، Last Updated، SLA Status | P12 | وظيفة | أساسي | 3 |
-| TKT-02 | بحث في التذاكر | P12 | وظيفة | أساسي | 3 |
-| TKT-03 | ترتيب حسب الأعمدة | P12 | وظيفة | أساسي | 3 |
-| TKT-04 | Pagination | P12 | وظيفة | أساسي | 3 |
-| TKT-05 | فلاتر متقدمة (قسم، وكيل، أولوية، حالة، تاريخ، SLA) | P12 | وظيفة | أساسي | 3 |
-| TKT-06 | Saved Filters لكل مستخدم | P12 | وظيفة | مهم | 6 |
-| TKT-07 | إظهار/إخفاء الأعمدة | P12 | وظيفة | مهم | 6 |
-| TKT-08 | Bulk Actions (تعيين، تغيير حالة، أولوية، قسم) | P12 | وظيفة | مهم | 6 |
-| TKT-09 | تصدير CSV من القائمة | P12 | وظيفة | مهم | 6 |
-| TKT-10 | إنشاء تذكرة بحقول: Subject، Description، Customer، Department، Category، Priority، Attachments | P12 | وظيفة | أساسي | 3 |
-| TKT-11 | Ticket Number فريد وقابل للقراءة | P12 | قاعدة | أساسي | 3 |
-| TKT-12 | حالات التذكرة: Open، In Progress، Pending، Resolved، Closed، Reopened | P12 | وظيفة | أساسي | 3 |
-| TKT-13 | تحديد انتقالات الحالات المسموح بها ومن يملكها، وتطبيقها على الـBackend | P12 | قاعدة | أساسي | 3 |
-| TKT-14 | صفحة التذكرة Header: Number، Subject، Status، Priority، SLA Indicator | P12 | وظيفة | أساسي | 3 |
-| TKT-15 | المحتوى الرئيسي: Description، Conversation Thread، Attachments، Reply Editor | P12 | وظيفة | أساسي | 3 |
-| TKT-16 | الشريط الجانبي: Customer، Assigned Agent، Department، Category، Priority، Status، Due Date | P12 | وظيفة | أساسي | 3 |
-| TKT-17 | Activity Timeline بكل الأحداث: Created، Assigned، Status Changed، Priority Changed، Replied، Attachment Added، Resolved، Reopened | P12، P25 | وظيفة | أساسي | 3 |
-| TKT-18 | إجراء Assign To Me | P12 | وظيفة | أساسي | 3 |
-| TKT-19 | إجراء Assign To Agent | P12 | وظيفة | أساسي | 3 |
-| TKT-20 | إجراء Transfer Department | P12 | وظيفة | أساسي | 3 |
-| TKT-21 | إجراء Change Priority | P12 | وظيفة | أساسي | 3 |
-| TKT-22 | إجراء Change Status | P12 | وظيفة | أساسي | 3 |
-| TKT-23 | إجراء Add Reply (رد عام للعميل) | P12 | وظيفة | أساسي | 3 |
-| TKT-24 | إجراء Add Internal Note (لا يراه العميل) | P12، P12 | وظيفة | أساسي | 3 |
-| TKT-25 | إجراء Attach File | P12 | وظيفة | أساسي | 3 |
-| TKT-26 | إجراء Resolve | P12 | وظيفة | أساسي | 3 |
-| TKT-27 | إجراء Close | P12 | وظيفة | أساسي | 3 |
-| TKT-28 | إجراء Reopen | P12 | وظيفة | أساسي | 3 |
-| TKT-29 | كل تذكرة تتبع شركة واحدة وعميلًا من نفس الشركة | P12 | قاعدة | أساسي | 3 |
-| TKT-30 | ممنوع تعيين موظف غير عضو بالشركة على تذكرة | P12 | قاعدة | أساسي | 3 |
-| TKT-31 | الـInternal Notes ما تظهرش للعميل في أي واجهة أو API أو تصدير | P12، P13 | قاعدة | أساسي | 3 |
-| TKT-32 | العميل ما يشوفش تذاكر عميل آخر | P12 | قاعدة | أساسي | 3 |
-| TKT-33 | تسجيل العمليات المهمة على التذكرة | P12، P19 | قاعدة | أساسي | 3 |
-| TKT-34 | الحفاظ على تاريخ التذكرة كامل | P12، P25 | قاعدة | أساسي | 3 |
-| TKT-35 | ممنوع حذف التذاكر نهائيًا بشكل يفقد السجلات المرتبطة | P12، P25 | قاعدة | أساسي | 3 |
-| TKT-36 | تصنيفات التذاكر (TicketCategories) لكل شركة | P25 | وظيفة | أساسي | 3 |
-| TKT-37 | وسوم التذاكر (TicketTags) متعددة لكل تذكرة | P25 | وظيفة | مهم | 6 |
-| TKT-38 | Due Date للتذكرة مرتبط بسياسة SLA | P12، P14 | وظيفة | أساسي | 5 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| PUB-01 | a landing page with sections: header, logo, navigation, hero, product overview, features, benefits, how it works, pricing, FAQ, testimonials, CTA, footer | P6.1 | function | important | 7 |
+| PUB-02 | the landing page supports Arabic and English | P6.1 | function | important | 7 |
+| PUB-03 | a pricing page with the plans, prices, features and the limits of each plan | P6.1 | function | important | 7 |
+| PUB-04 | an about page | P6.1 | function | later | 9 |
+| PUB-05 | a contact page with a form to the administration | P6.1 | function | later | 9 |
+| PUB-06 | a terms of service page | P6.1 | function | important | 9 |
+| PUB-07 | a privacy policy page | P6.1 | function | important | 9 |
+| PUB-08 | a professional 404 page | P6.1 | function | important | 1 |
 
 ---
 
-## 12. المحادثات الفورية (PART 13)
+## 6. Authentication and sessions (PART 7, PART 28)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| COM-01 | مراسلة فورية عبر Socket.IO | P13 | وظيفة | أساسي | 4 |
-| COM-02 | Typing Indicator | P13 | وظيفة | مهم | 4 |
-| COM-03 | Online/Offline Status | P13 | وظيفة | مهم | 4 |
-| COM-04 | Read Receipts | P13 | وظيفة | مهم | 4 |
-| COM-05 | توقيت الرسائل معروض حسب منطقة المستخدم | P13، P4.5 | وظيفة | أساسي | 4 |
-| COM-06 | مرفقات في الرسائل | P13، P23 | وظيفة | أساسي | 4 |
-| COM-07 | تاريخ الرسائل مع Pagination | P13 | وظيفة | أساسي | 4 |
-| COM-08 | معالجة إعادة الاتصال بدون فقدان رسائل | P13 | قاعدة | أساسي | 4 |
-| COM-09 | عدّاد الرسائل غير المقروءة | P13 | وظيفة | أساسي | 4 |
-| COM-10 | أنواع الرسائل: Text، Image، File، System Event | P13 | وظيفة | أساسي | 4 |
-| COM-11 | التحقق من المصادقة أثناء اتصال الـSocket | P13 | قاعدة | أساسي | 4 |
-| COM-12 | التحقق من عضوية المستخدم في المحادثة قبل أي اشتراك أو إرسال | P13 | قاعدة | أساسي | 4 |
-| COM-13 | عزل المحادثات حسب الشركة | P13، P8 | قاعدة | أساسي | 4 |
-| COM-14 | منع انتحال هوية المستخدم (المرسل من التوكن مش من الـPayload) | P13، P28 | قاعدة | أساسي | 4 |
-| COM-15 | التحقق من الملفات قبل قبولها | P13، P23 | قاعدة | أساسي | 4 |
-| COM-16 | ممنوع الاعتماد على Socket Rooms وحدها كوسيلة حماية | P13 | قاعدة | أساسي | 4 |
-| COM-17 | حفظ الرسالة في قاعدة البيانات قبل اعتبارها مستلمة بنجاح | P13 | قاعدة | أساسي | 4 |
-| COM-18 | Message IDs + Idempotency لمنع التكرار عند إعادة الاتصال | P13، P27 | قاعدة | أساسي | 4 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| AUTH-01 | seven pages: sign-in, register, forgot password, reset password, email verification, account locked, session expired | P7 | function | essential | 2 |
+| AUTH-02 | registration takes: name, email, password, confirmation, company name, acceptance of the terms | P7 | function | essential | 2 |
+| AUTH-03 | a successful registration is nine steps: validation, preventing a duplicate email, creating the organization, creating the user, creating the membership, assigning the owner role, the default company settings, a trial subscription where allowed, sending the verification email | P7 | rule | essential | 2 |
+| AUTH-04 | those nine steps run in one transaction — any failure rolls everything back | P7, P8 | rule | essential | 2 |
+| AUTH-05 | sign-in with email, password and remember me | P7 | function | essential | 2 |
+| AUTH-06 | rate limiting on sign-in | P7, P28 | rule | essential | 2 |
+| AUTH-07 | a lockout policy after repeated failed attempts plus an account-locked page | P7 | rule | essential | 2 |
+| AUTH-08 | refresh token rotation | P7, P28 | rule | essential | 2 |
+| AUTH-09 | secure session storage with the ability to revoke a session | P7, P22 | rule | essential | 2 |
+| AUTH-10 | storing sensitive access tokens in LocalStorage is forbidden | P7 | rule | essential | 2 |
+| AUTH-11 | secure HttpOnly cookies plus proper CSRF protection | P7, P28 | rule | essential | 2 |
+| AUTH-12 | Argon2id for storing passwords | P3, P28 | rule | essential | 2 |
+| AUTH-13 | email verification through a signed link with an expiry | P7, P25 | function | essential | 2 |
+| AUTH-14 | password reset through a signed single-use link | P7, P25 | function | essential | 2 |
+| AUTH-15 | a session-expired page with a clear renewal experience | P7 | function | important | 2 |
+| AUTH-16 | sign-in and sign-out recorded in the audit log | P19 | rule | essential | 2 |
 
 ---
 
-## 13. اتفاقيات مستوى الخدمة SLA (PART 14)
+## 7. Multi-tenancy and isolation (PART 8)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| SLA-01 | سياسات SLA بحقول: Policy Name، Priority، First Response Target، Resolution Target، Business Hours، Holidays، Active | P14 | وظيفة | أساسي | 5 |
-| SLA-02 | قيم افتراضية: Critical ١٥ دقيقة/ساعتين، High ساعة/٨ ساعات، Medium ٤ ساعات/٢٤ ساعة، Low ٨ ساعات/٧٢ ساعة | P14 | وظيفة | أساسي | 5 |
-| SLA-03 | القيم الافتراضية قابلة للتعديل لكل شركة | P14 | وظيفة | أساسي | 5 |
-| SLA-04 | Business Hours: جدول أسبوعي، أيام عمل، وقت بداية ونهاية | P14 | وظيفة | أساسي | 5 |
-| SLA-05 | Holidays: إجازات مرتبطة بالسياسة | P14 | وظيفة | أساسي | 5 |
-| SLA-06 | Timezone لكل سياسة/شركة | P14، P4.5 | وظيفة | أساسي | 5 |
-| SLA-07 | حساب وقت الاستجابة ووقت الحل على تقويم العمل مش طرح تاريخين | P14 | قاعدة | أساسي | 5 |
-| SLA-08 | إيقاف العد في حالات التعليق وفق سياسة الشركة | P14 | قاعدة | أساسي | 5 |
-| SLA-09 | مراعاة أيام العمل والإجازات في الحساب | P14 | قاعدة | أساسي | 5 |
-| SLA-10 | تنبيهات قبل التجاوز (Warning) | P14، P16 | وظيفة | أساسي | 5 |
-| SLA-11 | تسجيل التجاوزات (SLABreaches) | P14، P25 | وظيفة | أساسي | 5 |
-| SLA-12 | إظهار الوقت المتبقي على التذكرة | P14، P12 | وظيفة | أساسي | 5 |
-| SLA-13 | Unit Tests لحساب SLA تشمل الحالات الحدية (تعطيل، إجازة، تغيير أولوية، إعادة فتح، وقت خارج ساعات العمل، حدود منتصف الليل) | P14، P30 | غير وظيفي | أساسي | 5، 8 |
-
----
-
-## 14. قاعدة المعرفة (PART 15)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| KB-01 | صفحات: Knowledge Base Home، Categories، Article Details، Article Editor، Article Management | P15 | وظيفة | مهم | 5 |
-| KB-02 | حقول المقال: Title، Slug، Summary، Content، Category، Author، Status، Language، Published At | P15 | وظيفة | مهم | 5 |
-| KB-03 | Rich Text Editor للمقالات | P15 | وظيفة | مهم | 5 |
-| KB-04 | رفع صور داخل المقال | P15، P23 | وظيفة | مهم | 5 |
-| KB-05 | بحث في المقالات | P15، P24 | وظيفة | مهم | 5 |
-| KB-06 | تصنيفات ووسوم | P15 | وظيفة | مهم | 5 |
-| KB-07 | حالات المقال: Draft، Published، Archived | P15 | وظيفة | مهم | 5 |
-| KB-08 | تقييم المقال (Article Feedback) | P15 | وظيفة | لاحق | 5 |
-| KB-09 | مقالات ذات صلة | P15 | وظيفة | لاحق | 5 |
-| KB-10 | محتوى عربي وإنجليزي، ولكل نسخة لغوية حالة نشر مستقلة | P15 | قاعدة | مهم | 5 |
-| KB-11 | ممنوع افتراض إن الترجمة الآلية معناها نسخة معتمدة | P15 | قاعدة | مهم | 5 |
-| KB-12 | Slug فريد داخل الشركة واللغة | P15، P25 | قاعدة | مهم | 5 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| TEN-01 | every company owns: organization id, members, customers, departments, tickets, conversations, SLA policies, knowledge base, settings, subscription | P8 | rule | essential | 2 |
+| TEN-02 | the organization id is verified on every operation | P8 | rule | essential | 2 |
+| TEN-03 | trusting an `organizationId` from the frontend without verifying the membership is forbidden | P8 | rule | essential | 2 |
+| TEN-04 | an organization context on every request | P8 | non-functional | essential | 2 |
+| TEN-05 | tenant guards on every protected route | P8 | non-functional | essential | 2 |
+| TEN-06 | membership validation (active membership and a live role) | P8 | rule | essential | 2 |
+| TEN-07 | scoped database queries — every query confined to the company | P8 | rule | essential | 2 |
+| TEN-08 | ownership validation at the entity level (the ticket belongs to the company and the member) | P8 | rule | essential | 3 |
+| TEN-09 | transactions in sensitive operations | P8, P26 | rule | essential | 2 |
+| TEN-10 | study PostgreSQL RLS as an extra defence layer, and apply it where the design suits it | P8 | decision | important | 2 |
+| TEN-11 | tests that attempt to reach another company's data with different ids, all of which must fail | P8, P30 | non-functional | essential | 8 |
+| TEN-12 | any data leak between companies through the cache, sockets, reports or export is forbidden | P8, P29 | rule | essential | 4, 6 |
 
 ---
 
-## 15. الإشعارات (PART 16)
+## 8. Users, roles and permissions (PART 9)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| NTF-01 | أحداث: New Ticket، Ticket Assignment، New Reply، Status Change، SLA Warning، SLA Breach، New Invitation، Subscription Expiration، Payment Status Change | P16 | وظيفة | أساسي | 4 |
-| NTF-02 | قناتان: In-App وEmail | P16 | وظيفة | أساسي | 4 |
-| NTF-03 | Notification Center | P16 | وظيفة | أساسي | 4 |
-| NTF-04 | عدّاد غير المقروء | P16 | وظيفة | أساسي | 4 |
-| NTF-05 | Mark as Read / Mark All as Read | P16 | وظيفة | أساسي | 4 |
-| NTF-06 | حذف إشعار | P16 | وظيفة | مهم | 4 |
-| NTF-07 | تفضيلات الإشعارات لكل مستخدم | P16، P22 | وظيفة | مهم | 4 |
-| NTF-08 | الإرسال في الخلفية عبر BullMQ | P16 | قاعدة | أساسي | 4 |
-| NTF-09 | Retry Policies + Dead Letter Handling للمهام الفاشلة | P16 | قاعدة | أساسي | 4 |
-| NTF-10 | الإشعارات محصورة في شركة المستلم — ممنوع إشعار يعبر شركة | P8، P16 | قاعدة | أساسي | 4 |
-
----
-
-## 16. التحليلات والتقارير (PART 17)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| RPT-01 | KPI Cards: Total، Open، In Progress، Pending، Resolved، Overdue، Average Response Time، Average Resolution Time، Customer Satisfaction | P17 | وظيفة | أساسي | 6 |
-| RPT-02 | رسوم: Tickets Over Time، by Status، by Priority، by Department، Agent Performance، SLA Compliance، CSAT | P17 | وظيفة | أساسي | 6 |
-| RPT-03 | فلاتر: Today، Last 7، Last 30، Last 90، Custom Range، Department، Agent، Priority | P17 | وظيفة | أساسي | 6 |
-| RPT-04 | تقارير: Tickets، Agent Performance، SLA، Customer، Department | P17 | وظيفة | مهم | 6 |
-| RPT-05 | تصدير CSV وXLSX وPDF | P17 | وظيفة | مهم | 6 |
-| RPT-06 | كل تقرير يحترم صلاحيات المستخدم | P17، P9 | قاعدة | أساسي | 6 |
-| RPT-07 | كل تقرير معزول بالشركة | P17، P8 | قاعدة | أساسي | 6 |
-| RPT-08 | كل الأرقام من قاعدة البيانات، ممنوع قيم ثابتة | P1، P17 | قاعدة | أساسي | 6 |
-| RPT-09 | ReportExports لتتبع التصدير وثقيل العمليات | P25 | وظيفة | مهم | 6 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| USR-01 | the user table shows: avatar, full name, email, role, department, status, last sign-in, created at | P9 | function | essential | 2 |
+| USR-02 | add a user | P9 | function | essential | 2 |
+| USR-03 | edit a user | P9 | function | essential | 2 |
+| USR-04 | deactivate and reactivate a user | P9 | function | essential | 2 |
+| USR-05 | invite a user by email | P9, P25 | function | essential | 2 |
+| USR-06 | resend an invitation | P9 | function | essential | 2 |
+| USR-07 | revoke an invitation | P9 | function | essential | 2 |
+| USR-08 | change a user's role | P9 | function | essential | 2 |
+| USR-09 | assign a department to a user | P9, P10 | function | essential | 3 |
+| USR-10 | view a user's activity | P9, P19 | function | important | 3 |
+| USR-11 | deleting the last active owner of the company is forbidden | P9 | rule | essential | 2 |
+| USR-12 | five default roles: Owner, Admin, Manager, Agent, Customer | P9 | function | essential | 2 |
+| USR-13 | a granular permission system with keys such as `users.view`, `tickets.assign`, `billing.manage` | P9 | function | essential | 2 |
+| USR-14 | custom roles | P9 | function | important | 2 |
+| USR-15 | a role can hold many permissions | P9 | function | essential | 2 |
+| USR-16 | assigning roles to users | P9 | function | essential | 2 |
+| USR-17 | permission guards in the backend | P9 | non-functional | essential | 2 |
+| USR-18 | a permission matrix interface | P9 | function | important | 7 |
+| USR-19 | any permission change is reflected in the backend and the frontend | P9 | rule | essential | 2 |
+| USR-20 | the frontend hides what the role cannot do, and the backend refuses it in every case | P9, P28 | rule | essential | 2 |
 
 ---
 
-## 17. رضا العملاء (PART 18)
+## 9. Departments (PART 10)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| CSAT-01 | إرسال طلب تقييم للعميل بعد حل التذكرة | P18 | وظيفة | مهم | 5 |
-| CSAT-02 | تقييم من ١ إلى ٥ | P18 | وظيفة | مهم | 5 |
-| CSAT-03 | حقول: Rating، Comment اختياري، Ticket ID، Customer ID، Submitted At | P18 | وظيفة | مهم | 5 |
-| CSAT-04 | منع التقييمات المكررة لنفس التذكرة حسب سياسة النظام | P18 | قاعدة | مهم | 5 |
-| CSAT-05 | عرض متوسط التقييم ونسبة الرضا في الـDashboard | P18، P17 | وظيفة | مهم | 6 |
-| CSAT-06 | العميل ما يقدرش يقيّم تذكرة مش بتاعته | P18، P12 | قاعدة | أساسي | 5 |
-
----
-
-## 18. سجلات التدقيق (PART 19)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| AUD-01 | حقول السجل: Actor، Organization، Action، Entity Type، Entity ID، Previous Values، New Values، Timestamp، Request Context | P19 | وظيفة | أساسي | 2 |
-| AUD-02 | تسجيل: Login، Logout، User Creation، Permission Changes، Ticket Assignment، Ticket Status Changes، Customer Updates، Settings Changes، Subscription Changes | P19 | قاعدة | أساسي | 2 → 7 |
-| AUD-03 | ممنوع تسجيل كلمات المرور أو Refresh Tokens أو بيانات حساسة غير لازمة | P19، P28 | قاعدة | أساسي | 2 |
-| AUD-04 | السجلات غير قابلة للتعديل أو الحذف من المستخدمين العاديين | P19 | قاعدة | أساسي | 2 |
-| AUD-05 | عرض السجلات لصاحب صلاحية `audit_logs.view` فقط | P9، P19 | وظيفة | مهم | 7 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| DEP-01 | department fields: name, description, manager, members, state, date created | P10 | function | essential | 3 |
+| DEP-02 | create a department | P10 | function | essential | 3 |
+| DEP-03 | edit a department | P10 | function | essential | 3 |
+| DEP-04 | activate or deactivate a department | P10 | function | essential | 3 |
+| DEP-05 | show a department's members | P10 | function | essential | 3 |
+| DEP-06 | assign staff to a department | P10 | function | essential | 3 |
+| DEP-07 | deleting a department tied to open tickets is refused unless the links are handled safely | P10, P25 | rule | essential | 3 |
+| DEP-08 | assigning someone who is not a member of the company as a department manager is forbidden | P12, P8 | rule | essential | 3 |
 
 ---
 
-## 19. الاشتراكات والفوترة (PART 20)
+## 10. Customers (PART 11)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| BIL-01 | أربع خطط: Free، Pro، Business، Enterprise | P20 | وظيفة | مهم | 7 |
-| BIL-02 | حقول الخطة: Name، Description، Monthly Price، Annual Price، Max Users، Max Customers، Max Tickets، Storage Limit، Feature Flags | P20 | وظيفة | مهم | 7 |
-| BIL-03 | حالات الاشتراك: Trial، Active، Past Due، Canceled، Expired | P20 | وظيفة | مهم | 7 |
-| BIL-04 | Pricing Page ومقارنة الخطط | P20، P6.1 | وظيفة | مهم | 7 |
-| BIL-05 | Subscribe / Upgrade / Downgrade / Cancel / Renew | P20 | وظيفة | مهم | 7 |
-| BIL-06 | سجل الفواتير وبيانات الفوترة | P20 | وظيفة | مهم | 7 |
-| BIL-07 | عرض استهلاك الحدود (Usage Limits) | P20 | وظيفة | مهم | 7 |
-| BIL-08 | منع تجاوز حدود الخطة على الـBackend | P20 | قاعدة | مهم | 7 |
-| BIL-09 | تحذير عند الاقتراب من الحدود | P20، P16 | وظيفة | مهم | 7 |
-| BIL-10 | ممنوع حذف بيانات الشركة عند انتهاء الاشتراك | P20، P25 | قاعدة | أساسي | 7 |
-| BIL-11 | سياسة قراءة/كتابة واضحة بعد انتهاء الاشتراك | P20 | قرار | مهم | 7 |
-| BIL-12 | تسجيل كل تغيير في الاشتراك | P20، P19 | قاعدة | مهم | 7 |
-| BIL-13 | التحقق من Webhooks مزود الدفع عند دمجه | P20، P27 | قاعدة | لاحق | 7 |
-| BIL-14 | ممنوع اعتبار الدفع ناجحًا بناءً على رد الـFrontend | P20 | قاعدة | أساسي | 7 |
-| BIL-15 | النسخة الأولى: Payment Simulation موضحة بوضوح، وممنوع ادعاء تحصيل حقيقي | P20 | قاعدة | أساسي | 7 |
-| BIL-16 | Idempotency للعمليات المالية | P27 | قاعدة | مهم | 7 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| CRM-01 | customer data: name, email, phone, company, avatar, customer type, state, date created | P11 | function | essential | 3 |
+| CRM-02 | a customer page with five tabs: overview, tickets, conversations, activity, internal notes | P11 | function | essential | 3 |
+| CRM-03 | create a customer | P11 | function | essential | 3 |
+| CRM-04 | edit a customer | P11 | function | essential | 3 |
+| CRM-05 | deactivate a customer | P11 | function | essential | 3 |
+| CRM-06 | search and filter customers | P11 | function | essential | 3 |
+| CRM-07 | export customers | P11, P17 | function | important | 6 |
+| CRM-08 | show the customer's full history | P11 | function | essential | 3 |
+| CRM-09 | add an internal note on a customer | P11, P25 | function | essential | 3 |
+| CRM-10 | one customer with more than one ticket and more than one conversation | P11 | rule | essential | 3 |
+| CRM-11 | a customer does not see another customer's tickets | P12 | rule | essential | 3 |
 
 ---
 
-## 20. لوحة السوبر أدمن (PART 21)
+## 11. Tickets (PART 12) — the core module
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| ADM-01 | لوحة مستقلة تمامًا لإدارة المنصة | P21 | وظيفة | مهم | 7 |
-| ADM-02 | Dashboard: Total Organizations، Active، Suspended، Total Users، Active Subscriptions، Trial Subscriptions، MRR، Platform Activity | P21 | وظيفة | مهم | 7 |
-| ADM-03 | ممنوع حساب إيرادات حقيقية من مدفوعات تجريبية | P21 | قاعدة | مهم | 7 |
-| ADM-04 | إدارة الشركات: View، Search، Filter، Details، Activate، Suspend، Reactivate، Subscription، Usage، Activity | P21 | وظيفة | مهم | 7 |
-| ADM-05 | إدارة الخطط: Create، Edit، Activate، Deactivate، Set Limits، Set Features | P21 | وظيفة | مهم | 7 |
-| ADM-06 | إعدادات المنصة: General، Email، Default Language، Default Theme، Security Policies، Maintenance Mode | P21 | وظيفة | لاحق | 7 |
-| ADM-07 | Super Admin معزول عن حسابات الشركات | P21 | قاعدة | أساسي | 7 |
-| ADM-08 | عمليات إدارة المنصة تخضع لتدقيق إضافي | P21 | قاعدة | مهم | 7 |
-
----
-
-## 21. الإعدادات (PART 22)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| SET-01 | إعدادات شخصية: Name، Avatar، Email، Phone، Password، Language، Theme، Timezone | P22 | وظيفة | أساسي | 2 |
-| SET-02 | إعدادات الشركة: Company Name، Logo، Description، Contact Email، Phone، Website، Address، Default Language، Timezone، Working Hours | P22 | وظيفة | مهم | 3 |
-| SET-03 | إعدادات الأمان: Active Sessions، Revoke Sessions، Password Update، Login History | P22 | وظيفة | مهم | 2 |
-| SET-04 | إعدادات الإشعارات: Email Preferences، In-App Preferences، Notification Categories | P22، P16 | وظيفة | مهم | 4 |
-
----
-
-## 22. إدارة الملفات (PART 23)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| FIL-01 | خدمة ملفات مستقلة: Upload، Download، Delete، Preview | P23 | وظيفة | أساسي | 3 |
-| FIL-02 | بيانات وصفية للملف | P23، P25 | وظيفة | أساسي | 3 |
-| FIL-03 | التحقق من الحجم والنوع (MIME) | P23 | قاعدة | أساسي | 3 |
-| FIL-04 | تخزين S3-Compatible | P23، P32 | قاعدة | أساسي | 3 |
-| FIL-05 | ممنوع حفظ الملفات الكبيرة داخل PostgreSQL | P23 | قاعدة | أساسي | 3 |
-| FIL-06 | التحقق من محتوى الملف مش من الامتداد بس | P23، P28 | قاعدة | أساسي | 3 |
-| FIL-07 | منع رفع الملفات التنفيذية غير المسموحة | P23، P28 | قاعدة | أساسي | 3 |
-| FIL-08 | Signed URLs عند الحاجة | P23، P28 | قاعدة | أساسي | 3 |
-| FIL-09 | عزل الملفات حسب الشركة والصلاحيات | P23، P8 | قاعدة | أساسي | 3 |
-| FIL-10 | أسماء تخزين عشوائية | P28 | قاعدة | أساسي | 3 |
-| FIL-11 | نقطة تكامل فحص فيروسات موثقة | P23، P28 | قرار | لاحق | 9 |
-
----
-
-## 23. البحث (PART 24)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| SRCH-01 | بحث شامل في Tickets، Customers، Users، Conversations، Knowledge Articles | P24 | وظيفة | مهم | 9 |
-| SRCH-02 | بحث عربي وإنجليزي | P24 | وظيفة | مهم | 9 |
-| SRCH-03 | Partial Matching | P24 | وظيفة | مهم | 9 |
-| SRCH-04 | Pagination للنتائج | P24 | وظيفة | مهم | 9 |
-| SRCH-05 | نتائج واعية بالصلاحيات | P24، P9 | قاعدة | أساسي | 9 |
-| SRCH-06 | ممنوع ظهور نتائج من شركة تانية | P24 | قاعدة | أساسي | 9 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| TKT-01 | list columns: ticket number, subject, customer, department, assigned agent, priority, status, date created, last updated, SLA status | P12 | function | essential | 3 |
+| TKT-02 | search tickets | P12 | function | essential | 3 |
+| TKT-03 | sort by column | P12 | function | essential | 3 |
+| TKT-04 | pagination | P12 | function | essential | 3 |
+| TKT-05 | advanced filters (department, agent, priority, status, date, SLA) | P12 | function | essential | 3 |
+| TKT-06 | saved filters per user | P12 | function | important | 6 |
+| TKT-07 | show and hide columns | P12 | function | important | 6 |
+| TKT-08 | bulk actions (assign, change status, priority, department) | P12 | function | important | 6 |
+| TKT-09 | CSV export from the list | P12 | function | important | 6 |
+| TKT-10 | create a ticket with: subject, description, customer, department, category, priority, attachments | P12 | function | essential | 3 |
+| TKT-11 | a ticket number that is unique and readable | P12 | rule | essential | 3 |
+| TKT-12 | ticket states: open, in progress, pending, resolved, closed, reopened | P12 | function | essential | 3 |
+| TKT-13 | define the allowed state transitions and who may make them, and enforce them in the backend | P12 | rule | essential | 3 |
+| TKT-14 | the ticket page header: number, subject, status, priority, SLA indicator | P12 | function | essential | 3 |
+| TKT-15 | the main content: description, conversation thread, attachments, reply editor | P12 | function | essential | 3 |
+| TKT-16 | the sidebar: customer, assigned agent, department, category, priority, status, due date | P12 | function | essential | 3 |
+| TKT-17 | an activity timeline with every event: created, assigned, status changed, priority changed, replied, attachment added, resolved, reopened | P12, P25 | function | essential | 3 |
+| TKT-18 | an assign-to-me action | P12 | function | essential | 3 |
+| TKT-19 | an assign-to-agent action | P12 | function | essential | 3 |
+| TKT-20 | a transfer-department action | P12 | function | essential | 3 |
+| TKT-21 | a change-priority action | P12 | function | essential | 3 |
+| TKT-22 | a change-status action | P12 | function | essential | 3 |
+| TKT-23 | an add-reply action (a public reply to the customer) | P12 | function | essential | 3 |
+| TKT-24 | an add-internal-note action (the customer never sees it) | P12, P12 | function | essential | 3 |
+| TKT-25 | an attach-file action | P12 | function | essential | 3 |
+| TKT-26 | a resolve action | P12 | function | essential | 3 |
+| TKT-27 | a close action | P12 | function | essential | 3 |
+| TKT-28 | a reopen action | P12 | function | essential | 3 |
+| TKT-29 | every ticket belongs to one company and to a customer of the same company | P12 | rule | essential | 3 |
+| TKT-30 | assigning someone who is not a member of the company to a ticket is forbidden | P12 | rule | essential | 3 |
+| TKT-31 | internal notes never appear to the customer in any interface, API or export | P12, P13 | rule | essential | 3 |
+| TKT-32 | a customer does not see another customer's tickets | P12 | rule | essential | 3 |
+| TKT-33 | important operations on a ticket are recorded | P12, P19 | rule | essential | 3 |
+| TKT-34 | the ticket's full history is preserved | P12, P25 | rule | essential | 3 |
+| TKT-35 | deleting tickets permanently in a way that loses related records is forbidden | P12, P25 | rule | essential | 3 |
+| TKT-36 | ticket categories per company | P25 | function | essential | 3 |
+| TKT-37 | multiple ticket tags per ticket | P25 | function | important | 6 |
+| TKT-38 | a ticket due date tied to the SLA policy | P12, P14 | function | essential | 5 |
 
 ---
 
-## 24. قاعدة البيانات (PART 25)
+## 12. Live conversations (PART 13)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| DB-01 | ٤٤ جدولًا مطلوبًا بالاسم في ١٢ مجموعة (Platform, Identity, Organization, CRM, Support, Communication, SLA, Knowledge, Notifications, Analytics, Audit, Files) | P25 | غير وظيفي | أساسي | 1، 3 |
-| DB-02 | Primary Keys وForeign Keys | P25 | قاعدة | أساسي | 1 |
-| DB-03 | Unique Constraints | P25 | قاعدة | أساسي | 1 |
-| DB-04 | Indexes | P25 | قاعدة | أساسي | 1 |
-| DB-05 | Transactions | P25 | قاعدة | أساسي | 1 |
-| DB-06 | Soft Delete عند الحاجة | P25 | قاعدة | أساسي | 1 |
-| DB-07 | سياسات Cascading سليمة | P25 | قاعدة | أساسي | 1 |
-| DB-08 | Referential Integrity | P25 | قاعدة | أساسي | 1 |
-| DB-09 | UUIDs للكيانات المناسبة | P25 | قاعدة | أساسي | 1 |
-| DB-10 | سياسة حذف واضحة لكل علاقة | P25 | غير وظيفي | أساسي | 0 |
-| DB-11 | ممنوع حذف Organization أو User أو Ticket بشكل يفقد بيانات مهمة بدون إجراء إداري وسياسة احتفاظ | P25 | قاعدة | أساسي | 1 |
-| DB-12 | ERD موثق | P25 | غير وظيفي | أساسي | 0 |
-
----
-
-## 25. معمارية الـBackend (PART 26)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| BE-01 | Modular Architecture بمجلدات modules / common / config / database / jobs / gateways / main.ts | P26 | غير وظيفي | أساسي | 1 |
-| BE-02 | ٢٢ وحدة على الأقل: auth، users، organizations، memberships، roles، permissions، departments، customers، tickets، conversations، messages، attachments، sla، knowledge-base، notifications، analytics، subscriptions، billing، audit-logs، search، files، platform-admin | P26 | غير وظيفي | أساسي | 1 |
-| BE-03 | Controllers لاستقبال الطلبات فقط | P26 | قاعدة | أساسي | كل المراحل |
-| BE-04 | Services لمنطق الأعمال | P26 | قاعدة | أساسي | كل المراحل |
-| BE-05 | Repositories / Data Access Layer للوصول للبيانات | P26 | قاعدة | أساسي | كل المراحل |
-| BE-06 | DTOs للتحقق من المدخلات | P26 | قاعدة | أساسي | كل المراحل |
-| BE-07 | Guards للصلاحيات | P26 | قاعدة | أساسي | 2 |
-| BE-08 | Interceptors للعمليات المشتركة | P26 | قاعدة | أساسي | 1 |
-| BE-09 | Exception Filters لمعالجة الأخطاء | P26 | قاعدة | أساسي | 1 |
-| BE-10 | Transactions للعمليات المركبة | P26 | قاعدة | أساسي | كل المراحل |
-| BE-11 | ممنوع كل النظام في AppModule واحد ضخم | P26 | قاعدة | أساسي | 1 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| COM-01 | live messaging over Socket.IO | P13 | function | essential | 4 |
+| COM-02 | a typing indicator | P13 | function | important | 4 |
+| COM-03 | online and offline status | P13 | function | important | 4 |
+| COM-04 | read receipts | P13 | function | important | 4 |
+| COM-05 | message times shown in the user's time zone | P13, P4.5 | function | essential | 4 |
+| COM-06 | attachments on messages | P13, P23 | function | essential | 4 |
+| COM-07 | message history with pagination | P13 | function | essential | 4 |
+| COM-08 | reconnection handled with no lost messages | P13 | rule | essential | 4 |
+| COM-09 | an unread message counter | P13 | function | essential | 4 |
+| COM-10 | message types: text, image, file, system event | P13 | function | essential | 4 |
+| COM-11 | authentication verified during the socket connection | P13 | rule | essential | 4 |
+| COM-12 | the user's membership of the conversation is verified before any subscription or send | P13 | rule | essential | 4 |
+| COM-13 | conversations isolated by company | P13, P8 | rule | essential | 4 |
+| COM-14 | impersonating a user is prevented (the sender comes from the token, not the payload) | P13, P28 | rule | essential | 4 |
+| COM-15 | files are validated before they are accepted | P13, P23 | rule | essential | 4 |
+| COM-16 | relying on socket rooms alone as a protection mechanism is forbidden | P13 | rule | essential | 4 |
+| COM-17 | a message is stored in the database before it counts as received | P13 | rule | essential | 4 |
+| COM-18 | message ids and idempotency to prevent duplicates on reconnection | P13, P27 | rule | essential | 4 |
 
 ---
 
-## 26. الـAPI (PART 27)
+## 13. Service level agreements (PART 14)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| API-01 | كل المسارات تحت `/api/v1` | P27 | غير وظيفي | أساسي | 1 |
-| API-02 | تغطية مسارات Auth (٧ مسارات) | P27 | وظيفة | أساسي | 2 |
-| API-03 | تغطية مسارات Organizations وMembers وInvitations | P27 | وظيفة | أساسي | 2 |
-| API-04 | تغطية مسارات Users وRoles | P27 | وظيفة | أساسي | 2 |
-| API-05 | تغطية مسارات Customers وDepartments | P27 | وظيفة | أساسي | 3 |
-| API-06 | تغطية مسارات Tickets بما فيها assign/replies/internal-notes/attachments/resolve/reopen | P27 | وظيفة | أساسي | 3 |
-| API-07 | تغطية مسارات Conversations وMessages | P27 | وظيفة | أساسي | 4 |
-| API-08 | تغطية مسارات Notifications | P27 | وظيفة | أساسي | 4 |
-| API-09 | تغطية مسارات Reports (overview، tickets، agents، sla) | P27 | وظيفة | أساسي | 6 |
-| API-10 | تغطية مسارات Billing (plans، subscription، subscribe، cancel، invoices) | P27 | وظيفة | أساسي | 7 |
-| API-11 | تغطية مسارات Audit وKnowledge Base | P27 | وظيفة | أساسي | 5، 7 |
-| API-12 | المسارات المرجعية مش قائمة نهائية — تُضاف كل المسارات اللازمة | P27 | قاعدة | أساسي | كل المراحل |
-| API-13 | توثيق كل مسار في Swagger مع Request وResponse Schemas | P27 | غير وظيفي | أساسي | كل المراحل |
-| API-14 | HTTP Status Codes صحيحة | P27 | قاعدة | أساسي | 1 |
-| API-15 | Pagination موحدة | P27 | غير وظيفي | أساسي | 1 |
-| API-16 | Error Response Format موحد | P27 | غير وظيفي | أساسي | 1 |
-| API-17 | Idempotency للعمليات المالية والقابلة للتكرار | P27 | قاعدة | مهم | 7 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| SLA-01 | SLA policies with: policy name, priority, first response target, resolution target, business hours, holidays, active | P14 | function | essential | 5 |
+| SLA-02 | default values: critical 15 minutes / 2 hours, high 1 hour / 8 hours, medium 4 hours / 24 hours, low 8 hours / 72 hours | P14 | function | essential | 5 |
+| SLA-03 | the default values are editable per company | P14 | function | essential | 5 |
+| SLA-04 | business hours: a weekly schedule, working days, a start and an end time | P14 | function | essential | 5 |
+| SLA-05 | holidays tied to the policy | P14 | function | essential | 5 |
+| SLA-06 | a time zone per policy and company | P14, P4.5 | function | essential | 5 |
+| SLA-07 | response and resolution times computed on the working calendar rather than by subtracting two dates | P14 | rule | essential | 5 |
+| SLA-08 | the clock pauses in pending states according to the company policy | P14 | rule | essential | 5 |
+| SLA-09 | working days and holidays taken into account | P14 | rule | essential | 5 |
+| SLA-10 | warnings before a breach | P14, P16 | function | essential | 5 |
+| SLA-11 | breaches recorded | P14, P25 | function | essential | 5 |
+| SLA-12 | the remaining time shown on the ticket | P14, P12 | function | essential | 5 |
+| SLA-13 | unit tests for the SLA calculation covering the edge cases (daylight saving, holidays, priority change, reopen, time outside working hours, midnight boundaries) | P14, P30 | non-functional | essential | 5, 8 |
 
 ---
 
-## 27. الأمان (PART 28)
+## 14. Knowledge base (PART 15)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| SEC-01 | Argon2id لكلمات المرور | P28 | قاعدة | أساسي | 2 |
-| SEC-02 | Cookies آمنة | P28 | قاعدة | أساسي | 2 |
-| SEC-03 | Refresh Token Rotation | P28 | قاعدة | أساسي | 2 |
-| SEC-04 | Session Revocation | P28 | قاعدة | أساسي | 2 |
-| SEC-05 | Rate Limiting | P28 | قاعدة | أساسي | 2 |
-| SEC-06 | Login Lockout | P28 | قاعدة | أساسي | 2 |
-| SEC-07 | Input Validation | P28 | قاعدة | أساسي | كل المراحل |
-| SEC-08 | Output Encoding | P28 | قاعدة | أساسي | كل المراحل |
-| SEC-09 | XSS Protection | P28 | قاعدة | أساسي | 1 |
-| SEC-10 | SQL Injection Protection (Prisma + استعلامات آمنة) | P28 | قاعدة | أساسي | 1 |
-| SEC-11 | CSRF Protection حسب طريقة المصادقة | P28 | قاعدة | أساسي | 2 |
-| SEC-12 | Secure CORS | P28 | قاعدة | أساسي | 1 |
-| SEC-13 | Security Headers | P28 | قاعدة | أساسي | 1 |
-| SEC-14 | Request Size Limits | P28 | قاعدة | أساسي | 1 |
-| SEC-15 | RBAC | P28 | قاعدة | أساسي | 2 |
-| SEC-16 | Permission Guards | P28 | قاعدة | أساسي | 2 |
-| SEC-17 | Organization Membership Validation | P28 | قاعدة | أساسي | 2 |
-| SEC-18 | Resource Ownership Checks | P28 | قاعدة | أساسي | 3 |
-| SEC-19 | MIME Validation وحدود الحجم والامتدادات المسموحة | P28 | قاعدة | أساسي | 3 |
-| SEC-20 | Random Storage Names وSigned URLs | P28 | قاعدة | أساسي | 3 |
-| SEC-21 | نقطة تكامل Malware Scanning | P28 | قرار | لاحق | 9 |
-| SEC-22 | ممنوع تسجيل كلمات المرور أو الـTokens | P28 | قاعدة | أساسي | 1 |
-| SEC-23 | ممنوع تسريب بيانات بين الشركات | P28 | قاعدة | أساسي | 2 |
-| SEC-24 | حماية البيانات الشخصية وسياسة احتفاظ | P28 | غير وظيفي | مهم | 9 |
-| SEC-25 | إمكانية تصدير بيانات الشركة وفق الصلاحيات | P28 | وظيفة | لاحق | 9 |
-| SEC-26 | تنفيذ طلبات الحذف وفق سياسة الاحتفاظ والمتطلبات القانونية | P28 | قرار | لاحق | 9 |
-| SEC-27 | ممنوع ادعاء اعتماد أمني أو قانوني بدون مراجعة متخصصة | P28 | قاعدة | أساسي | 9 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| KB-01 | pages: knowledge base home, categories, article detail, article editor, article management | P15 | function | important | 5 |
+| KB-02 | article fields: title, slug, summary, content, category, author, status, language, published at | P15 | function | important | 5 |
+| KB-03 | a rich text editor for articles | P15 | function | important | 5 |
+| KB-04 | uploading images inside an article | P15, P23 | function | important | 5 |
+| KB-05 | searching articles | P15, P24 | function | important | 5 |
+| KB-06 | categories and tags | P15 | function | important | 5 |
+| KB-07 | article states: draft, published, archived | P15 | function | important | 5 |
+| KB-08 | article feedback | P15 | function | later | 5 |
+| KB-09 | related articles | P15 | function | later | 5 |
+| KB-10 | Arabic and English content, with each language version having its own publication state | P15 | rule | important | 5 |
+| KB-11 | assuming a machine translation is an approved version is forbidden | P15 | rule | important | 5 |
+| KB-12 | a slug unique inside the company and the language | P15, P25 | rule | important | 5 |
 
 ---
 
-## 28. الأداء والتوسع (PART 29)
+## 15. Notifications (PART 16)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| PERF-01 | Database Indexing مدروس | P29 | غير وظيفي | أساسي | 1 |
-| PERF-02 | Pagination في كل القوائم | P29 | غير وظيفي | أساسي | كل المراحل |
-| PERF-03 | Query Optimization وتجنب N+1 | P29 | غير وظيفي | أساسي | كل المراحل |
-| PERF-04 | Redis Caching بسياسة Invalidation واضحة | P29 | غير وظيفي | مهم | 2 |
-| PERF-05 | Background Processing للمهام الثقيلة | P29، P16 | غير وظيفي | أساسي | 4 |
-| PERF-06 | Lazy Loading وCode Splitting في الـFrontend | P29 | غير وظيفي | مهم | 1 |
-| PERF-07 | Image Optimization | P29 | غير وظيفي | مهم | 9 |
-| PERF-08 | Efficient React Rendering | P29 | غير وظيفي | مهم | كل المراحل |
-| PERF-09 | Connection Pooling | P29 | غير وظيفي | أساسي | 1 |
-| PERF-10 | ممنوع كاش لبيانات حساسة في كاش مشترك بدون عزل شركات | P29 | قاعدة | أساسي | 2 |
-| PERF-11 | Health Checks | P29 | وظيفة | مهم | 1 |
-
----
-
-## 29. الاختبارات (PART 30)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| TST-01 | Unit Tests لخدمات المصادقة | P30 | غير وظيفي | أساسي | 8 |
-| TST-02 | Unit Tests للصلاحيات | P30 | غير وظيفي | أساسي | 8 |
-| TST-03 | Unit Tests لمنطق التذاكر | P30 | غير وظيفي | أساسي | 8 |
-| TST-04 | Unit Tests لحاسبة SLA | P30، P14 | غير وظيفي | أساسي | 5، 8 |
-| TST-05 | Unit Tests لحدود الاشتراك | P30 | غير وظيفي | أساسي | 8 |
-| TST-06 | Unit Tests لقواعد الإشعارات | P30 | غير وظيفي | أساسي | 8 |
-| TST-07 | Integration Tests لقاعدة البيانات | P30 | غير وظيفي | أساسي | 8 |
-| TST-08 | Integration Tests للـREST APIs | P30 | غير وظيفي | أساسي | 8 |
-| TST-09 | Integration Tests للـTransactions | P30 | غير وظيفي | أساسي | 8 |
-| TST-10 | Integration Tests لعزل الشركات | P30، P8 | غير وظيفي | أساسي | 8 |
-| TST-11 | Integration Tests لرفع الملفات | P30 | غير وظيفي | أساسي | 8 |
-| TST-12 | Integration Tests للمهام الخلفية | P30 | غير وظيفي | أساسي | 8 |
-| TST-13 | E2E: المسار الكامل ١١ خطوة (تسجيل شركة → تقرير) | P30 | غير وظيفي | أساسي | 8 |
-| TST-14 | E2E سلبي: عميل يصل لتذكرة غيره | P30 | غير وظيفي | أساسي | 8 |
-| TST-15 | E2E سلبي: موظف يصل لشركة أخرى | P30 | غير وظيفي | أساسي | 8 |
-| TST-16 | E2E سلبي: استخدام صلاحية غير ممنوحة | P30 | غير وظيفي | أساسي | 8 |
-| TST-17 | E2E سلبي: رفع ملف غير مسموح | P30 | غير وظيفي | أساسي | 8 |
-| TST-18 | E2E سلبي: إعادة إرسال طلب مالي | P30 | غير وظيفي | أساسي | 8 |
-| TST-19 | E2E: تغيير اللغة أثناء العمل والتبديل بين RTL وLTR | P30 | غير وظيفي | أساسي | 8 |
-| TST-20 | E2E: كل الصفحات على الموبايل | P30، P5.5 | غير وظيفي | أساسي | 8 |
-| TST-21 | ممنوع اعتبار الاختبار ناجحًا بدون تنفيذ فعلي والتحقق من النتيجة | P30 | قاعدة | أساسي | 8 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| NTF-01 | events: new ticket, ticket assignment, new reply, status change, SLA warning, SLA breach, new invitation, subscription expiration, payment status change | P16 | function | essential | 4 |
+| NTF-02 | two channels: in-app and email | P16 | function | essential | 4 |
+| NTF-03 | a notification centre | P16 | function | essential | 4 |
+| NTF-04 | an unread counter | P16 | function | essential | 4 |
+| NTF-05 | mark as read and mark all as read | P16 | function | essential | 4 |
+| NTF-06 | delete a notification | P16 | function | important | 4 |
+| NTF-07 | notification preferences per user | P16, P22 | function | important | 4 |
+| NTF-08 | background delivery through the queue | P16 | rule | essential | 4 |
+| NTF-09 | retry policies and dead-letter handling for failed jobs | P16 | rule | essential | 4 |
+| NTF-10 | notifications are confined to the recipient's company — a notification crossing a company is forbidden | P8, P16 | rule | essential | 4 |
 
 ---
 
-## 30. البيانات التجريبية (PART 31)
+## 16. Analytics and reports (PART 17)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| SEED-01 | Seed Script احترافي | P31 | غير وظيفي | مهم | 3 |
-| SEED-02 | Demo Organization + Owner + Admin + Manager + Agents + Customers + Departments + Tickets + Conversations + Knowledge Articles | P31 | غير وظيفي | مهم | 3 |
-| SEED-03 | أسماء عربية وإنجليزية في البيانات التجريبية | P31 | غير وظيفي | مهم | 3 |
-| SEED-04 | ممنوع بيانات أشخاص حقيقيين بدون إذن | P31 | قاعدة | أساسي | 3 |
-| SEED-05 | حسابات Demo موثقة في README | P31، P33 | غير وظيفي | مهم | 9 |
-| SEED-06 | كلمات المرور الافتراضية ما تعملش في Production | P31 | قاعدة | أساسي | 9 |
-
----
-
-## 31. DevOps والنشر (PART 32)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| OPS-01 | Dockerfile للـFrontend | P32 | غير وظيفي | أساسي | 1 |
-| OPS-02 | Dockerfile للـBackend | P32 | غير وظيفي | أساسي | 1 |
-| OPS-03 | Docker Compose يشغّل التطبيق + PostgreSQL + Redis | P32 | غير وظيفي | أساسي | 1 |
-| OPS-04 | إعداد التخزين | P32 | غير وظيفي | أساسي | 3 |
-| OPS-05 | قوالب متغيرات البيئة | P32 | غير وظيفي | أساسي | 1 |
-| OPS-06 | إعداد Production منفصل | P32 | غير وظيفي | أساسي | 9 |
-| OPS-07 | GitHub Actions: Install، Type Check، Lint، Unit، Integration، Build Frontend، Build Backend | P32 | غير وظيفي | مهم | 9 |
-| OPS-08 | `docker compose up --build` يشغّل بيئة التطوير بسهولة | P32 | غير وظيفي | أساسي | 1 |
-| OPS-09 | تعليمات إنشاء قاعدة البيانات والـMigrations والـSeed | P32 | غير وظيفي | أساسي | 1 |
-| OPS-10 | ممنوع تشغيل Migrations بشكل عشوائي عند بدء عدة نسخ متزامنة | P32 | قاعدة | مهم | 9 |
-| OPS-11 | الـWorkflow يفشل عند وجود أخطاء حرجة | P32 | قاعدة | مهم | 9 |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| RPT-01 | KPI cards: total, open, in progress, pending, resolved, overdue, average response time, average resolution time, customer satisfaction | P17 | function | essential | 6 |
+| RPT-02 | charts: tickets over time, by status, by priority, by department, agent performance, SLA compliance, CSAT | P17 | function | essential | 6 |
+| RPT-03 | filters: today, last 7, last 30, last 90, a custom range, department, agent, priority | P17 | function | essential | 6 |
+| RPT-04 | reports: tickets, agent performance, SLA, customers, departments | P17 | function | important | 6 |
+| RPT-05 | export to CSV, XLSX and PDF | P17 | function | important | 6 |
+| RPT-06 | every report respects the user's permissions | P17, P9 | rule | essential | 6 |
+| RPT-07 | every report is isolated by company | P17, P8 | rule | essential | 6 |
+| RPT-08 | every number comes from the database, with hardcoded values forbidden | P1, P17 | rule | essential | 6 |
+| RPT-09 | report exports tracked for heavy operations | P25 | function | important | 6 |
 
 ---
 
-## 32. التوثيق (PART 33) وبنية المشروع (PART 34)
+## 17. Customer satisfaction (PART 18)
 
-| الكود | المتطلب | المصدر | النوع | الأولوية | المرحلة |
-|-------|---------|--------|------|----------|---------|
-| DOC-01 | مجلد `docs` فيه ١٦ مستندًا: product-requirements، software-architecture، database-design، erd، api-reference، authentication-flow، authorization-matrix، multi-tenancy، business-rules، sla-logic، localization-and-rtl، security، testing-strategy، deployment، user-guide، developer-guide | P33 | غير وظيفي | مهم | كل المراحل |
-| DOC-02 | README احترافي: Introduction، Features، Screenshots، Architecture، Tech Stack، Installation، Environment Variables، Database Setup، Docker Setup، Demo Accounts، API Documentation، Testing، Deployment | P33 | غير وظيفي | مهم | 9 |
-| DOC-03 | ممنوع صور وهمية تُعرض كأنها Screenshots فعلية | P33 | قاعدة | أساسي | 9 |
-| STR-01 | Monorepo: apps/web، apps/api، packages/shared، packages/config، docs، docker، .github | P34 | غير وظيفي | أساسي | 1 |
-| STR-02 | بنية الـFrontend المحددة (app، assets، components، features/*، layouts، hooks، lib، locales، routes، services، stores، styles، types) | P34 | غير وظيفي | أساسي | 1 |
-| STR-03 | بنية الـBackend المحددة (modules، common، config، database، jobs، gateways، main.ts) | P34 | غير وظيفي | أساسي | 1 |
-| STR-04 | فصل واضح بين المكونات والوحدات | P34 | قاعدة | أساسي | كل المراحل |
-
----
-
-## 33. معايير الإنجاز (PART 36)
-
-| الكود | المتطلب | المصدر | النوع | الأولوية |
-|-------|---------|--------|------|----------|
-| DOD-01 | الـFrontend متصل فعليًا بالـBackend | P36 | غير وظيفي | أساسي |
-| DOD-02 | كل الصفحات الأساسية تعمل | P36 | غير وظيفي | أساسي |
-| DOD-03 | كل الأزرار الأساسية تؤدي وظائفها | P36 | غير وظيفي | أساسي |
-| DOD-04 | Authentication يعمل | P36 | غير وظيفي | أساسي |
-| DOD-05 | Multi-Tenancy يعمل مع اختبارات عزل | P36 | غير وظيفي | أساسي |
-| DOD-06 | Roles & Permissions تعمل | P36 | غير وظيفي | أساسي |
-| DOD-07 | التذاكر تعمل من البداية للنهاية | P36 | غير وظيفي | أساسي |
-| DOD-08 | المحادثات الفورية تعمل | P36 | غير وظيفي | أساسي |
-| DOD-09 | الإشعارات تعمل | P36 | غير وظيفي | أساسي |
-| DOD-10 | SLA يعمل وفق قواعد العمل | P36 | غير وظيفي | أساسي |
-| DOD-11 | التقارير على بيانات حقيقية | P36 | غير وظيفي | أساسي |
-| DOD-12 | Knowledge Base تعمل | P36 | غير وظيفي | أساسي |
-| DOD-13 | الاشتراكات التجريبية تعمل | P36 | غير وظيفي | أساسي |
-| DOD-14 | Super Admin يعمل | P36 | غير وظيفي | أساسي |
-| DOD-15 | العربية تعمل بالكامل | P36 | غير وظيفي | أساسي |
-| DOD-16 | الإنجليزية تعمل بالكامل | P36 | غير وظيفي | أساسي |
-| DOD-17 | RTL وLTR يعملان في كل الصفحات | P36 | غير وظيفي | أساسي |
-| DOD-18 | Light وDark Mode يعملان | P36 | غير وظيفي | أساسي |
-| DOD-19 | Responsive Design يعمل | P36 | غير وظيفي | أساسي |
-| DOD-20 | Database Migrations تعمل | P36 | غير وظيفي | أساسي |
-| DOD-21 | Docker يعمل | P36 | غير وظيفي | أساسي |
-| DOD-22 | الاختبارات الأساسية ناجحة | P36 | غير وظيفي | أساسي |
-| DOD-23 | Swagger متاحة | P36 | غير وظيفي | أساسي |
-| DOD-24 | README مكتمل | P36 | غير وظيفي | أساسي |
-| DOD-25 | ممنوع أسرار في المستودع | P36 | غير وظيفي | أساسي |
-| DOD-26 | ممنوع وظائف أساسية مزيفة أو Mocked | P36 | غير وظيفي | أساسي |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| CSAT-01 | send a rating request to the customer after the ticket is resolved | P18 | function | important | 5 |
+| CSAT-02 | a rating from 1 to 5 | P18 | function | important | 5 |
+| CSAT-03 | fields: rating, optional comment, ticket id, customer id, submitted at | P18 | function | important | 5 |
+| CSAT-04 | duplicate ratings for the same ticket prevented according to the system policy | P18 | rule | important | 5 |
+| CSAT-05 | the average rating and the satisfaction percentage shown on the dashboard | P18, P17 | function | important | 6 |
+| CSAT-06 | a customer cannot rate a ticket that is not theirs | P18, P12 | rule | essential | 5 |
 
 ---
 
-## 34. إحصاء التغطية
+## 18. Audit logs (PART 19)
 
-| المجموعة | عدد المتطلبات | المجموعة | عدد المتطلبات |
-|----------|----------------|----------|----------------|
-| قواعد العملية (PROC) | ٢٧ | المنتج (PRD) | ٧ |
-| التقنيات (STK) | ١٢ | اللغات وRTL (I18N) | ١٨ |
-| التصميم (UI) | ٢١ | الصفحات العامة (PUB) | ٨ |
-| المصادقة (AUTH) | ١٦ | تعدد الشركات (TEN) | ١٢ |
-| المستخدمون (USR) | ٢٠ | الأقسام (DEP) | ٨ |
-| العملاء (CRM) | ١١ | التذاكر (TKT) | ٣٨ |
-| المحادثات (COM) | ١٨ | SLA | ١٣ |
-| قاعدة المعرفة (KB) | ١٢ | الإشعارات (NTF) | ١٠ |
-| التقارير (RPT) | ٩ | رضا العملاء (CSAT) | ٦ |
-| التدقيق (AUD) | ٥ | الفوترة (BIL) | ١٦ |
-| السوبر أدمن (ADM) | ٨ | الإعدادات (SET) | ٤ |
-| الملفات (FIL) | ١١ | البحث (SRCH) | ٦ |
-| قاعدة البيانات (DB) | ١٢ | الـBackend (BE) | ١١ |
-| الـAPI | ١٧ | الأمان (SEC) | ٢٧ |
-| الأداء (PERF) | ١١ | الاختبارات (TST) | ٢١ |
-| البيانات التجريبية (SEED) | ٦ | DevOps (OPS) | ١١ |
-| التوثيق (DOC) | ٣ | بنية المشروع (STR) | ٤ |
-| معايير الإنجاز (DOD) | ٢٦ | | |
-| **الإجمالي** | **٤٦٥ متطلب** | | |
-
-**ملاحظة:** المتطلبات دي مش كلها بنفس الحجم. `TKT-10` (فورم إنشاء تذكرة) أصغر من `SLA-07` (حساب SLA على تقويم عمل) بمرات. الوزن الحقيقي للشغل في `10-roadmap.md`.
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| AUD-01 | log fields: actor, organization, action, entity type, entity id, previous values, new values, timestamp, request context | P19 | function | essential | 2 |
+| AUD-02 | record: sign-in, sign-out, user creation, permission changes, ticket assignment, ticket status changes, customer updates, settings changes, subscription changes | P19 | rule | essential | 2 to 7 |
+| AUD-03 | recording passwords, refresh tokens or unnecessary sensitive data is forbidden | P19, P28 | rule | essential | 2 |
+| AUD-04 | logs cannot be edited or deleted by ordinary users | P19 | rule | essential | 2 |
+| AUD-05 | logs shown only to a holder of `audit_logs.view` | P9, P19 | function | important | 7 |
 
 ---
 
-## 35. تعارضات ونقاط المواصفات ساكتة عنها
+## 19. Subscriptions and billing (PART 20)
 
-الجدول ده هو ثمرة تحليل المواصفات: ١٨ نقطة إما متعارضة داخليًا أو ساكتة عن قرار لازم. كل واحدة ليها قرار مقترح، والقرارات اللي محتاجة موافقتك متجمعة في `11-decisions-needed.md`.
-
-| # | النقطة | الأجزاء | التعارض أو الفراغ | القرار المقترح |
-|---|--------|---------|--------------------|----------------|
-| C-01 | العميل: User ولا Customer؟ | P2، P9، P11، P25 | P9 بيحط Customer كدور، P25 بيحط Customers كجدول مستقل، ومش واضح إذا كان العميل بيسجل دخول كـUser | العميل كيان مستقل في `customers`، ولو عايز بوابة يدخل، يتربط بـ`users` بعلاقة اختيارية 1:1 |
-| C-02 | مستخدم في أكثر من شركة؟ | P5.2، P8، P25 | Organization Switcher بيفترض إمكانية التبديل، ومفيش نص صريح | `memberships` علاقة متعدد-لمتعدد: مستخدم واحد بعدة شركات، والدور لكل شركة |
-| C-03 | Super Admin عضو ولا لأ؟ | P2، P21، P25 | P21 بيقول معزول عن حسابات الشركات | Super Admin مستخدم بـ`is_platform_admin=true` بدون Membership، ومساره منفصل `/admin-platform` |
-| C-04 | Reopened حالة ولا انتقال؟ | P12 | الحالة مذكورة في القائمة كحالة، والمنطق الطبيعي إنها انتقال لـOpen | تُخزن كحالة `reopened` فعلية (احترامًا للنص) مع الاحتفاظ بعدّاد `reopen_count` |
-| C-05 | إيقاف عدّاد SLA | P14 | "وفق سياسة الشركة" بدون تحديد الحالات | إعداد لكل سياسة: هل `Pending` توقف العدّاد؟ والافتراضي: توقف |
-| C-06 | حذف التذاكر | P9، P12، P25 | صلاحية `tickets.delete` موجودة، والنص بيمنع الحذف النهائي | الصلاحية تعمل Soft Delete + أرشفة، والحذف النهائي إداري فقط |
-| C-07 | Testimonials في الصفحة العامة | P6.1، P33 | مطلوب آراء عملاء، وممنوع تلفيق محتوى | تُترك المساحة فاضية أو تُخفى لحد وجود عملاء حقيقيين بإذنهم |
-| C-08 | البحث العربي | P24، P4 | مطلوب بحث عربي وإنجليزي بدون تحديد التقنية | PostgreSQL: `pg_trgm` + `unaccent` + `tsvector`، مع مراجعة محرك بحث خارجي لو الحجم كبر |
-| C-09 | توليد PDF عربي | P17 | مطلوب تصدير PDF مع RTL | توليد على السيرفر بخط عربي مضمّن (مش طباعة من المتصفح) |
-| C-10 | حد التذاكر في الخطة | P20 | "Max Tickets" بدون تحديد الفترة | حد شهري، ويُحسب من `created_at`، ويظهر في شاشة الاستهلاك |
-| C-11 | شكل رقم التذكرة | P12 | "رقم فريد" بدون صيغة | `{ORG_SHORT}-{SEQ}` مثل `ACME-1042`، التسلسل لكل شركة، والرقم للعرض والـUUID للمفتاح |
-| C-12 | محادثات مقابل رسائل تذكرة | P12، P13، P25 | نظاما رسائل منفصلان بلا توضيح العلاقة | `TicketMessages` للردود الرسمية والملاحظات، `ConversationMessages` للدردشة الحية، ومحادثة تقدر تتربط بتذكرة |
-| C-13 | اللغة الافتراضية | P4.1، P21، P22 | افتراضي المنصة عربي، وافتراضي الشركة والمستخدم ممكن يختلفوا | ترتيب الأولوية: تفضيل المستخدم ← إعداد الشركة ← إعداد المنصة ← `ar` |
-| C-14 | تعدد الجلسات | P7، P22 | Refresh Rotation + قائمة جلسات قابلة للإلغاء بدون تصميم | جدول `user_sessions` لكل جهاز، وإلغاء الجلسة يلغي سلسلة الـRefresh الخاصة بيها |
-| C-15 | الفواتير والمدفوعات | P20، P25 | PaymentTransactions وInvoices موجودين، والدفع محاكاة | الدفع محاكاة موثقة، والـWebhook عقد موثق جاهز للتوصيل، وممنوع ادعاء تحصيل |
-| C-16 | MRR في لوحة المنصة | P21 | مطلوب MRR وممنوع حساب إيرادات من مدفوعات تجريبية | يُحسب من أسعار الخطط × الاشتراكات النشطة ويُوسم "تقديري (محاكاة)" |
-| C-17 | حدود التخزين | P20، P23 | Storage Limit في الخطة بدون طريقة حساب | مجموع `stored_files.size_bytes` لكل شركة، ويُفحص قبل كل رفع |
-| C-18 | الأرشيف بعد انتهاء الاشتراك | P20، P25 | "سياسة قراءة وكتابة واضحة" بدون تحديد | بعد `Expired`: قراءة فقط + تصدير، والكتابة تتوقف، والبيانات ما تتحذفش |
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| BIL-01 | four plans: Free, Pro, Business, Enterprise | P20 | function | important | 7 |
+| BIL-02 | plan fields: name, description, monthly price, annual price, max users, max customers, max tickets, storage limit, feature flags | P20 | function | important | 7 |
+| BIL-03 | subscription states: trial, active, past due, canceled, expired | P20 | function | important | 7 |
+| BIL-04 | a pricing page and a plan comparison | P20, P6.1 | function | important | 7 |
+| BIL-05 | subscribe, upgrade, downgrade, cancel, renew | P20 | function | important | 7 |
+| BIL-06 | an invoice history and billing data | P20 | function | important | 7 |
+| BIL-07 | showing usage against the limits | P20 | function | important | 7 |
+| BIL-08 | preventing a plan limit from being exceeded, in the backend | P20 | rule | important | 7 |
+| BIL-09 | a warning when approaching the limits | P20, P16 | function | important | 7 |
+| BIL-10 | deleting a company's data when the subscription ends is forbidden | P20, P25 | rule | essential | 7 |
+| BIL-11 | a clear read and write policy after the subscription ends | P20 | decision | important | 7 |
+| BIL-12 | every subscription change recorded | P20, P19 | rule | important | 7 |
+| BIL-13 | verifying the payment provider's webhooks when integrated | P20, P27 | rule | later | 7 |
+| BIL-14 | treating a payment as successful because of a frontend response is forbidden | P20 | rule | essential | 7 |
+| BIL-15 | first version: payment simulation stated clearly, with no claim of real collection | P20 | rule | essential | 7 |
+| BIL-16 | idempotency for money operations | P27 | rule | important | 7 |
 
 ---
 
-## 36. متطلبات مستحيلة بدون خدمة خارجية
+## 20. The Super Admin area (PART 21)
 
-دي متطلبات موجودة في المواصفات ومستحيل تتنفذ "حقيقية" من غير حساب خارجي. القاعدة المطبقة هي PROC-24: واجهة تكامل واضحة + توثيق التفعيل + ممنوع الادعاء.
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| ADM-01 | a completely separate area for platform management | P21 | function | important | 7 |
+| ADM-02 | dashboard: total organizations, active, suspended, total users, active subscriptions, trial subscriptions, MRR, platform activity | P21 | function | important | 7 |
+| ADM-03 | computing real revenue from simulated payments is forbidden | P21 | rule | important | 7 |
+| ADM-04 | organization management: view, search, filter, details, activate, suspend, reactivate, subscription, usage, activity | P21 | function | important | 7 |
+| ADM-05 | plan management: create, edit, activate, deactivate, set limits, set features | P21 | function | important | 7 |
+| ADM-06 | platform settings: general, email, default language, default theme, security policies, maintenance mode | P21 | function | later | 7 |
+| ADM-07 | the Super Admin is isolated from company accounts | P21 | rule | essential | 7 |
+| ADM-08 | platform management operations carry additional auditing | P21 | rule | important | 7 |
 
-| المتطلب | الخدمة الخارجية | الحل في البيئة المحلية | الحالة |
-|---------|------------------|--------------------------|--------|
-| إرسال بريد التحقق والدعوات والإشعارات (AUTH-13، USR-05، NTF-02) | SMTP / مزود بريد | MailHog أو سجل مكتوب في التطوير | واجهة `MailProvider` + تنفيذ محلي |
-| تخزين الملفات (FIL-04) | S3-Compatible | مشغّل تخزين محلي على القرص بنفس الواجهة | `StorageProvider` بواجهة واحدة |
-| التحصيل المالي (BIL-05) | بوابة دفع | محاكاة كاملة + Webhook موثق | خارج نطاق النسخة الأولى |
-| فحص الفيروسات (FIL-11، SEC-21) | خدمة فحص | نقطة تكامل معطلة صراحة | واجهة `ScanProvider` |
-| رابط ديمو عام | استضافة | لا شيء | يحتاج قرارك |
+---
+
+## 21. Settings (PART 22)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| SET-01 | personal settings: name, avatar, email, phone, password, language, theme, time zone | P22 | function | essential | 2 |
+| SET-02 | company settings: company name, logo, description, contact email, phone, website, address, default language, time zone, working hours | P22 | function | important | 3 |
+| SET-03 | security settings: active sessions, revoke sessions, password update, sign-in history | P22 | function | important | 2 |
+| SET-04 | notification settings: email preferences, in-app preferences, notification categories | P22, P16 | function | important | 4 |
+
+---
+
+## 22. File management (PART 23)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| FIL-01 | an independent file service: upload, download, delete, preview | P23 | function | essential | 3 |
+| FIL-02 | file metadata | P23, P25 | function | essential | 3 |
+| FIL-03 | size and MIME type validation | P23 | rule | essential | 3 |
+| FIL-04 | S3-compatible storage | P23, P32 | rule | essential | 3 |
+| FIL-05 | storing large files inside PostgreSQL is forbidden | P23 | rule | essential | 3 |
+| FIL-06 | validating the file's content, not only its extension | P23, P28 | rule | essential | 3 |
+| FIL-07 | disallowed executable files blocked | P23, P28 | rule | essential | 3 |
+| FIL-08 | signed URLs where needed | P23, P28 | rule | essential | 3 |
+| FIL-09 | files isolated by company and permissions | P23, P8 | rule | essential | 3 |
+| FIL-10 | random storage names | P28 | rule | essential | 3 |
+| FIL-11 | a documented virus scanning integration point | P23, P28 | decision | later | 9 |
+
+---
+
+## 23. Search (PART 24)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| SRCH-01 | global search across tickets, customers, users, conversations and knowledge articles | P24 | function | important | 9 |
+| SRCH-02 | Arabic and English search | P24 | function | important | 9 |
+| SRCH-03 | partial matching | P24 | function | important | 9 |
+| SRCH-04 | pagination of results | P24 | function | important | 9 |
+| SRCH-05 | results aware of the user's permissions | P24, P9 | rule | essential | 9 |
+| SRCH-06 | results from another company appearing is forbidden | P24 | rule | essential | 9 |
+
+---
+
+## 24. The database (PART 25)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| DB-01 | 44 tables required by name in 12 groups (platform, identity, organization, CRM, support, communication, SLA, knowledge, notifications, analytics, audit, files) | P25 | non-functional | essential | 1, 3 |
+| DB-02 | primary keys and foreign keys | P25 | rule | essential | 1 |
+| DB-03 | unique constraints | P25 | rule | essential | 1 |
+| DB-04 | indexes | P25 | rule | essential | 1 |
+| DB-05 | transactions | P25 | rule | essential | 1 |
+| DB-06 | soft delete where needed | P25 | rule | essential | 1 |
+| DB-07 | sound cascading policies | P25 | rule | essential | 1 |
+| DB-08 | referential integrity | P25 | rule | essential | 1 |
+| DB-09 | UUIDs for the entities that suit them | P25 | rule | essential | 1 |
+| DB-10 | a clear deletion policy for every relationship | P25 | non-functional | essential | 0 |
+| DB-11 | deleting an organization, user or ticket in a way that loses important data, without an administrative procedure and a retention policy, is forbidden | P25 | rule | essential | 1 |
+| DB-12 | a documented ERD | P25 | non-functional | essential | 0 |
+
+**Note on DB-01:** 44 is what PART 25 asked for by name. The build has 55 tables; `03-database.md`
+carries the real list and the changelog line that records the divergence.
+
+---
+
+## 25. The backend architecture (PART 26)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| BE-01 | modular architecture with the folders modules / common / config / database / jobs / gateways / main.ts | P26 | non-functional | essential | 1 |
+| BE-02 | at least 22 modules: auth, users, organizations, memberships, roles, permissions, departments, customers, tickets, conversations, messages, attachments, sla, knowledge-base, notifications, analytics, subscriptions, billing, audit-logs, search, files, platform-admin | P26 | non-functional | essential | 1 |
+| BE-03 | controllers receive requests and nothing more | P26 | rule | essential | all phases |
+| BE-04 | services hold the business logic | P26 | rule | essential | all phases |
+| BE-05 | repositories / a data access layer for reaching the data | P26 | rule | essential | all phases |
+| BE-06 | DTOs for input validation | P26 | rule | essential | all phases |
+| BE-07 | guards for permissions | P26 | rule | essential | 2 |
+| BE-08 | interceptors for shared operations | P26 | rule | essential | 1 |
+| BE-09 | exception filters for error handling | P26 | rule | essential | 1 |
+| BE-10 | transactions for compound operations | P26 | rule | essential | all phases |
+| BE-11 | the whole system inside one giant AppModule is forbidden | P26 | rule | essential | 1 |
+
+**Note on BE-02:** the plan asked for at least 22 modules. The build has 21 directories under
+`apps/api/src/modules`, with some responsibilities combined: organization data is served by auth
+(registration), settings and platform-admin, memberships by users and invitations, permissions by
+roles, messages by conversations, files by storage, and analytics by dashboard and reports.
+`02-architecture.md` describes the structure as built.
+
+---
+
+## 26. The API (PART 27)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| API-01 | every route under `/api/v1` | P27 | non-functional | essential | 1 |
+| API-02 | auth routes covered (7 routes) | P27 | function | essential | 2 |
+| API-03 | organizations, members and invitations routes covered | P27 | function | essential | 2 |
+| API-04 | users and roles routes covered | P27 | function | essential | 2 |
+| API-05 | customers and departments routes covered | P27 | function | essential | 3 |
+| API-06 | ticket routes covered, including assign / replies / internal-notes / attachments / resolve / reopen | P27 | function | essential | 3 |
+| API-07 | conversations and messages routes covered | P27 | function | essential | 4 |
+| API-08 | notifications routes covered | P27 | function | essential | 4 |
+| API-09 | reports routes covered (overview, tickets, agents, sla) | P27 | function | essential | 6 |
+| API-10 | billing routes covered (plans, subscription, subscribe, cancel, invoices) | P27 | function | essential | 7 |
+| API-11 | audit and knowledge base routes covered | P27 | function | essential | 5, 7 |
+| API-12 | the reference routes are not a final list — every route the system needs is added | P27 | rule | essential | all phases |
+| API-13 | every route documented in Swagger with request and response schemas | P27 | non-functional | essential | all phases |
+| API-14 | correct HTTP status codes | P27 | rule | essential | 1 |
+| API-15 | consistent pagination | P27 | non-functional | essential | 1 |
+| API-16 | a consistent error response format | P27 | non-functional | essential | 1 |
+| API-17 | idempotency for money operations and operations that can be repeated | P27 | rule | important | 7 |
+
+---
+
+## 27. Security (PART 28)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| SEC-01 | Argon2id for passwords | P28 | rule | essential | 2 |
+| SEC-02 | secure cookies | P28 | rule | essential | 2 |
+| SEC-03 | refresh token rotation | P28 | rule | essential | 2 |
+| SEC-04 | session revocation | P28 | rule | essential | 2 |
+| SEC-05 | rate limiting | P28 | rule | essential | 2 |
+| SEC-06 | login lockout | P28 | rule | essential | 2 |
+| SEC-07 | input validation | P28 | rule | essential | all phases |
+| SEC-08 | output encoding | P28 | rule | essential | all phases |
+| SEC-09 | XSS protection | P28 | rule | essential | 1 |
+| SEC-10 | SQL injection protection (Prisma and safe queries) | P28 | rule | essential | 1 |
+| SEC-11 | CSRF protection suited to the authentication method | P28 | rule | essential | 2 |
+| SEC-12 | secure CORS | P28 | rule | essential | 1 |
+| SEC-13 | security headers | P28 | rule | essential | 1 |
+| SEC-14 | request size limits | P28 | rule | essential | 1 |
+| SEC-15 | RBAC | P28 | rule | essential | 2 |
+| SEC-16 | permission guards | P28 | rule | essential | 2 |
+| SEC-17 | organization membership validation | P28 | rule | essential | 2 |
+| SEC-18 | resource ownership checks | P28 | rule | essential | 3 |
+| SEC-19 | MIME validation, size limits and allowed extensions | P28 | rule | essential | 3 |
+| SEC-20 | random storage names and signed URLs | P28 | rule | essential | 3 |
+| SEC-21 | a malware scanning integration point | P28 | decision | later | 9 |
+| SEC-22 | logging passwords or tokens is forbidden | P28 | rule | essential | 1 |
+| SEC-23 | leaking data between companies is forbidden | P28 | rule | essential | 2 |
+| SEC-24 | personal data protection and a retention policy | P28 | non-functional | important | 9 |
+| SEC-25 | the ability to export a company's data according to permissions | P28 | function | later | 9 |
+| SEC-26 | carrying out deletion requests according to the retention policy and legal requirements | P28 | decision | later | 9 |
+| SEC-27 | claiming a security or legal certification without specialist review is forbidden | P28 | rule | essential | 9 |
+
+---
+
+## 28. Performance and scaling (PART 29)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| PERF-01 | considered database indexing | P29 | non-functional | essential | 1 |
+| PERF-02 | pagination on every list | P29 | non-functional | essential | all phases |
+| PERF-03 | query optimisation and avoiding N+1 | P29 | non-functional | essential | all phases |
+| PERF-04 | Redis caching with a clear invalidation policy | P29 | non-functional | important | 2 |
+| PERF-05 | background processing for heavy work | P29, P16 | non-functional | essential | 4 |
+| PERF-06 | lazy loading and code splitting in the frontend | P29 | non-functional | important | 1 |
+| PERF-07 | image optimisation | P29 | non-functional | important | 9 |
+| PERF-08 | efficient React rendering | P29 | non-functional | important | all phases |
+| PERF-09 | connection pooling | P29 | non-functional | essential | 1 |
+| PERF-10 | caching sensitive data in a shared cache without company isolation is forbidden | P29 | rule | essential | 2 |
+| PERF-11 | health checks | P29 | function | important | 1 |
+
+---
+
+## 29. Tests (PART 30)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| TST-01 | unit tests for the authentication services | P30 | non-functional | essential | 8 |
+| TST-02 | unit tests for permissions | P30 | non-functional | essential | 8 |
+| TST-03 | unit tests for the ticket logic | P30 | non-functional | essential | 8 |
+| TST-04 | unit tests for the SLA calculator | P30, P14 | non-functional | essential | 5, 8 |
+| TST-05 | unit tests for the subscription limits | P30 | non-functional | essential | 8 |
+| TST-06 | unit tests for the notification rules | P30 | non-functional | essential | 8 |
+| TST-07 | integration tests for the database | P30 | non-functional | essential | 8 |
+| TST-08 | integration tests for the REST APIs | P30 | non-functional | essential | 8 |
+| TST-09 | integration tests for transactions | P30 | non-functional | essential | 8 |
+| TST-10 | integration tests for company isolation | P30, P8 | non-functional | essential | 8 |
+| TST-11 | integration tests for file upload | P30 | non-functional | essential | 8 |
+| TST-12 | integration tests for background jobs | P30 | non-functional | essential | 8 |
+| TST-13 | E2E: the full eleven-step path (company registration to report) | P30 | non-functional | essential | 8 |
+| TST-14 | negative E2E: a customer reaching someone else's ticket | P30 | non-functional | essential | 8 |
+| TST-15 | negative E2E: an employee reaching another company | P30 | non-functional | essential | 8 |
+| TST-16 | negative E2E: using a permission that was not granted | P30 | non-functional | essential | 8 |
+| TST-17 | negative E2E: uploading a disallowed file | P30 | non-functional | essential | 8 |
+| TST-18 | negative E2E: resending a money request | P30 | non-functional | essential | 8 |
+| TST-19 | E2E: changing the language mid-work and switching between RTL and LTR | P30 | non-functional | essential | 8 |
+| TST-20 | E2E: every page on mobile | P30, P5.5 | non-functional | essential | 8 |
+| TST-21 | a test is not successful without actually running it and checking the result | P30 | rule | essential | 8 |
+
+---
+
+## 30. Demo data (PART 31)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| SEED-01 | a professional seed script | P31 | non-functional | important | 3 |
+| SEED-02 | demo organization + owner + admin + manager + agents + customers + departments + tickets + conversations + knowledge articles | P31 | non-functional | important | 3 |
+| SEED-03 | Arabic and English names in the demo data | P31 | non-functional | important | 3 |
+| SEED-04 | real people's data without permission is forbidden | P31 | rule | essential | 3 |
+| SEED-05 | demo accounts documented in the README | P31, P33 | non-functional | important | 9 |
+| SEED-06 | the default passwords do not work in production | P31 | rule | essential | 9 |
+
+---
+
+## 31. DevOps and deployment (PART 32)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| OPS-01 | a Dockerfile for the frontend | P32 | non-functional | essential | 1 |
+| OPS-02 | a Dockerfile for the backend | P32 | non-functional | essential | 1 |
+| OPS-03 | Docker Compose running the application + PostgreSQL + Redis | P32 | non-functional | essential | 1 |
+| OPS-04 | storage setup | P32 | non-functional | essential | 3 |
+| OPS-05 | environment variable templates | P32 | non-functional | essential | 1 |
+| OPS-06 | a separate production setup | P32 | non-functional | essential | 9 |
+| OPS-07 | GitHub Actions: install, type check, lint, unit, integration, build frontend, build backend | P32 | non-functional | important | 9 |
+| OPS-08 | `docker compose up --build` brings the development environment up easily | P32 | non-functional | essential | 1 |
+| OPS-09 | instructions for creating the database, the migrations and the seed | P32 | non-functional | essential | 1 |
+| OPS-10 | running migrations at random while several replicas start at once is forbidden | P32 | rule | important | 9 |
+| OPS-11 | the workflow fails when there are critical errors | P32 | rule | important | 9 |
+
+---
+
+## 32. Documentation (PART 33) and project structure (PART 34)
+
+| Code | Requirement | Source | Type | Priority | Phase |
+|------|-------------|--------|------|----------|-------|
+| DOC-01 | a `docs` folder with 16 documents: product-requirements, software-architecture, database-design, erd, api-reference, authentication-flow, authorization-matrix, multi-tenancy, business-rules, sla-logic, localization-and-rtl, security, testing-strategy, deployment, user-guide, developer-guide | P33 | non-functional | important | all phases |
+| DOC-02 | a professional README: introduction, features, screenshots, architecture, tech stack, installation, environment variables, database setup, Docker setup, demo accounts, API documentation, testing, deployment | P33 | non-functional | important | 9 |
+| DOC-03 | fake images presented as real screenshots are forbidden | P33 | rule | essential | 9 |
+| STR-01 | monorepo: apps/web, apps/api, packages/shared, packages/config, docs, docker, .github | P34 | non-functional | essential | 1 |
+| STR-02 | the specified frontend structure (app, assets, components, features/*, layouts, hooks, lib, locales, routes, services, stores, styles, types) | P34 | non-functional | essential | 1 |
+| STR-03 | the specified backend structure (modules, common, config, database, jobs, gateways, main.ts) | P34 | non-functional | essential | 1 |
+| STR-04 | a clear separation between components and modules | P34 | rule | essential | all phases |
+
+---
+
+## 33. Definition of done (PART 36)
+
+| Code | Requirement | Source | Type | Priority |
+|------|-------------|--------|------|----------|
+| DOD-01 | the frontend is actually connected to the backend | P36 | non-functional | essential |
+| DOD-02 | every core page works | P36 | non-functional | essential |
+| DOD-03 | every core button does its job | P36 | non-functional | essential |
+| DOD-04 | authentication works | P36 | non-functional | essential |
+| DOD-05 | multi-tenancy works, with isolation tests | P36 | non-functional | essential |
+| DOD-06 | roles and permissions work | P36 | non-functional | essential |
+| DOD-07 | tickets work end to end | P36 | non-functional | essential |
+| DOD-08 | live conversations work | P36 | non-functional | essential |
+| DOD-09 | notifications work | P36 | non-functional | essential |
+| DOD-10 | the SLA works according to the business rules | P36 | non-functional | essential |
+| DOD-11 | reports run on real data | P36 | non-functional | essential |
+| DOD-12 | the knowledge base works | P36 | non-functional | essential |
+| DOD-13 | demo subscriptions work | P36 | non-functional | essential |
+| DOD-14 | the Super Admin area works | P36 | non-functional | essential |
+| DOD-15 | Arabic works completely | P36 | non-functional | essential |
+| DOD-16 | English works completely | P36 | non-functional | essential |
+| DOD-17 | RTL and LTR work on every page | P36 | non-functional | essential |
+| DOD-18 | light and dark mode work | P36 | non-functional | essential |
+| DOD-19 | responsive design works | P36 | non-functional | essential |
+| DOD-20 | database migrations work | P36 | non-functional | essential |
+| DOD-21 | Docker works | P36 | non-functional | essential |
+| DOD-22 | the core tests pass | P36 | non-functional | essential |
+| DOD-23 | Swagger is available | P36 | non-functional | essential |
+| DOD-24 | the README is complete | P36 | non-functional | essential |
+| DOD-25 | secrets in the repository are forbidden | P36 | non-functional | essential |
+| DOD-26 | fake or mocked core functionality is forbidden | P36 | non-functional | essential |
+
+---
+
+## 34. Coverage count
+
+| Group | Requirements | Group | Requirements |
+|-------|--------------|-------|--------------|
+| Process rules (PROC) | 27 | Product (PRD) | 7 |
+| Stack (STK) | 12 | Languages and RTL (I18N) | 18 |
+| Design (UI) | 21 | Public pages (PUB) | 8 |
+| Authentication (AUTH) | 16 | Multi-tenancy (TEN) | 12 |
+| Users (USR) | 20 | Departments (DEP) | 8 |
+| Customers (CRM) | 11 | Tickets (TKT) | 38 |
+| Conversations (COM) | 18 | SLA | 13 |
+| Knowledge base (KB) | 12 | Notifications (NTF) | 10 |
+| Reports (RPT) | 9 | Customer satisfaction (CSAT) | 6 |
+| Audit (AUD) | 5 | Billing (BIL) | 16 |
+| Super Admin (ADM) | 8 | Settings (SET) | 4 |
+| Files (FIL) | 11 | Search (SRCH) | 6 |
+| Database (DB) | 12 | Backend (BE) | 11 |
+| API | 17 | Security (SEC) | 27 |
+| Performance (PERF) | 11 | Tests (TST) | 21 |
+| Demo data (SEED) | 6 | DevOps (OPS) | 11 |
+| Documentation (DOC) | 3 | Project structure (STR) | 4 |
+| Definition of done (DOD) | 26 | | |
+| **Total** | **465 requirements** | | |
+
+**Note:** these requirements are not the same size. `TKT-10` (the create-ticket form) is many times
+smaller than `SLA-07` (computing an SLA on a working calendar). The real weight of the work is in
+`10-roadmap.md`.
+
+---
+
+## 35. Conflicts and points the specification is silent about
+
+This table is the fruit of analysing the specification: 18 points that either contradict themselves
+or are silent about a decision that has to be made. Each has a proposed decision, and the decisions
+that need your approval are collected in `11-decisions-needed.md`.
+
+| # | Point | Parts | The conflict or the gap | Proposed decision |
+|---|-------|-------|-------------------------|-------------------|
+| C-01 | Customer: a user or a customer record? | P2, P9, P11, P25 | P9 lists Customer as a role, P25 makes customers a separate table, and it is unclear whether the customer signs in as a user | the customer is a separate entity in `customers`; if a portal is wanted, it links to `users` through an optional 1:1 relationship |
+| C-02 | A user in more than one company? | P5.2, P8, P25 | the organization switcher assumes switching is possible, and there is no explicit text | `memberships` is many-to-many: one user in several companies, with a role per company |
+| C-03 | Is the Super Admin a member? | P2, P21, P25 | P21 says isolated from company accounts | the Super Admin is a user with `is_platform_admin=true` and no membership, on a separate path `/admin-platform` |
+| C-04 | Is reopened a state or a transition? | P12 | the state is listed as a state, and the natural logic is that it is a transition back to open | stored as a real `reopened` state (respecting the text) while keeping a `reopen_count` counter |
+| C-05 | Pausing the SLA clock | P14 | "according to the company policy" without naming the states | a setting per policy: does `Pending` pause the clock? Default: it pauses |
+| C-06 | Deleting tickets | P9, P12, P25 | the `tickets.delete` permission exists, and the text forbids permanent deletion | the permission does a soft delete plus archiving, and permanent deletion is administrative only |
+| C-07 | Testimonials on the public page | P6.1, P33 | customer quotes are required, and fabricating content is forbidden | the space stays empty or hidden until real customers exist with their permission |
+| C-08 | Arabic search | P24, P4 | Arabic and English search required without naming the technology | PostgreSQL: `pg_trgm` + `unaccent` + `tsvector`, reviewing an external search engine if the volume grows |
+| C-09 | Generating an Arabic PDF | P17 | PDF export with RTL required | generated on the server with an embedded Arabic font (not printed from the browser) |
+| C-10 | The ticket limit in the plan | P20 | "Max Tickets" without naming the period | a monthly limit, counted from `created_at`, shown on the usage screen |
+| C-11 | The ticket number format | P12 | "a unique number" without a format | `{ORG_SHORT}-{SEQ}`, such as `ACME-1042`, with the sequence per company, the number for display and the UUID as the key |
+| C-12 | Conversations versus ticket messages | P12, P13, P25 | two separate message systems with no stated relationship | `TicketMessages` for official replies and notes, `ConversationMessages` for live chat, and a conversation can be linked to a ticket |
+| C-13 | The default language | P4.1, P21, P22 | the platform default is Arabic, and the company and user defaults may differ | order of precedence: user preference, then company setting, then platform setting, then `ar` |
+| C-14 | Multiple sessions | P7, P22 | refresh rotation plus a revocable session list without a design | a `user_sessions` table per device, and revoking a session revokes its refresh chain |
+| C-15 | Invoices and payments | P20, P25 | PaymentTransactions and Invoices exist, and payment is simulated | documented payment simulation, a documented webhook contract ready to connect, and no claim of collection |
+| C-16 | MRR on the platform dashboard | P21 | MRR is required, and computing revenue from simulated payments is forbidden | computed from plan prices times active subscriptions, labelled "estimated (simulated)" |
+| C-17 | Storage limits | P20, P23 | a storage limit in the plan with no way to compute it | the sum of `stored_files.size_bytes` per company, checked before every upload |
+| C-18 | The archive after a subscription ends | P20, P25 | "a clear read and write policy" without saying what it is | after `Expired`: read only plus export, writes stop, and the data is not deleted |
+
+---
+
+## 36. Requirements that are impossible without an external service
+
+These requirements appear in the specification and cannot be built "for real" without an external
+account. The rule applied is PROC-24: a clear integration interface, documentation of what enabling
+it needs, and no claim that it works.
+
+| Requirement | External service | The solution in the local environment | Status |
+|-------------|------------------|---------------------------------------|--------|
+| sending verification email, invitations and notifications (AUTH-13, USR-05, NTF-02) | SMTP / an email provider | MailHog or a written log in development | a `MailProvider` interface plus a local implementation |
+| file storage (FIL-04) | S3-compatible | a local disk storage driver behind the same interface | `StorageProvider` behind one interface |
+| financial collection (BIL-05) | a payment gateway | full simulation plus a documented webhook | outside the scope of the first version |
+| virus scanning (FIL-11, SEC-21) | a scanning service | an integration point explicitly disabled | a `ScanProvider` interface |
+| a public demo link | hosting | nothing | needs your decision |
