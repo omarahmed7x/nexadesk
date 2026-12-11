@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { usageState, type UsageState } from './usage-state';
 
@@ -82,7 +83,10 @@ function addCycle(from: Date, cycle: 'monthly' | 'annual'): Date {
  */
 @Injectable()
 export class BillingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService
+  ) {}
 
   async listPlans(): Promise<PlanRow[]> {
     const plans = await this.prisma.unscoped.subscriptionPlan.findMany({
@@ -260,6 +264,12 @@ export class BillingService {
       }
     });
     await this.openInvoice(tenant, subscription.id, plan.key, price, input.cycle, now, periodEnd, plan.currency);
+    await this.audit.record(tenant, {
+      action: 'subscription.started',
+      entityType: 'subscription',
+      entityId: subscription.id,
+      after: { plan: plan.key, cycle: input.cycle }
+    });
     const row = await this.subscription(tenant);
     if (!row) throw new Error('subscription disappeared right after creation');
     return row;
@@ -288,6 +298,13 @@ export class BillingService {
         actorUserId: userId,
         metadata: { from: current.plan.key, to: plan.key, simulated: true }
       }
+    });
+    await this.audit.record(tenant, {
+      action: direction === 'upgrade' ? 'subscription.upgraded' : 'subscription.downgraded',
+      entityType: 'subscription',
+      entityId: current.id,
+      before: { plan: current.plan.key },
+      after: { plan: plan.key }
     });
     const row = await this.subscription(tenant);
     if (!row) throw new Error('subscription disappeared right after the change');
@@ -325,6 +342,13 @@ export class BillingService {
         actorUserId: userId,
         metadata: { simulated: true }
       }
+    });
+    await this.audit.record(tenant, {
+      action: atPeriodEnd ? 'subscription.cancel_scheduled' : 'subscription.canceled',
+      entityType: 'subscription',
+      entityId: current.id,
+      before: { status: current.status, cancelAtPeriodEnd: false },
+      after: { status: atPeriodEnd ? current.status : 'canceled', cancelAtPeriodEnd: atPeriodEnd }
     });
     const row = await this.subscription(tenant);
     if (!row) throw new NotFoundException({ code: 'NO_SUBSCRIPTION', message: 'This organization has no subscription' });

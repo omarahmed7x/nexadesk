@@ -26,7 +26,8 @@
     "customer": "Customer",
     "membership": "Member",
     "role": "Role",
-    "sla_policy": "SLA policy"
+    "sla_policy": "SLA policy",
+    "subscription": "Subscription"
   },
   "actions": {
     "ticket.status_changed": "Changed the ticket status",
@@ -39,7 +40,12 @@
     "user.role_changed": "Changed a member's role",
     "user.status_changed": "Changed a member's status",
     "role.created": "Created a role",
-    "sla.policy_updated": "Edited an SLA policy"
+    "sla.policy_updated": "Edited an SLA policy",
+    "subscription.started": "Started a subscription",
+    "subscription.upgraded": "Upgraded the plan",
+    "subscription.downgraded": "Downgraded the plan",
+    "subscription.canceled": "Canceled the subscription",
+    "subscription.cancel_scheduled": "Scheduled cancellation at period end"
   },
   "fields": {
     "status": "Status",
@@ -55,6 +61,13 @@
     "pauseOnPending": "Pause on pending",
     "isActive": "Active",
     "name": "Name",
-    "permissionCount": "Permission count"
+    "permissionCount": "Permission count",
+    "plan": "Plan",
+    "cycle": "Billing cycle",
+    "cancelAtPeriodEnd": "Cancel at period end"
+  },
+  "boolean": {
+    "true": "Yes",
+    "false": "No"
   }
 }

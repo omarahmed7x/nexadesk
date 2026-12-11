@@ -362,7 +362,9 @@ Headers: X-Signature: t=<ts>,v1=<hmac_sha256(ts + "." + rawBody, secret)>
 الأول بفلاتر `action`, `entityType`, `entityId`, `actorUserId`, `from`, `to`, `limit`, `offset`
 ومعاه `total`، و`GET /audit-logs/actions` بيرجّع العمليات الموجودة فعلًا في المؤسسة عشان الفلتر
 ما يعرضش اختيارات فاضية. الكتابة في `AuditService.record` من تذاكر (حالة/أولوية/إسناد)، عملاء
-(إنشاء/تعديل/تعطيل)، أعضاء (دور/حالة)، أدوار (إنشاء)، وسياسات SLA (تعديل)؛ والكتابة مش بتفشّل
+(إنشاء/تعديل/تعطيل)، أعضاء (دور/حالة)، أدوار (إنشاء)، وسياسات SLA (تعديل)، والاشتراك
+(`subscription.started`, `subscription.upgraded`, `subscription.downgraded`,
+`subscription.canceled`, `subscription.cancel_scheduled` — بالخطة قبل وبعد)؛ والكتابة مش بتفشّل
 الطلب اللي سببها — لو الجدول وقع بيتسجل تحذير والطلب بيكمل.
 
 ## 5. حالة التنفيذ (٩–١٠ ديسمبر ٢٠٢٦)

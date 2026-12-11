@@ -28,16 +28,22 @@ interface AuditList {
   total: number;
 }
 
-const ENTITY_TYPES = ['ticket', 'customer', 'membership', 'role', 'sla_policy'] as const;
+const ENTITY_TYPES = ['ticket', 'customer', 'membership', 'role', 'sla_policy', 'subscription'] as const;
 
 const selectClass =
   'h-8 rounded-md border border-strong bg-surface-2 px-2 text-sm text-ink focus:border-primary-400 focus:outline-none';
 
 /** A stored enum value is an identifier; the trail shows it the way the screen it came from does. */
-function valueLabel(field: string, value: string): string {
-  if (field === 'status') return i18n.t(`tickets:status.${value}`, { defaultValue: value });
+function valueLabel(field: string, value: string, entityType: string): string {
+  if (value === 'true' || value === 'false') return i18n.t(`audit:boolean.${value}`, { defaultValue: value });
+  if (field === 'status') {
+    if (entityType === 'subscription') return i18n.t(`billing:status.${value}`, { defaultValue: value });
+    return i18n.t(`tickets:status.${value}`, { defaultValue: value });
+  }
   if (field === 'priority') return i18n.t(`tickets:priority.${value}`, { defaultValue: value });
   if (field === 'role') return i18n.t(`roles:roleNames.${value}`, { defaultValue: value });
+  if (field === 'plan') return i18n.t(`billing:planNames.${value}`, { defaultValue: value });
+  if (field === 'cycle') return i18n.t(`billing:subscription.${value}`, { defaultValue: value });
   return value;
 }
 
@@ -49,8 +55,8 @@ function describeChange(row: AuditRow, fieldLabel: (field: string) => string): s
   const parts = keys
     .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
     .map((key) => {
-      const from = before[key] === undefined || before[key] === null ? '—' : valueLabel(key, String(before[key]));
-      const to = after[key] === undefined || after[key] === null ? '—' : valueLabel(key, String(after[key]));
+      const from = before[key] === undefined || before[key] === null ? '—' : valueLabel(key, String(before[key]), row.entityType);
+      const to = after[key] === undefined || after[key] === null ? '—' : valueLabel(key, String(after[key]), row.entityType);
       return `${fieldLabel(key)}: ${from} → ${to}`;
     });
   return parts.join(' · ');

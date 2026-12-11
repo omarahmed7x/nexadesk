@@ -153,6 +153,37 @@ describe('audit log (e2e)', () => {
     expect(actionsB.body as string[]).not.toContain('ticket.status_changed');
   });
 
+  it('records the subscription lifecycle, not only tickets and customers', async () => {
+    await request(server())
+      .post('/api/v1/billing/subscribe')
+      .set(auth(ownerB))
+      .send({ planKey: 'starter', cycle: 'monthly' })
+      .expect(201);
+    await request(server()).post('/api/v1/billing/upgrade').set(auth(ownerB)).send({ planKey: 'growth' }).expect(201);
+    await request(server()).post('/api/v1/billing/downgrade').set(auth(ownerB)).send({ planKey: 'starter' }).expect(201);
+    await request(server()).post('/api/v1/billing/cancel').set(auth(ownerB)).send({ atPeriodEnd: true }).expect(200);
+
+    const log = await request(server())
+      .get('/api/v1/audit-logs?entityType=subscription')
+      .set(auth(ownerB))
+      .expect(200);
+    const rows = (log.body as { items: AuditRow[] }).items;
+    const actions = rows.map((row) => row.action);
+    expect(actions).toEqual([
+      'subscription.cancel_scheduled',
+      'subscription.downgraded',
+      'subscription.upgraded',
+      'subscription.started'
+    ]);
+    expect(rows[0]?.after).toMatchObject({ cancelAtPeriodEnd: true });
+    expect(rows[1]?.before).toEqual({ plan: 'growth' });
+    expect(rows[1]?.after).toEqual({ plan: 'starter' });
+    expect(rows[2]?.before).toEqual({ plan: 'starter' });
+    expect(rows[2]?.after).toEqual({ plan: 'growth' });
+    expect(rows[3]?.after).toEqual({ plan: 'starter', cycle: 'monthly' });
+    expect(rows.every((row) => row.entityType === 'subscription' && row.entityId !== null)).toBe(true);
+  });
+
   it('needs a session', async () => {
     await request(server()).get('/api/v1/audit-logs').expect(401);
   });

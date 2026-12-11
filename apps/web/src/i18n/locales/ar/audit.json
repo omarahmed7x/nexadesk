@@ -26,7 +26,8 @@
     "customer": "عميل",
     "membership": "عضو",
     "role": "دور",
-    "sla_policy": "سياسة مستوى خدمة"
+    "sla_policy": "سياسة مستوى خدمة",
+    "subscription": "اشتراك"
   },
   "actions": {
     "ticket.status_changed": "غيّر حالة التذكرة",
@@ -39,7 +40,12 @@
     "user.role_changed": "غيّر دور عضو",
     "user.status_changed": "غيّر حالة عضو",
     "role.created": "أنشأ دورًا",
-    "sla.policy_updated": "عدّل سياسة مستوى الخدمة"
+    "sla.policy_updated": "عدّل سياسة مستوى الخدمة",
+    "subscription.started": "بدأ اشتراكًا",
+    "subscription.upgraded": "رقّى الخطة",
+    "subscription.downgraded": "خفّض الخطة",
+    "subscription.canceled": "ألغى الاشتراك",
+    "subscription.cancel_scheduled": "جدول إلغاء الاشتراك في نهاية الفترة"
   },
   "fields": {
     "status": "الحالة",
@@ -55,6 +61,13 @@
     "pauseOnPending": "الإيقاف عند الانتظار",
     "isActive": "مفعّلة",
     "name": "الاسم",
-    "permissionCount": "عدد الصلاحيات"
+    "permissionCount": "عدد الصلاحيات",
+    "plan": "الخطة",
+    "cycle": "دورة الفاتورة",
+    "cancelAtPeriodEnd": "الإلغاء في نهاية الفترة"
+  },
+  "boolean": {
+    "true": "نعم",
+    "false": "لا"
   }
 }
