@@ -294,6 +294,11 @@ What is not built yet, and is therefore not claimed: recomputing the deadlines w
 priority changes, a dedicated worker process for the sweep (it runs inside the API process; the
 lock, the cursor and the run record are what make moving it to a worker safe later), CSAT, report
 exports, a real payment provider (payments are simulated and say so), tax rules per country (the
-rate is a constant), the email and in-app notification at 95% usage (the screen warns with a badge
-at 80% and a banner at 95%, but nothing is sent, because there is no notification store yet), and
-manual retry of a failed email from the interface.
+rate is a constant), and manual retry of a failed email from the interface.
+
+Plan usage warnings are built (docs/06 §3.2): crossing 80%, 95% or the limit itself writes a
+`usage_notices` row, one in-app notification per owner and admin that the bell shows in their own
+language, and an email for the 95%/exceeded levels through the existing mail driver. The email is
+recorded, not delivered: this deployment has no verified sending domain, so the driver writes an
+`email_deliveries` row and the notice keeps `email_sent_at` or the failure beside it. The in-app
+notice is the part that actually reaches a person today.

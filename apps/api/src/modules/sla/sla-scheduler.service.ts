@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { UsageNoticesService, type UsagePassResult } from '../billing/usage-notices.service';
 import { SlaSweepService } from './sla-sweep.service';
 import { SweepCoordinator, type SweepStatus } from './sweep-coordinator.service';
 
@@ -19,6 +20,8 @@ export interface TickResult {
   breached?: number;
   truncated?: boolean;
   durationMs?: number;
+  /** Plan-usage notices written in the same pass (docs/06 §3.2). */
+  usageNotices?: number;
 }
 
 /**
@@ -47,6 +50,7 @@ export class SlaSchedulerService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly sweep: SlaSweepService,
+    private readonly notices: UsageNoticesService,
     private readonly coordinator: SweepCoordinator,
     private readonly config: ConfigService
   ) {}
@@ -90,7 +94,9 @@ export class SlaSchedulerService implements OnModuleInit, OnModuleDestroy {
     if (this.running) return { ran: false, reason: 'busy' };
     this.running = true;
     const startedAt = new Date();
-    const lease = await this.coordinator.acquire(this.maxPassMs + LOCK_HEADROOM_MS);
+    // Two capped jobs share this pass (the SLA sweep, then the plan-usage check), so the lease
+    // covers both plus the headroom a slow pass may overrun its own cap by.
+    const lease = await this.coordinator.acquire(this.maxPassMs * 2 + LOCK_HEADROOM_MS);
     if (!lease) {
       this.running = false;
       return { ran: false, reason: 'locked' };
@@ -104,6 +110,22 @@ export class SlaSchedulerService implements OnModuleInit, OnModuleDestroy {
         afterOrganizationId: cursor
       });
       await this.coordinator.setCursor(result.nextCursor);
+
+      // The usage check runs after the sweep, in the pass that already holds the lock, with its
+      // own cap and its own cursor: a limit crossing is a slow, per-organization read and must
+      // not cost the sweep its time, and a failure here must not lose the sweep's record.
+      let usage: UsagePassResult | null = null;
+      try {
+        usage = await this.notices.checkPass({
+          now,
+          deadlineAt: Date.now() + this.maxPassMs,
+          afterOrganizationId: await this.coordinator.usageCursor()
+        });
+        await this.coordinator.setUsageCursor(usage.nextCursor);
+      } catch (caught) {
+        this.logger.error(`Plan usage check failed: ${(caught as Error).message}`);
+      }
+
       const finishedAt = new Date();
       await this.coordinator.record({
         startedAt: startedAt.toISOString(),
@@ -115,13 +137,18 @@ export class SlaSchedulerService implements OnModuleInit, OnModuleDestroy {
         truncated: result.truncated,
         resumedFrom: result.resumedFrom,
         nextCursor: result.nextCursor,
-        failure: null
+        failure: null,
+        usageOrganizations: usage?.organizations ?? 0,
+        usageNotices: usage?.notices ?? 0
       });
 
       if (result.truncated) {
         this.logger.warn(
           `SLA sweep stopped at its ${this.maxPassMs}ms cap after ${result.organizations} of ${result.totalOrganizations} organization(s); the next pass resumes after ${result.nextCursor}`
         );
+      }
+      if ((usage?.notices ?? 0) > 0) {
+        this.logger.warn(`Plan usage check wrote ${usage?.notices} notice(s) across ${usage?.organizations} organization(s)`);
       }
       if (result.breached > 0) {
         this.logger.warn(`SLA sweep recorded ${result.breached} new breach(es) across ${result.organizations} organization(s)`);
@@ -131,7 +158,8 @@ export class SlaSchedulerService implements OnModuleInit, OnModuleDestroy {
         organizations: result.organizations,
         breached: result.breached,
         truncated: result.truncated,
-        durationMs: finishedAt.getTime() - startedAt.getTime()
+        durationMs: finishedAt.getTime() - startedAt.getTime(),
+        usageNotices: usage?.notices ?? 0
       };
     } catch (caught) {
       const finishedAt = new Date();
@@ -146,7 +174,9 @@ export class SlaSchedulerService implements OnModuleInit, OnModuleDestroy {
         truncated: false,
         resumedFrom: null,
         nextCursor: await this.coordinator.cursor(),
-        failure: (caught as Error).message
+        failure: (caught as Error).message,
+        usageOrganizations: 0,
+        usageNotices: 0
       });
       return { ran: false, reason: 'failed' };
     } finally {

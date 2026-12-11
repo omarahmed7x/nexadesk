@@ -220,7 +220,7 @@
 | GET | `/portal/tickets/:id` | `portal.tickets.view.own` | التذكرة + المحادثة العامة فقط ✅ منفذ |
 | POST | `/portal/tickets/:id/messages` | `portal.tickets.reply` | رد العميل ✅ منفذ |
 | POST | `/sla/sweep` | `tickets.update` | تشغيل المسح فورًا (نفس اللي الـWorker هيعمله) ✅ منفذ |
-| GET | `/sla/sweep/status` | `sla.view` | آخر دورة مسح بأرقامها + القفل + مكان الاستكمال ✅ منفذ |
+| GET | `/sla/sweep/status` | `sla.view` | آخر دورة مسح بأرقامها + القفل + مكان الاستكمال + `usageCursor` و`usageOrganizations`/`usageNotices` لفحص حدود الخطط اللي بيشتغل في نفس الـpass ✅ منفذ |
 | GET | `/knowledge/articles` | `knowledge.view` | المقالات |
 | POST | `/knowledge/articles` | `knowledge.create` | إنشاء |
 | GET | `/knowledge/articles/:id` | `knowledge.view` | تفاصيل + ترجمات |

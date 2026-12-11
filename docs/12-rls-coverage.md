@@ -45,6 +45,7 @@
 | `conversation_messages` | `conversation_messages_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس الاختبار: محاولة كتابة رسالة في محادثة شركة A من شركة B ترجع 404 |
 | `conversation_read_states` | `conversation_read_states_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس الاختبار: تعليم كمقروء من شركة B على محادثة شركة A يرجع 404 |
 | `message_attachments` | `message_attachments_tenant_isolation` (ALL) | صفوف الشركة الحالية بس | نفس اختبار المحادثات: ملف من محادثة تانية يترفض 404 عند الربط برسالة |
+| `usage_notices` | `usage_notices_tenant_isolation` (ALL) | صفوف الشركة الحالية بس، والـpass بيدخل بسياق كل شركة لوحده | `usage-notices.e2e-spec.ts` → «keeps one organization’s notices away from another»: إشعارات شركة مش ظاهرة في جرس شركة تانية، والقراءة بره سياق الشركة بترجع صفر |
 | `notifications` | `notifications_tenant_isolation` (ALL) | صفوف الشركة الحالية بس، والخدمة بتفلتر كمان على المستلم | `conversations.e2e-spec.ts` → «tells the other members about a new message, and lets them clear it»: مؤسسة تانية بتحاول تقرأ أو تمسح إشعار غيرها فبترجع 404 |
 
 ### دوال `SECURITY DEFINER` (بابين ضيقين، وكل واحد له سبب مكتوب)
@@ -107,4 +108,5 @@ pnpm --filter @nexadesk/api test:e2e    # عزل وصلاحيات وRLS
 | ٩ ديسمبر ٢٠٢٦ | `20261209200050_conversations` | `conversations`, `conversation_participants`, `conversation_messages`, `conversation_read_states` بنفس القاعدة، ومعاهم فهرسين فريدين جزئيين للمشاركين (عضو واحد لكل محادثة، وعميل واحد) |
 | ١٠ ديسمبر ٢٠٢٦ | `20261210071518_notifications` | `notifications` بنفس القاعدة، وعمولة الاحتفاظ ٩٠ يومًا في عمود `expires_at` |
 | ١٠ ديسمبر ٢٠٢٦ | `20261210094500_message_attachments` | `message_attachments` (مرفقات رسائل المحادثة) بنفس سياسة المحادثات، والفهرس الفريد على (الرسالة، الملف) |
+| ١١ ديسمبر ٢٠٢٦ | `20261211050000_usage_notices` | `usage_notices` بنفس القاعدة، وسياسة الشركة في نفس الـmigration. الجدول إضافي: مفيش جدول قديم اتغيّر، والإشعارات نفسها في `notifications` الموجودة |
 | ١١ ديسمبر ٢٠٢٦ | `20261211030000_billing` | `subscriptions`, `subscription_events`, `invoices`, `invoice_line_items`, `payment_transactions` بنفس القاعدة. `subscription_plans` و`plan_features` جداول منصة (بدون `organization_id`) فمالهاش RLS، والصلاحية عليها `SELECT` للـapp role بس |

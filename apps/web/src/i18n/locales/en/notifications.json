@@ -1,10 +1,28 @@
 {
   "title": "Notifications",
   "empty": "No new notifications",
-  "emptyBody": "You will see a message here when somebody writes in a conversation you follow.",
+  "emptyBody": "A notice appears here when somebody writes in a conversation you follow, or when your plan usage nears a limit.",
   "unread": "{{count}} unread",
   "markAllRead": "Mark all as read",
   "conversationMessage": "{{customer}} wrote in {{subject}}",
   "open": "Open",
-  "loading": "Loading notifications…"
+  "loading": "Loading notifications…",
+  "usageWarning": {
+    "users": "The {{plan}} plan is near its user limit: {{used}} of {{limit}} ({{percent}}%).",
+    "customers": "The {{plan}} plan is near its customer limit: {{used}} of {{limit}} ({{percent}}%).",
+    "tickets": "The {{plan}} plan is near its monthly ticket limit: {{used}} of {{limit}} ({{percent}}%).",
+    "storage": "The {{plan}} plan is near its storage limit: {{used}} of {{limit}} MB ({{percent}}%)."
+  },
+  "usageCritical": {
+    "users": "The {{plan}} plan has reached its user limit: {{used}} of {{limit}}. New users are refused at the limit.",
+    "customers": "The {{plan}} plan has reached its customer limit: {{used}} of {{limit}}. New customers are refused at the limit.",
+    "tickets": "The {{plan}} plan has reached its monthly ticket limit: {{used}} of {{limit}}. New tickets are refused at the limit.",
+    "storage": "The {{plan}} plan has reached its storage limit: {{used}} of {{limit}} MB. New uploads are refused at the limit."
+  },
+  "usageExceeded": {
+    "users": "The {{plan}} plan is over its user limit: {{used}} of {{limit}}. New users are refused until the plan is upgraded.",
+    "customers": "The {{plan}} plan is over its customer limit: {{used}} of {{limit}}. New customers are refused until the plan is upgraded.",
+    "tickets": "The {{plan}} plan is over its monthly ticket limit: {{used}} of {{limit}}. New tickets are refused until the plan is upgraded.",
+    "storage": "The {{plan}} plan is over its storage limit: {{used}} of {{limit}} MB. New uploads are refused until the plan is upgraded."
+  }
 }

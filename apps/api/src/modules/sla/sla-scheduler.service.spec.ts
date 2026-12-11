@@ -1,5 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import { SlaSchedulerService } from './sla-scheduler.service';
+import type { UsageNoticesService } from '../billing/usage-notices.service';
 import type { SlaSweepService, SweepPassOptions } from './sla-sweep.service';
 import type { SweepCoordinator, SweepRunRecord } from './sweep-coordinator.service';
 
@@ -10,6 +11,7 @@ function configFrom(env: Record<string, string | undefined>): ConfigService {
 interface Harness {
   scheduler: SlaSchedulerService;
   calls: SweepPassOptions[];
+  usageCalls: Array<{ deadlineAt?: number; afterOrganizationId?: string | null }>;
   records: SweepRunRecord[];
   cursors: Array<string | null>;
   released: string[];
@@ -21,11 +23,27 @@ function harness(options: {
   lock?: { token: string; degraded: boolean } | null;
   cursor?: string | null;
   fail?: Error;
+  usageFail?: Error;
+  usageNotices?: number;
 } = {}): Harness {
   const calls: SweepPassOptions[] = [];
   const records: SweepRunRecord[] = [];
   const cursors: Array<string | null> = [];
   const released: string[] = [];
+  const usageCalls: Array<{ deadlineAt?: number; afterOrganizationId?: string | null }> = [];
+  const notices = {
+    checkPass: async (passOptions: { deadlineAt?: number; afterOrganizationId?: string | null } = {}) => {
+      usageCalls.push(passOptions);
+      if (options.usageFail) throw options.usageFail;
+      return {
+        organizations: 1,
+        notices: options.usageNotices ?? 0,
+        truncated: false,
+        nextCursor: null,
+        totalOrganizations: 1
+      };
+    }
+  } as unknown as UsageNoticesService;
   const sweep = {
     sweepAll: async (passOptions: SweepPassOptions = {}) => {
       calls.push(passOptions);
@@ -57,6 +75,8 @@ function harness(options: {
     setCursor: async (id: string | null) => {
       cursors.push(id);
     },
+    usageCursor: async () => null,
+    setUsageCursor: async () => undefined,
     status: async () => ({
       lastRun: records.at(-1) ?? null,
       cursor: options.cursor ?? null,
@@ -65,7 +85,14 @@ function harness(options: {
       redisReachable: true
     })
   } as unknown as SweepCoordinator;
-  return { scheduler: new SlaSchedulerService(sweep, coordinator, configFrom(options.env ?? {})), calls, records, cursors, released };
+  return {
+    scheduler: new SlaSchedulerService(sweep, notices, coordinator, configFrom(options.env ?? {})),
+    calls,
+    usageCalls,
+    records,
+    cursors,
+    released
+  };
 }
 
 describe('SlaSchedulerService', () => {
@@ -139,9 +166,12 @@ describe('SlaSchedulerService', () => {
       record: async () => undefined,
       cursor: async () => null,
       setCursor: async () => undefined,
-      status: async () => ({ lastRun: null, cursor: null, lockHeld: true, lockTtlMs: 1, redisReachable: true })
+      usageCursor: async () => null,
+      setUsageCursor: async () => undefined,
+      status: async () => ({ lastRun: null, cursor: null, usageCursor: null, lockHeld: true, lockTtlMs: 1, redisReachable: true })
     } as unknown as SweepCoordinator;
-    const scheduler = new SlaSchedulerService(sweep, coordinator, configFrom({}));
+    const notices = { checkPass: async () => ({ organizations: 0, notices: 0, truncated: false, nextCursor: null, totalOrganizations: 0 }) } as unknown as UsageNoticesService;
+    const scheduler = new SlaSchedulerService(sweep, notices, coordinator, configFrom({}));
 
     const first = scheduler.tick();
     expect(await scheduler.tick()).toEqual({ ran: false, reason: 'busy' });

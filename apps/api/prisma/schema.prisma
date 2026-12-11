@@ -126,6 +126,7 @@ model Organization {
   ticketTagLinks           TicketTagLink[]
   conversations            Conversation[]
   notifications            Notification[]
+  usageNotices             UsageNotice[]
   knowledgeCategories      KnowledgeCategory[]
   knowledgeArticles        KnowledgeArticle[]
   articleTranslations      ArticleTranslation[]
@@ -1331,4 +1332,31 @@ model PaymentTransaction {
   @@index([invoiceId])
   @@index([organizationId, status])
   @@map("payment_transactions")
+}
+
+/// One row per limit, per level, per billing period that the organization was told about
+/// (docs/06-business-rules.md §3.2). The unique key is the whole point: the usage check runs in
+/// the scheduled pass, and without it a crossed limit would write a notice on every sweep.
+/// `notifications` holds what the member sees; this row is the flag beside it, plus what the
+/// mail driver said about the email copy.
+model UsageNotice {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  /// users | customers | tickets | storage
+  limitKind      String    @map("limit_kind")
+  /// warning | critical | exceeded
+  level          String
+  periodStart    DateTime  @map("period_start") @db.Timestamptz(6)
+  used           Int
+  limit          Int
+  percent        Int
+  notifiedAt     DateTime  @default(now()) @map("notified_at") @db.Timestamptz(6)
+  emailSentAt    DateTime? @map("email_sent_at") @db.Timestamptz(6)
+  emailError     String?   @map("email_error")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, limitKind, level, periodStart])
+  @@index([organizationId, notifiedAt])
+  @@map("usage_notices")
 }

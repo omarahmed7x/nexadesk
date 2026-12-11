@@ -33,6 +33,7 @@ export const TENANT_MODELS = [
   'BusinessHours',
   'Holiday',
   'Notification',
+  'UsageNotice',
   'KnowledgeCategory',
   'KnowledgeArticle',
   'ArticleTranslation',

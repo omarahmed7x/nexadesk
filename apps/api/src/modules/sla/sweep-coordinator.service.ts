@@ -14,12 +14,17 @@ export interface SweepRunRecord {
   resumedFrom: string | null;
   nextCursor: string | null;
   failure: string | null;
+  /** The plan-usage check that runs in the same pass (docs/06 §3.2); absent on older records. */
+  usageOrganizations?: number;
+  usageNotices?: number;
 }
 
 export interface SweepStatus {
   lastRun: SweepRunRecord | null;
   /** The organization the next pass starts after, so a capped pass continues instead of repeating. */
   cursor: string | null;
+  /** Where the plan-usage check resumes, kept apart from the SLA cursor. */
+  usageCursor: string | null;
   lockHeld: boolean;
   lockTtlMs: number | null;
   redisReachable: boolean;
@@ -28,6 +33,7 @@ export interface SweepStatus {
 const LOCK_KEY = 'sla:sweep:lock';
 const RUN_KEY = 'sla:sweep:last-run';
 const CURSOR_KEY = 'sla:sweep:cursor';
+const USAGE_CURSOR_KEY = 'usage:notices:cursor';
 
 /** Release only the lock this pass took: a pass that overran its lease must not delete the next one's. */
 const RELEASE_LOCK = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end`;
@@ -122,19 +128,42 @@ export class SweepCoordinator implements OnModuleDestroy {
     }
   }
 
+  async usageCursor(): Promise<string | null> {
+    try {
+      return await this.client().get(USAGE_CURSOR_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  async setUsageCursor(organizationId: string | null): Promise<void> {
+    try {
+      if (organizationId) await this.client().set(USAGE_CURSOR_KEY, organizationId);
+      else await this.client().del(USAGE_CURSOR_KEY);
+    } catch (caught) {
+      this.logger.warn(`Could not store the usage cursor: ${(caught as Error).message}`);
+    }
+  }
+
   async status(): Promise<SweepStatus> {
     try {
       const redis = this.client();
-      const [raw, cursor, ttl] = await Promise.all([redis.get(RUN_KEY), redis.get(CURSOR_KEY), redis.pttl(LOCK_KEY)]);
+      const [raw, cursor, usageCursor, ttl] = await Promise.all([
+        redis.get(RUN_KEY),
+        redis.get(CURSOR_KEY),
+        redis.get(USAGE_CURSOR_KEY),
+        redis.pttl(LOCK_KEY)
+      ]);
       return {
         lastRun: raw ? (JSON.parse(raw) as SweepRunRecord) : null,
         cursor,
+        usageCursor,
         lockHeld: typeof ttl === 'number' && ttl > 0,
         lockTtlMs: typeof ttl === 'number' && ttl > 0 ? ttl : null,
         redisReachable: true
       };
     } catch {
-      return { lastRun: null, cursor: null, lockHeld: false, lockTtlMs: null, redisReachable: false };
+      return { lastRun: null, cursor: null, usageCursor: null, lockHeld: false, lockTtlMs: null, redisReachable: false };
     }
   }
 

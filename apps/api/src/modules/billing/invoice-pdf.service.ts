@@ -7,6 +7,7 @@ import { PrismaService } from '../../database/prisma.service';
 import type { TenantContext } from '../../database/tenant-context';
 import { StorageService } from '../storage/storage.service';
 import { visualRuns } from './text-direction';
+import { PLAN_NAMES_AR } from './plan-names';
 
 /** Where the embedded fonts live. dist/modules/billing and src/modules/billing are the same depth. */
 const FONT_DIR = process.env.INVOICE_FONT_DIR ?? resolve(__dirname, '../../../assets/fonts');
@@ -17,12 +18,6 @@ const FONT_DIR = process.env.INVOICE_FONT_DIR ?? resolve(__dirname, '../../../as
  * the browser, so the four seeded keys are named here and anything else keeps its stored
  * name rather than inventing a translation.
  */
-const PLAN_NAMES_AR: Record<string, string> = {
-  starter: 'المبتدئ',
-  growth: 'النمو',
-  scale: 'التوسع',
-  enterprise: 'المؤسسات'
-};
 
 const PAGE = { width: 595.28, height: 841.89, margin: 48 };
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;

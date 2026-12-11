@@ -212,6 +212,7 @@ erDiagram
 | `subscription_events` ✚ | `subscription_id`, `organization_id`, `event_type`, `from_status`, `to_status`, `from_plan_id`, `to_plan_id`, `actor_user_id`, `metadata jsonb` | — | `(subscription_id, created_at)`, `(organization_id, created_at)` | CASCADE من الاشتراك | دائم، Append-only |
 | `invoices` | `organization_id`, `subscription_id`, `number`, `status`, `currency`, `subtotal`, `tax`, `total`, `issued_at`, `due_at`, `paid_at`, `period_start`, `period_end`, `pdf_file_id` | `unique(number)` | `(organization_id, status, issued_at desc)` | `subscription_id` RESTRICT، `pdf_file_id → stored_files` SET NULL (بيتكتب من `GET /billing/invoices/:id/pdf`، والملف في `stored_files` بـ`entity_type = 'invoice'`) | ٧ سنوات |
 | `invoice_line_items` ✚ | `invoice_id`, `description`, `quantity`, `unit_price`, `amount`, `plan_id`, `period_start`, `period_end` | — | `(invoice_id)` | `invoice_id` CASCADE | ٧ سنوات |
+| `usage_notices` ✚ | `organization_id`, `limit_kind`, `level`, `period_start`, `used`, `limit`, `percent`, `notified_at`, `email_sent_at`, `email_error` | `unique(organization_id, limit_kind, level, period_start)` — المفتاح ده هو منع التكرار | `(organization_id, notified_at)` | `organization_id → organizations` CASCADE | دائم (سجل تنبيهات) |
 | `payment_transactions` | `organization_id`, `invoice_id`, `provider`, `provider_ref`, `status`, `amount`, `currency`, `idempotency_key`, `raw_payload jsonb`, `processed_at` | `unique(provider, provider_ref)`, `unique(idempotency_key)` | `(invoice_id)`, `(organization_id, status)` | `invoice_id` RESTRICT | ٧ سنوات |
 
 ### 4.2 الهوية والصلاحيات (Identity) — ٩ جداول
@@ -331,6 +332,8 @@ erDiagram
 ### 4.9.1 حالة التنفيذ
 
 > **منفذ** في migration `20261211030000_billing`: الجداول السبعة موجودة (`subscription_plans`, `plan_features`, `subscriptions`, `subscription_events`, `invoices`, `invoice_line_items`, `payment_transactions`)، والخمسة اللي عليها `organization_id` عليهم RLS ومسجلين في `tenant-models.ts`. إضافة على المستند: `invoice_line_items` أخد `organization_id` كمان (زي `message_attachments`) عشان السياسة تبقى على العمود نفسه مش على استعلام فرعي على الفاتورة. أرقام الفواتير بتتولد من `invoice_number_seq` (migration `20261211040000_invoice_number_seq`) لأن العدّاد على عدد الصفوف كان بيعمل تصادم على `unique(number)` بين مؤسستين. الخطة الافتراضية بتتسجل في الـseed (٤ خطط: starter/growth/scale/enterprise) ودي صفوف منصة مش بيانات ديمو.
+
+> **منفذ** في migration `20261211050000_usage_notices` (إضافية بالكامل، مفيش أي جدول قديم اتغيّر أو اتسمّى): `usage_notices` هو علم "اتبلّغ مرة" لكل حد ولكل مستوى ولكل بيريود، والـ`notifications` الموجودة هي اللي بتعرض الإشعار. `level` نص مش enum عن قصد: المستويات (`warning`/`critical`/`exceeded`) قريبة من `usage-state.ts` والـAPI هي اللي بتحددها، وإضافة مستوى رابع ما تحتاجش migration.
 
 ### 4.10 جداول مساندة — ٣ جداول
 
