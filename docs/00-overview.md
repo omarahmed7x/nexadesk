@@ -1,134 +1,149 @@
-# 00 — نظرة عامة على NexaDesk
+# 00 — NexaDesk overview
 
-**المصدر:** PART 1، PART 2، PART 35.
-
----
-
-## 1. المنتج في سطرين
-
-NexaDesk منصة SaaS متعددة الشركات لإدارة خدمة العملاء: كل شركة تاخد مساحة عمل مستقلة، تضيف فيها موظفيها وأقسامها وعملاءها، وتدير تذاكر الدعم والمحادثات والتقارير والاشتراك. المنصة نفسها بتُدار من لوحة Super Admin منفصلة تمامًا عن مساحات الشركات.
-
-الفرق بين NexaDesk وأي نظام تذاكر بسيط إن ثلاث حاجات هي اللي بتخليه منتج تجاري حقيقي:
-
-1. **العزل بين الشركات** — شركة ما تقدرش تشوف ولا تلمس بيانات شركة تانية، لا من الواجهة ولا من الـAPI ولا من قاعدة البيانات.
-2. **SLA محسوب على تقويم عمل حقيقي** — ساعات عمل وأيام إجازات ومناطق زمنية، مش طرح تاريخين.
-3. **صلاحيات تفصيلية + تدقيق** — كل صلاحية مربوطة بـBackend، وكل عملية مهمة لها سجل ما يتعدلش.
+**Source:** PART 1, PART 2, PART 35.
 
 ---
 
-## 2. المستويات الثلاثة (P2)
+## 1. The product in two lines
 
-| المستوى | مين بيستخدمه | بيشوف إيه | المسار |
-|---------|--------------|-----------|--------|
-| **Platform Administration** | Platform Super Admin | كل الشركات، الخطط، الاشتراكات، إعدادات المنصة | `/admin-platform` |
-| **Organization Workspace** | Owner / Admin / Manager / Support Agent | شركته بس: الموظفين، العملاء، الأقسام، التذاكر، المحادثات، التقارير | `/app` |
-| **Customer Portal** | Customer | تذاكره هو بس، محادثاته، مقالات المساعدة، تقييم الخدمة | `/portal` |
+NexaDesk is a multi-tenant SaaS platform for customer service management: each company gets its own
+workspace where it adds its staff, departments and customers, and runs support tickets,
+conversations, reports and its subscription. The platform itself is administered from a Super Admin
+area that is completely separate from the company workspaces.
 
-المستوى الرابع اللي مش مذكور صريح في المواصفات بس لازم في التصميم: **الموقع العام** (`/` والخطط والأسعار والشروط والخصوصية) — وده بيخدم الزائر قبل ما يسجل.
+What separates NexaDesk from a simple ticketing system is three things that make it a real
+commercial product:
 
----
-
-## 3. المستخدمون والأدوار (P2، P9)
-
-| الدور | النطاق | ملاحظة |
-|------|--------|--------|
-| Platform Super Admin | المنصة كلها | معزول عن حسابات الشركات (P21) |
-| Organization Owner | شركة واحدة | ما ينفعش يتشال آخر Owner نشط (P9) |
-| Organization Admin | شركة واحدة | إدارة شبه كاملة ما عدا ملكية الشركة |
-| Manager | قسم/فريق | إدارة تشغيلية وتقارير |
-| Support Agent | تذاكره/قسمه | تنفيذ يومي |
-| Customer | بياناته هو | بوابة مستقلة |
-| **Custom Roles** | شركة واحدة | أدوار مخصصة بصلاحيات مختارة (P2، P9) |
+1. **Tenant isolation** — one company cannot see or touch another company's data, not through the
+   interface, not through the API, and not through the database.
+2. **SLA calculated on a real working calendar** — business hours, holidays and time zones, not a
+   subtraction of two dates.
+3. **Granular permissions plus auditing** — every permission is enforced in the backend, and every
+   important operation has a log that cannot be edited.
 
 ---
 
-## 4. الوحدات (Modules)
+## 2. The three levels (P2)
 
-| # | الوحدة | بيعمل إيه | المصدر |
-|---|--------|-----------|--------|
-| M01 | Foundation & i18n | Monorepo، التصميم، الترجمة، RTL/LTR | P3، P4، P34 |
-| M02 | Auth & Sessions | تسجيل، دخول، تحقق بريد، استعادة كلمة سر، جلسات | P7، P28 |
-| M03 | Organizations & Tenancy | الشركة، الإعدادات، العضوية، الدعوات، عزل البيانات | P8، P25 |
-| M04 | Roles & Permissions | الأدوار، الصلاحيات، الأدوار المخصصة | P9 |
-| M05 | Users & Departments | إدارة الموظفين والأقسام | P9، P10 |
-| M06 | Customers (CRM) | ملف العميل، ملاحظاته، تاريخه | P11 |
-| M07 | Tickets | التذاكر، الرسائل، المرفقات، النشاط، الحالات | P12 |
-| M08 | Conversations (Realtime) | محادثات فورية بـSocket.IO | P13 |
-| M09 | SLA | سياسات، ساعات عمل، إجازات، احتساب، تجاوزات | P14 |
-| M10 | Knowledge Base | مقالات، تصنيفات، ترجمات، تقييم | P15 |
-| M11 | Notifications | إشعارات داخلية وبريد، تفضيلات، BullMQ | P16 |
-| M12 | Analytics & Reports | KPI، رسوم، تقارير قابلة للتصدير | P17 |
-| M13 | Customer Satisfaction | تقييم بعد الحل | P18 |
-| M14 | Audit Logs | سجل عمليات غير قابل للتعديل | P19 |
-| M15 | Subscriptions & Billing | خطط، حدود، فواتير، محاكاة دفع | P20 |
-| M16 | Platform Admin | لوحة السوبر أدمن | P21 |
-| M17 | Settings | إعدادات شخصية وشركة وأمان وإشعارات | P22 |
-| M18 | Files & Search | تخزين ملفات، بحث شامل | P23، P24 |
+| Level | Who uses it | What they see | Route |
+|-------|-------------|---------------|-------|
+| **Platform Administration** | Platform Super Admin | Every company, plans, subscriptions, platform settings | `/admin-platform` |
+| **Organization Workspace** | Owner / Admin / Manager / Support Agent | Their company only: staff, customers, departments, tickets, conversations, reports | `/app` |
+| **Customer Portal** | Customer | Their own tickets, their conversations, help articles, service rating | `/portal` |
+
+A fourth level the specification does not name explicitly but the design needs: **the public site**
+(`/`, plans and pricing, terms, privacy) — it serves a visitor before they sign up.
 
 ---
 
-## 5. الأرقام اللي بتحدد حجم الشغل
+## 3. Users and roles (P2, P9)
 
-الأرقام دي مش تخويف، دي أساس التقدير في `10-roadmap.md`:
+| Role | Scope | Note |
+|------|-------|------|
+| Platform Super Admin | The whole platform | Isolated from company accounts (P21) |
+| Organization Owner | One company | The last active Owner cannot be removed (P9) |
+| Organization Admin | One company | Near-complete administration except company ownership |
+| Manager | Department / team | Operational management and reports |
+| Support Agent | Their tickets / department | Day-to-day work |
+| Customer | Their own data | Separate portal |
+| **Custom Roles** | One company | Custom roles with selected permissions (P2, P9) |
 
-| البند | العدد |
+---
+
+## 4. Modules
+
+| # | Module | What it does | Source |
+|---|--------|--------------|--------|
+| M01 | Foundation & i18n | Monorepo, design, translation, RTL/LTR | P3, P4, P34 |
+| M02 | Auth & Sessions | Sign-up, sign-in, email verification, password reset, sessions | P7, P28 |
+| M03 | Organizations & Tenancy | The company, settings, membership, invitations, data isolation | P8, P25 |
+| M04 | Roles & Permissions | Roles, permissions, custom roles | P9 |
+| M05 | Users & Departments | Staff and department management | P9, P10 |
+| M06 | Customers (CRM) | Customer profile, notes, history | P11 |
+| M07 | Tickets | Tickets, messages, attachments, activity, states | P12 |
+| M08 | Conversations (Realtime) | Live conversations over Socket.IO | P13 |
+| M09 | SLA | Policies, business hours, holidays, calculation, breaches | P14 |
+| M10 | Knowledge Base | Articles, categories, translations, feedback | P15 |
+| M11 | Notifications | In-app and email notifications, preferences, BullMQ | P16 |
+| M12 | Analytics & Reports | KPIs, charts, exportable reports | P17 |
+| M13 | Customer Satisfaction | Rating after resolution | P18 |
+| M14 | Audit Logs | A log of operations that cannot be edited | P19 |
+| M15 | Subscriptions & Billing | Plans, limits, invoices, simulated payment | P20 |
+| M16 | Platform Admin | The super admin area | P21 |
+| M17 | Settings | Personal, company, security and notification settings | P22 |
+| M18 | Files & Search | File storage, global search | P23, P24 |
+
+---
+
+## 5. The numbers that define the size of the work
+
+These numbers are not there to scare anyone; they are the basis of the estimates in
+`10-roadmap.md`:
+
+| Item | Count |
 |------|-------|
-| أجزاء المواصفات | ٣٧ |
-| وحدات وظيفية | ١٨ |
-| جداول قاعدة البيانات المطلوبة بالاسم في P25 | ٤٤ |
-| جداول إضافية لازمة (علاقات وسجلات ما لهاش اسم في P25) | ١٣ |
-| مسارات API مرجعية في P27 | ~٤٥ |
-| مسارات API لازمة فعليًا بعد تغطية كل الوظائف | ~١٥٠ |
-| أدوار افتراضية + أدوار مخصصة | ٦ + مفتوح |
-| صلاحيات تفصيلية | ٧٨ (٦٥ داخل الشركة) |
-| صفحات واجهة (عام + مصادقة + تطبيق + بوابة + منصة) | ٥٣ |
-| مكونات واجهة مشتركة | ٣٤ |
-| لغات × أوضاع عرض | ٢ × ٢ (عربي/إنجليزي × فاتح/غامق) |
-| مراحل تنفيذ | ١٠ (Phase 0 → 9) |
+| Specification parts | 37 |
+| Functional modules | 18 |
+| Database tables required by name in P25 | 44 |
+| Additional tables needed (relations and logs not named in P25) | 13 |
+| Reference API routes in P27 | ~45 |
+| API routes actually needed once every function is covered | ~150 |
+| Default roles plus custom roles | 6 + open |
+| Granular permissions | 78 (65 inside the organization) |
+| Interface pages (public + auth + app + portal + platform) | 53 |
+| Shared interface components | 34 |
+| Languages × display modes | 2 × 2 (Arabic/English × light/dark) |
+| Implementation phases | 10 (Phase 0 → 9) |
 
 ---
 
-## 6. المصطلحات (Glossary)
+## 6. Glossary
 
-المصطلحات دي بتتكرر في كل المستندات، واتفقنا على معنى واحد لكل واحد:
+These terms recur in every document, and one meaning was agreed for each:
 
-| المصطلح | المعنى بالظبط في NexaDesk |
-|---------|---------------------------|
-| **Tenant / Organization** | الشركة المشتركة. كل صف بيانات تشغيلية لازم يكون مربوط بـ`organization_id`. |
-| **Membership** | علاقة مستخدم بشركة + الدور اللي جواها. المستخدم ممكن يكون عضو في أكثر من شركة (القرار في `11-decisions-needed.md`). |
-| **Platform Super Admin** | مستخدم مش تابع لشركة. مش بيتحسب Membership. |
-| **Ticket** | طلب دعم له رقم وحالة وأولوية وقسم ومسؤول وSLA. |
-| **Conversation** | قناة محادثة فورية بين عميل وفريق. ممكن تكون مربوطة بتذكرة أو مستقلة. |
-| **Internal Note** | رسالة داخلية على التذكرة، العميل ما يشوفهاش أبدًا. |
-| **SLA Policy** | سياسة زمن استجابة وحل مربوطة بأولوية، بساعات عمل وإجازات. |
-| **First Response** | أول رد عام (مش داخلي) من فريق الشركة على التذكرة. |
-| **Resolution** | الحالة `Resolved` — مش `Closed`. الفرق مهم في حساب SLA. |
-| **Business Hours** | جدول أسبوعي بأوقات عمل + إجازات + منطقة زمنية، بيُستخدم في الحساب. |
-| **Plan Limit** | حد عددي في الخطة (مستخدمين/عملاء/تذاكر/تخزين). |
-| **Trial** | اشتراك تجريبي بمدة محددة وصلاحيات كاملة أو محدودة حسب الخطة. |
-| **Idempotency Key** | مفتاح بيمنع تكرار العملية لو الطلب اتبعت مرتين (مهم في الفلوس والرسائل). |
-| **Soft Delete** | علامة حذف (`deleted_at`) بدل الحذف الفعلي، للحفاظ على السجلات المرتبطة. |
-| **RLS** | Row-Level Security في PostgreSQL: قاعدة البيانات نفسها بترفض صفوف شركة تانية. |
-| **Design Token** | قيمة تصميم مسمّاة (`--color-primary-600`) بدل قيمة ثابتة في الكود. |
-| **Logical Properties** | خصائص CSS اللي بتتعامل مع الاتجاه (`margin-inline-start`) بدل `left/right`. |
-
----
-
-## 7. حدود النطاق — إيه اللي المنتج بيعمله وإيه اللي لأ
-
-**بيعمله:** إدارة دعم فني متعددة الشركات، تذاكر، محادثات فورية، SLA، قاعدة معرفة، تقارير، اشتراكات بحدود، لوحة منصة، تدقيق.
-
-**مش بيعمله (وسيبقى خارج النطاق في كل المراحل):**
-- تحصيل مالي حقيقي — الدفع محاكاة موثقة (P20 صريحة في ده).
-- قنوات دعم خارجية زي واتساب أو مكالمات — المواصفات بتذكر In-App وEmail بس (P16).
-- فحص فيروسات فعلي — نقطة تكامل موثقة بس (P23، P28).
-- شهادات أمان أو التزام قانوني — ممنوع الادعاء بيها (P28).
-- تطبيقات موبايل Native — الويب متجاوب بس (P5).
+| Term | What it means exactly in NexaDesk |
+|------|-----------------------------------|
+| **Tenant / Organization** | The subscribing company. Every operational data row must be tied to an `organization_id`. |
+| **Membership** | The relation of a user to a company plus the role inside it. A user can be a member of more than one company (the decision is in `11-decisions-needed.md`). |
+| **Platform Super Admin** | A user that belongs to no company. Does not count as a Membership. |
+| **Ticket** | A support request with a number, state, priority, department, assignee and SLA. |
+| **Conversation** | A live conversation channel between a customer and the team. It may be tied to a ticket or stand alone. |
+| **Internal Note** | An internal message on the ticket that the customer never sees. |
+| **SLA Policy** | A response and resolution time policy tied to a priority, with business hours and holidays. |
+| **First Response** | The first public (not internal) reply from the company team on the ticket. |
+| **Resolution** | The `Resolved` state — not `Closed`. The difference matters in SLA calculation. |
+| **Business Hours** | A weekly schedule of working times plus holidays and a time zone, used in the calculation. |
+| **Plan Limit** | A numeric limit in the plan (users/customers/tickets/storage). |
+| **Trial** | A time-limited trial subscription with full or limited permissions depending on the plan. |
+| **Idempotency Key** | A key that prevents a repeated operation if a request is sent twice (important for money and messages). |
+| **Soft Delete** | A deletion marker (`deleted_at`) instead of a physical delete, to preserve related records. |
+| **RLS** | Row-Level Security in PostgreSQL: the database itself refuses another company's rows. |
+| **Design Token** | A named design value (`--color-primary-600`) instead of a hardcoded value. |
+| **Logical Properties** | CSS properties that work with direction (`margin-inline-start`) instead of `left/right`. |
 
 ---
 
-## 8. الحجم بصراحة
+## 7. Scope boundaries — what the product does and does not do
 
-المواصفات دي مواصفات منتج تجاري كامل، مش مشروع بورتفوليو. لو اتنفذت بمعايير PART 36 كلها، ده شغل فريق صغير لشهور. التفصيل الرقمي والتقدير المرحلي في `10-roadmap.md`، والنطاق المقترح للنسخة الأولى القابلة للعرض في `11-decisions-needed.md`.
+**It does:** multi-tenant support management, tickets, live conversations, SLA, a knowledge base,
+reports, subscriptions with limits, a platform administration area, auditing.
 
-**اقرا بعد كده:** `01-requirements.md` لو عايز تشوف كل متطلب، أو `11-decisions-needed.md` لو عايز تبدأ بالقرارات.
+**It does not do (and will stay out of scope in every phase):**
+- Real money collection — payment is a documented simulation (P20 says so explicitly).
+- External support channels such as WhatsApp or phone calls — the specification names in-app and
+  email only (P16).
+- Real virus scanning — a documented integration point only (P23, P28).
+- Security certifications or legal compliance — claiming them is forbidden (P28).
+- Native mobile applications — responsive web only (P5).
+
+---
+
+## 8. The size, honestly
+
+This specification is the specification of a complete commercial product, not a portfolio project.
+Built to all the standards in PART 36, it is months of work for a small team. The numeric detail and
+the phase estimates are in `10-roadmap.md`, and the proposed scope for a first presentable version is
+in `11-decisions-needed.md`.
+
+**Read next:** `01-requirements.md` if you want to see every requirement, or
+`11-decisions-needed.md` if you want to start with the decisions.

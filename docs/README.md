@@ -1,64 +1,82 @@
-# NexaDesk — Phase 0 Documentation
+# NexaDesk — Design Documentation
 
-> **تحديث الحالة:** الملفات اللي تحت هي تسليم Phase 0 زي ما اتعمل بالظبط، ومحدش عدّل فيها.
-> اللي اتبني بعدها: المراحل ١ و٢ و٣ (الأساس، الهوية وتعدد الشركات، الدعم الأساسي).
-> تقرير كل مرحلة موجود في `docs/reports/`، وحالة المشروع الحالية وجدول المراحل في `README.md` في جذر المستودع.
-> الفولدر ده بيفضل المرجع المعماري اللي الكود بيتبعه.
+> **Status note.** The documents below are the Phase 0 delivery exactly as it was written, and are
+> kept as the architectural reference the code follows. What has been built since: phases 1 to 7
+> (foundation, identity and multi-tenancy, the support foundation, conversations and the portal,
+> SLA and knowledge base with CSAT, analytics, and business management with platform
+> administration). Each phase has a report in `docs/reports/`, and the current state of the project
+> with the phase table lives in the repository `README.md`.
 
-**الحالة:** Phase 0 مكتمل — تسليم تصميم وتوثيق فقط، مفيش كود تطبيق ولا Scaffolding.
-**المصدر الوحيد للمتطلبات:** `nexadesk-spec.md` (٣٧ جزء) اللي عمر كتبه.
-**تاريخ التسليم:** ٩ ديسمبر ٢٠٢٦.
-
----
-
-## إزاي تقرا الفولدر ده
-
-الترتيب اللي تحت هو ترتيب القراءة المقترح. كل ملف مكتفي بذاته: تقدر تفتح أي واحد وتفهمه من غير ما ترجع لغيره، والملفات اللي ليها علاقة ببعض مذكورة في آخر كل ملف.
-
-| # | الملف | بيجاوب على إيه | الأجزاء في المواصفات |
-|---|-------|----------------|----------------------|
-| 0 | `00-overview.md` | المنتج بيعمل إيه، مين اللي بيستخدمه، الوحدات، المصطلحات، وحجم الشغل الحقيقي | 1، 2، 35 |
-| 1 | `01-requirements.md` | كل متطلب في المواصفات برقم ومصدر — مفيش حاجة ساقطة | كل الأجزاء |
-| 2 | `02-architecture.md` | المعمارية: المخططات، حدود الوحدات، NestJS/Prisma/PostgreSQL/Redis/BullMQ/Socket.IO، الطبقات، Docker | 3، 8، 26، 29، 32، 34 |
-| 3 | `03-database.md` | ERD + تصميم قاعدة البيانات كامل: ٤٤ جدول، المفاتيح، العلاقات، الحذف، الفهارس، الاحتفاظ | 25 |
-| 4 | `04-security.md` | الأمان وعزل بيانات الشركات: Threat model، طبقات العزل، إثبات العزل بالاختبارات | 8، 28 |
-| 5 | `05-permissions.md` | مصفوفة الصلاحيات، الأدوار المخصصة، نطاق البيانات لكل دور | 9 |
-| 6 | `06-business-rules.md` | دورة حياة التذكرة، حساب SLA، حدود الخطط والفلوس، الإشعارات، التدقيق | 12، 14، 16، 18، 19، 20 |
-| 7 | `07-api.md` | اتفاقيات الـAPI، كتالوج المسارات، عقد الـWebSocket، الـWebhooks | 27 |
-| 8 | `08-design-system.md` | الهوية البصرية، الـDesign Tokens، المكتبة، الحركة، RTL/LTR، الوضع الليلي، الوصولية | 4، 5 |
-| 9 | `09-ui-spec.md` | مواصفة صفحة بصفحة: المحتوى، الحالات، الموبايل، الصلاحيات | 6، 11، 12، 17، 21، 22 |
-| 10 | `10-roadmap.md` | خطة التنفيذ بالمراحل، الملفات والوحدات، الترتيب، التقدير الزمني الصادق | 35، 36، 37 |
-| 11 | `11-decisions-needed.md` | القرارات اللي محتاجة موافقتك قبل Phase 1 + المخاطر + أول نطاق شغال | 20، 32، 35، 37 |
+**State:** Phase 0 complete — design and documentation only, no application code, no scaffolding.
+**Single source of requirements:** `nexadesk-spec.md` (37 parts), written by Omar.
+**Delivery date:** 9 December 2026.
 
 ---
 
-## حالة البيئة بعد الترحيلات
+## How to read this folder
 
-أي مؤسسة جديدة بتتسجل من الشاشة أو من الـAPI بتاخد سياسة SLA افتراضية شغالة (٤ ساعات عمل لأول رد، ٢٤ ساعة عمل للحل، التعليق بيوقف العدّاد) في نفس ترانزاكشن التسجيل، فمفيش خطوة إعداد يدوية بعد التسجيل. المؤسسات القديمة اتغطت بترحيل `20261211020000_default_sla_policy_backfill`. التفاصيل في `03-database.md` §4.7 و`06-business-rules.md` §2.5.
+The order below is the suggested reading order. Each file stands on its own: you can open any one
+of them and understand it without going back to another, and related files are listed at the end of
+each one.
 
-## اتفاقيات المستندات
-
-**ترقيم المتطلبات:** كل متطلب له كود ثابت زي `TKT-12`، والكود ده هو اللي بيتنقل في الكود والاختبارات وتقارير المراحل. الكود مش بيتغير لو الترتيب اتغير.
-
-**المصدر:** كل متطلب مكتوب جنبه رقم الجزء في المواصفات (`P12` يعني PART 12). لو المتطلب مستنتج من أكثر من جزء بيتكتب `P12+P19`.
-
-**النوع:**
-- `وظيفة` — حاجة المستخدم بيشوفها ويعملها.
-- `قاعدة` — منطق عمل أو قيد على البيانات.
-- `غير وظيفي` — أمان، أداء، تصميم، توثيق، اختبار.
-- `قرار` — نقطة المواصفات ساكتة عنها أو متعارضة فيها، ومحتاجة قرارك.
-
-**الأولوية:** `أساسي` (المنتج مش شغال من غيره) — `مهم` (لازم قبل الإطلاق التجاري) — `لاحق` (بيتنفذ في مرحلة متأخرة).
-
-**حالة التصميم:** كل ملف بيقول صريح إيه اللي متصمم بالكامل، وإيه اللي متصمم لهيكل بس ومحتاج تفصيل وقت التنفيذ.
+| # | File | Answers | Spec parts |
+|---|------|---------|------------|
+| 0 | `00-overview.md` | What the product does, who uses it, the modules, the vocabulary, and the real size of the work | 1, 2, 35 |
+| 1 | `01-requirements.md` | Every requirement in the specification, numbered and sourced — nothing is dropped | all parts |
+| 2 | `02-architecture.md` | Architecture: diagrams, module boundaries, NestJS/Prisma/PostgreSQL/Redis/BullMQ/Socket.IO, layers, Docker | 3, 8, 26, 29, 32, 34 |
+| 3 | `03-database.md` | ERD and the full database design: 44 tables, keys, relations, deletion, indexes, retention | 25 |
+| 4 | `04-security.md` | Security and tenant isolation: threat model, isolation layers, isolation proven by tests | 8, 28 |
+| 5 | `05-permissions.md` | Permission matrix, custom roles, the data scope of each role | 9 |
+| 6 | `06-business-rules.md` | Ticket lifecycle, SLA calculation, plan limits and money, notifications, auditing | 12, 14, 16, 18, 19, 20 |
+| 7 | `07-api.md` | API conventions, route catalogue, WebSocket contract, webhooks | 27 |
+| 8 | `08-design-system.md` | Visual identity, design tokens, the component library, motion, RTL/LTR, dark mode, accessibility | 4, 5 |
+| 9 | `09-ui-spec.md` | Page by page: content, states, mobile, permissions | 6, 11, 12, 17, 21, 22 |
+| 10 | `10-roadmap.md` | Phase plan, files and modules, ordering, honest time estimates | 35, 36, 37 |
+| 11 | `11-decisions-needed.md` | Decisions that needed approval before Phase 1, plus risks and the first shippable scope | 20, 32, 35, 37 |
 
 ---
 
-## اللي مش موجود في التسليم ده (بشكل مقصود)
+## Environment state after the migrations
 
-- مفيش مجلد `apps/` ولا `packages/` ولا أي كود React أو NestJS.
-- مفيش `package.json` ولا `schema.prisma` كملف — تصميم الـSchema مكتوب في `03-database.md` بالنص الكامل عشان تراجعه قبل ما يتكتب كود.
-- مفيش Dockerfiles فعلية كملفات — تصميمها الكامل مكتوب في `02-architecture.md` وجاهز للنقل حرفيًا في Phase 1.
-- مفيش شاشات مصممة كصور — مواصفة الشاشات مكتوبة بالتفصيل في `09-ui-spec.md`؛ التصميم البصري الفعلي بيبدأ في Phase 1 مع الـDesign Tokens.
+A new organization registered from the screen or the API receives a working default SLA policy
+(four business hours to first response, 24 business hours to resolution, waiting on the customer
+pauses the clock) inside the same registration transaction, so there is no manual setup step after
+sign-up. Older organizations were covered by migration `20261211020000_default_sla_policy_backfill`.
+Details in `03-database.md` §4.7 and `06-business-rules.md` §2.5.
 
-السبب في كل ده واحد: أنت قلت في PART 37 إن التصميم المعماري يتعرض للمراجعة قبل أي سطر كود. التسليم ده هو اللي بيتراجع.
+## Document conventions
+
+**Requirement numbering.** Every requirement has a stable code such as `TKT-12`, and that code is
+what travels through the code, the tests and the phase reports. The code does not change if the
+order changes.
+
+**Source.** Every requirement carries the part number of the specification it came from (`P12`
+means PART 12). A requirement drawn from more than one part is written `P12+P19`.
+
+**Type.**
+- `Function` — something the user sees and does.
+- `Rule` — business logic or a constraint on the data.
+- `Non-functional` — security, performance, design, documentation, testing.
+- `Decision` — a point the specification is silent about or contradicts itself on, and which needs
+  a decision.
+
+**Priority.** `Essential` (the product does not work without it) — `Important` (needed before a
+commercial launch) — `Later` (built in a later phase).
+
+**Design status.** Each document states plainly what is fully designed and what is designed only in
+outline and needs detail at implementation time.
+
+---
+
+## What this delivery deliberately does not contain
+
+- No `apps/` or `packages/` directory, and no React or NestJS code.
+- No `package.json` and no `schema.prisma` file — the schema design is written out in full in
+  `03-database.md` so it can be reviewed before it becomes code.
+- No Dockerfiles as files — their full design is in `02-architecture.md` and is ready to be copied
+  verbatim in Phase 1.
+- No screens as images — the screen specification is written in detail in `09-ui-spec.md`; the
+  actual visual design starts in Phase 1 with the design tokens.
+
+The reason for all of it is one thing: PART 37 said the architecture design is reviewed before a
+single line of code. This delivery is what gets reviewed.
