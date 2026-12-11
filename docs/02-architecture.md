@@ -1,52 +1,63 @@
-# 02 — معمارية النظام
+# 02 — System architecture
 
-**المصدر:** PART 3، PART 8، PART 26، PART 29، PART 32، PART 34.
-**المستندات المرتبطة:** العزل الأمني بالتفصيل في `04-security.md`، تصميم الجداول في `03-database.md`، عقود الـAPI في `07-api.md`.
-
----
-
-## 1. المبادئ اللي المعمارية اتبنت عليها
-
-خمسة مبادئ، وكل قرار في المستند ده بيرجع لواحد منهم. لو حصل خلاف على تفصيلة، المبدأ بيحكم.
-
-1. **الحدود قبل السرعة.** كل وحدة (Module) لها حدود واضحة وواجهة عامة صغيرة. الوحدة ما تنادي جواها وحدة تانية غير من خلال خدمتها المعلنة، وممنوع استعلام جدول وحدة من جوه وحدة تانية.
-2. **العزل في الطبقة اللي ما يصحّش تتخطى.** التحقق من الشركة مش حاجة كل مطوّر يفتكر يعملها؛ هو مفروض على مستوى الـRepository والـPrisma Client، والـService ما يقدرش يقرا صف شركة تانية حتى لو حاول.
-3. **منطق الأعمال في مكان واحد.** كل قاعدة عمل (حساب SLA، حدود الخطة، انتقال الحالة) لها ملف واحد بس في الـBackend. الواجهة بتعرض، ما تقررش.
-4. **كل عملية مهمة لها أثر.** تغيير حالة، تعيين، صلاحية، اشتراك: كلها بتمر من نقطة واحدة بتكتب الـAudit + الإشعار + حدث الـSocket. مش كل مطوّر بيكتب الثلاثة بإيده.
-5. **الاعتماديات الخارجية خلف واجهات.** البريد، التخزين، الدفع، الفحص: كلها `Provider` بواجهة. المحلي بيشتغل من غير أي حساب مدفوع، والتبديل لخدمة حقيقية تغيير تنفيذ مش تغيير كود.
+**Source:** PART 3, PART 8, PART 26, PART 29, PART 32, PART 34.
+**Related documents:** security isolation in detail in `04-security.md`, table design in
+`03-database.md`, API contracts in `07-api.md`.
 
 ---
 
-## 2. مخطط النظام (System Context)
+## 1. The principles the architecture is built on
+
+Five principles, and every decision in this document traces back to one of them. When there is a
+disagreement about a detail, the principle decides.
+
+1. **Boundaries before speed.** Every module has clear boundaries and a small public interface. A
+   module never reaches inside another module except through its declared service, and querying one
+   module's table from inside another module is forbidden.
+2. **Isolation in the layer that cannot be skipped.** Checking the company is not something every
+   developer has to remember; it is enforced at the repository and Prisma client level, and the
+   service cannot read another company's row even if it tries.
+3. **Business logic in one place.** Every business rule (SLA calculation, plan limits, state
+   transitions) has exactly one file in the backend. The interface displays; it does not decide.
+4. **Every important operation leaves a trace.** A state change, an assignment, a permission, a
+   subscription: all of them pass through one point that writes the audit entry, the notification
+   and the socket event. Not every developer writing the three by hand.
+5. **External dependencies behind interfaces.** Email, storage, payments, scanning: each is a
+   provider behind an interface. Local development works with no paid account, and switching to a
+   real service changes the implementation, not the code.
+
+---
+
+## 2. System context
 
 ```mermaid
 graph TB
-    subgraph Actors["المستخدمون"]
+    subgraph Actors["Users"]
         SA["Platform Super Admin"]
         OW["Owner / Admin / Manager"]
         AG["Support Agent"]
         CU["Customer (Portal)"]
-        GU["زائر (الموقع العام)"]
+        GU["Visitor (public site)"]
     end
 
     subgraph FE["apps/web — React + Vite"]
-        PUB["الموقع العام<br/>Landing / Pricing / Legal"]
-        APP["تطبيق الشركة<br/>/app"]
-        PORTAL["بوابة العميل<br/>/portal"]
-        PLAT["لوحة المنصة<br/>/admin-platform"]
+        PUB["Public site<br/>Landing / Pricing / Legal"]
+        APP["Company application<br/>/app"]
+        PORTAL["Customer portal<br/>/portal"]
+        PLAT["Platform administration<br/>/admin-platform"]
     end
 
     subgraph BE["apps/api — NestJS"]
         REST["REST /api/v1"]
         WS["Socket.IO Gateway"]
-        JOBS["BullMQ Workers"]
+        JOBS["Queue Workers"]
     end
 
-    DB[("PostgreSQL 16<br/>44+ جدول")]
+    DB[("PostgreSQL 16<br/>44+ tables")]
     RD[("Redis<br/>Cache + Queues + PubSub")]
-    S3[("S3-Compatible Storage<br/>أو قرص محلي")]
-    MAIL["SMTP Provider"]
-    PAY["Payment Provider<br/>(محاكاة الآن)"]
+    S3[("S3-compatible storage<br/>or local disk")]
+    MAIL["SMTP provider"]
+    PAY["Payment provider<br/>(simulated for now)"]
 
     SA --> PLAT
     OW --> APP
@@ -71,21 +82,23 @@ graph TB
     REST -.webhook.-> PAY
 ```
 
-**القراءة:** كل الكتابة والقراءة بتمر من الـAPI. الواجهة ما تعرفش قاعدة البيانات ولا الـRedis. الـSocket.IO بيمر من نفس طبقة المصادقة والصلاحيات، مش باب خلفي.
+**Reading it:** every read and write goes through the API. The interface knows nothing about the
+database or Redis. Socket.IO passes through the same authentication and permission layer; it is not
+a back door.
 
 ---
 
-## 3. مخطط النشر (Deployment)
+## 3. Deployment
 
 ```mermaid
 graph LR
-    subgraph Host["Docker Compose (تطوير ونشر)"]
+    subgraph Host["Docker Compose (development and deployment)"]
         WEB["web<br/>nginx + Vite build<br/>:3000"]
         API["api<br/>node dist/main.js<br/>:4000"]
-        WK["worker<br/>نفس صورة api<br/>بأمر BullMQ"]
+        WK["worker<br/>same image as api<br/>queue command"]
         PG[("postgres:16<br/>:5432<br/>volume")]
         RDS[("redis:7<br/>:6379")]
-        MIG["migrate<br/>job يعمل مرة واحدة<br/>prisma migrate deploy"]
+        MIG["migrate<br/>one-shot job<br/>prisma migrate deploy"]
     end
     WEB --> API
     API --> PG
@@ -95,13 +108,17 @@ graph LR
     MIG --> PG
 ```
 
-**قرار جوهري:** الـAPI والـWorker نفس الصورة ونفس الكود، والفرق أمر التشغيل بس. السبب: منطق الأعمال واحد، ومفيش نسختين تتفرقا مع الوقت. الـWorker بيشغّل نفس الـModules بس بدون HTTP.
+**A core decision:** the API and the worker are the same image and the same code; only the start
+command differs. The reason: business logic is one thing, and two copies drift apart. The worker runs
+the same modules without HTTP.
 
-**الـMigrate كخدمة منفصلة (`migrate`)** مش جزء من تشغيل الـAPI. السبب مذكور صريح في PART 32: ممنوع تشغيل Migrations عند بدء عدة نسخ متزامنة. في Compose بتتنفذ مرة واحدة قبل `api`، وفي الإنتاج بتبقى خطوة CI قبل النشر.
+**Migrations run as a separate service (`migrate`)**, not as part of starting the API. PART 32 is
+explicit: migrations must not run while several replicas start at the same time. In Compose they run
+once before `api`; in production they are a CI step before deployment.
 
 ---
 
-## 4. بنية المستودع (Monorepo)
+## 4. Repository layout (monorepo)
 
 ```
 nexadesk/
@@ -109,63 +126,70 @@ nexadesk/
     web/            React + TypeScript + Vite
     api/            NestJS + Prisma
   packages/
-    shared/         أنواع وDTOs وعقود API مشتركة (مصدر واحد للحقيقة)
-    config/         إعدادات TypeScript / ESLint / Tailwind المشتركة
-  docs/             مستندات المشروع (اللي بتقراه دلوقتي بيكبر هنا)
-  docker/           Dockerfiles وملفات Compose والإعدادات
-  .github/          Workflows
+    shared/         types, DTOs and API contracts shared by both (one source of truth)
+    config/         shared TypeScript / ESLint / Tailwind configuration
+  docs/             project documentation
+  docker/           Dockerfiles, compose files and configuration
+  .github/          workflows
   docker-compose.yml
-  package.json      Workspaces
+  package.json      workspaces
 ```
 
-**ليه `packages/shared`؟** عشان نوع التذكرة وحالاتها وقواعدها تتكتب مرة واحدة، والواجهة تاخد نفس النوع اللي الـAPI بيرجّعه. أي اختلاف بين الاتنين يبقى خطأ Compile مش خطأ وقت تشغيل. ده بيمنع أشهر مشكلة في مشاريع React+Node: الواجهة فاهمة شكل البيانات غلط.
+**Why `packages/shared`?** So the ticket type, its states and its rules are written once, and the
+interface takes the same type the API returns. Any difference between the two becomes a compile
+error instead of a runtime error. That prevents the most common problem in React + Node projects:
+the interface understanding the shape of the data wrongly.
 
-**ليه `packages/config`؟** إعدادات الـLint والـTS واحدة على المستودع كله، فمفيش ملف بيتفلت من القواعد.
-
----
-
-## 5. خريطة وحدات الـBackend
-
-كل صف = NestJS Module. عمود "بيعتمد على" هو الحدود المسموحة للاستدعاء؛ أي اعتماد خارج الجدول ده يُعتبر خرق معماري ويترفض في المراجعة.
-
-| الوحدة | المسؤولية | بيعتمد على | ملاحظات |
-|--------|-----------|------------|---------|
-| `auth` | تسجيل، دخول، Refresh، تحقق بريد، استعادة كلمة سر، جلسات | users، organizations، memberships، mail | بيكتب `user_sessions` |
-| `users` | إدارة المستخدمين والملف الشخصي | roles، memberships | |
-| `organizations` | الشركة، إعداداتها، الأعضاء، الدعوات | memberships، roles، subscriptions | |
-| `memberships` | العضوية والدور داخل الشركة | roles | القلب اللي عليه Tenant Guard |
-| `roles` | الأدوار الافتراضية والمخصصة | permissions | |
-| `permissions` | كتالوج الصلاحيات والتحقق | — | |
-| `departments` | الأقسام وأعضاؤها | memberships | |
-| `customers` | العملاء وملاحظاتهم | files، audit | |
-| `tickets` | التذاكر، الحالات، التعيين، الرسائل، الملاحظات، المرفقات، النشاط | customers، departments، sla، files، notifications، audit | أكبر وحدة |
-| `conversations` | المحادثات والمشاركون والرسائل | files، notifications | |
-| `messages` | منطق الرسالة الواحدة (إنشاء، إيديمبوتنسي، قراءة) | conversations، tickets | مشترك بين الاتنين |
-| `attachments` | ربط الملفات بالكيانات | files | |
-| `sla` | السياسات، ساعات العمل، الإجازات، الحساب، التجاوزات | tickets | حاسبة مستقلة قابلة للاختبار |
-| `knowledge-base` | المقالات، التصنيفات، الترجمات، التقييم | files، search | |
-| `notifications` | الإنشاء، التفضيلات، التسليم | mail، jobs | |
-| `analytics` | KPI، التقارير، التصدير | tickets، sla، csat | قراءة فقط |
-| `subscriptions` | الخطط، الاشتراك، الحدود، الاستهلاك | organizations، billing | |
-| `billing` | الفواتير، المدفوعات، المحاكاة، الـWebhooks | subscriptions، jobs | |
-| `audit-logs` | كتابة وقراءة السجل | — | كتابة فقط لغيره |
-| `search` | البحث الشامل الواعي بالصلاحيات | كل الوحدات (قراءة) | |
-| `files` | الرفع، التخزين، الروابط الموقعة، الفحص | storage provider | |
-| `platform-admin` | إدارة الشركات والخطط وإعدادات المنصة | organizations، subscriptions | معزول |
-| `mail` | مزود البريد + القوالب بلغتين | — | Provider |
-| `jobs` | تعريف الـQueues والـProcessors والـSchedulers | كل الوحدات | Worker |
-| `gateways` | Socket.IO: المصادقة، الغرف، الأحداث | auth، conversations، notifications | |
-
-**قاعدة الحدود:** `analytics` و`search` بيقروا من جداول وحدات تانية، وده مسموح استثناءً لأنهم للقراءة فقط. أي وحدة تانية بتقرا جدول مش بتاعها = خرق.
+**Why `packages/config`?** One lint and TypeScript configuration for the whole repository, so no
+file escapes the rules.
 
 ---
 
-## 6. دورة حياة الطلب والطبقات
+## 5. Backend module map
+
+Each row is a NestJS module. The "depends on" column is the allowed call boundary; any dependency
+outside this table is an architectural breach and is rejected in review.
+
+| Module | Responsibility | Depends on | Notes |
+|--------|----------------|------------|-------|
+| `auth` | sign-up, sign-in, refresh, email verification, password reset, sessions | users, organizations, memberships, mail | writes `user_sessions` |
+| `users` | user management and profile | roles, memberships | |
+| `organizations` | the company, its settings, members, invitations | memberships, roles, subscriptions | |
+| `memberships` | membership and role inside the company | roles | the heart the tenant guard sits on |
+| `roles` | default and custom roles | permissions | |
+| `permissions` | the permission catalogue and checks | — | |
+| `departments` | departments and their members | memberships | |
+| `customers` | customers and their notes | files, audit | |
+| `tickets` | tickets, states, assignment, messages, notes, attachments, activity | customers, departments, sla, files, notifications, audit | the largest module |
+| `conversations` | conversations, participants, messages | files, notifications | |
+| `messages` | the logic of a single message (create, idempotency, read) | conversations, tickets | shared by both |
+| `attachments` | linking files to entities | files | |
+| `sla` | policies, business hours, holidays, calculation, breaches | tickets | an independent, testable calculator |
+| `knowledge-base` | articles, categories, translations, feedback | files, search | |
+| `notifications` | creation, preferences, delivery | mail, jobs | |
+| `analytics` | KPIs, reports, export | tickets, sla, csat | read only |
+| `subscriptions` | plans, subscription, limits, usage | organizations, billing | |
+| `billing` | invoices, payments, simulation, webhooks | subscriptions, jobs | |
+| `audit-logs` | writing and reading the log | — | write only for others |
+| `search` | permission-aware global search | every module (read) | |
+| `files` | upload, storage, signed links, scanning | storage provider | |
+| `platform-admin` | managing companies, plans and platform settings | organizations, subscriptions | isolated |
+| `mail` | the mail provider plus bilingual templates | — | provider |
+| `jobs` | queue, processor and scheduler definitions | every module | worker |
+| `gateways` | Socket.IO: authentication, rooms, events | auth, conversations, notifications | |
+
+**Boundary rule:** `analytics` and `search` read other modules' tables, and that is allowed by
+exception because they are read-only. Any other module reading a table that is not its own is a
+breach.
+
+---
+
+## 6. Request lifecycle and layers
 
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant MW as Middleware (request-id, helmet, cors, body-limit)
+    participant MW as Middleware (request id, helmet, cors, body limit)
     participant G1 as JwtAuthGuard
     participant G2 as TenantGuard
     participant G3 as PermissionGuard
@@ -177,183 +201,210 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     C->>MW: POST /api/v1/tickets/:id/assign
-    MW->>G1: توكن صالح؟
+    MW->>G1: valid token?
     G1->>G2: claims: sub, org, role
-    G2->>G3: membership نشطة + الشركة مطابقة
-    G3->>P: tickets.assign موجودة؟
-    P->>CT: DTO مُتحقق منه
+    G2->>G3: active membership and matching company
+    G3->>P: tickets.assign present?
+    P->>CT: validated DTO
     CT->>S: assignTicket(id, dto, ctx)
     S->>R: transaction
     R->>PX: update where id AND organization_id
-    PX->>DB: SQL مع organization_id إجباري
-    DB-->>S: نتيجة
+    PX->>DB: SQL with organization_id enforced
+    DB-->>S: result
     S->>S: audit + notification + socket event
     S-->>C: 200 + ticket
 ```
 
-### 6.1 قواعد الطبقات
+### 6.1 Layer rules
 
-| الطبقة | مسموح لها | ممنوع عليها |
-|--------|-----------|-------------|
-| **Controller** | استقبال الطلب، قراءة الـContext، استدعاء Service واحد، إرجاع DTO | أي منطق عمل، أي استعلام، أي شرط صلاحية يدوي |
-| **Service** | منطق العمل، التنسيق بين الوحدات، بدء Transactions، إصدار الأحداث | الوصول المباشر لـPrisma أو SQL |
-| **Repository** | الاستعلامات، الـIncludes، الـPagination، الفهارس | أي قاعدة عمل، أي تحقق صلاحيات |
-| **Prisma Extension** | حقن `organization_id`، منع الاستعلام بلا شركة، Soft Delete | منطق عمل |
-| **Guard** | المصادقة، العضوية، الصلاحية | قراءة البيانات وإرجاعها |
-| **Interceptor** | Audit، تنسيق الرد، توقيت، Request ID | تغيير نتيجة العملية |
-| **Filter** | تحويل الأخطاء لشكل موحد | كتم الأخطاء |
+| Layer | Allowed | Forbidden |
+|-------|---------|-----------|
+| **Controller** | receiving the request, reading the context, calling one service, returning a DTO | any business logic, any query, any manual permission check |
+| **Service** | business logic, coordination between modules, starting transactions, emitting events | direct access to Prisma or SQL |
+| **Repository** | queries, includes, pagination, indexes | any business rule, any permission check |
+| **Prisma extension** | injecting `organization_id`, refusing a query with no company, soft delete | business logic |
+| **Guard** | authentication, membership, permission | reading and returning data |
+| **Interceptor** | audit, response shape, timing, request id | changing the result of the operation |
+| **Filter** | turning errors into one shape | swallowing errors |
 
-### 6.2 قاعدة "المكان الواحد"
+### 6.2 The "one place" rule
 
-| القاعدة | مكانها الوحيد | ممنوع تتكرر في |
-|---------|----------------|-----------------|
-| انتقالات حالة التذكرة | `tickets/domain/ticket-state.machine.ts` | الواجهة، الـController، الـRepository |
-| حساب SLA | `sla/domain/sla-calculator.ts` | التقارير، الواجهة، الـJobs |
-| حدود الخطة | `subscriptions/domain/plan-limits.ts` | الواجهة، الـGuards المتفرقة |
-| كتالوج الصلاحيات | `permissions/permission-catalog.ts` | الواجهة، قاعدة البيانات كنص حر |
-| قواعد الإشعار | `notifications/domain/notification-rules.ts` | الـServices المختلفة |
+| Rule | Its only home | Forbidden to repeat it in |
+|------|---------------|---------------------------|
+| Ticket state transitions | `tickets/domain/ticket-state.machine.ts` | the interface, the controller, the repository |
+| SLA calculation | `sla/domain/sla-calculator.ts` | reports, the interface, the jobs |
+| Plan limits | `subscriptions/domain/plan-limits.ts` | the interface, scattered guards |
+| Permission catalogue | `permissions/permission-catalog.ts` | the interface, the database as free text |
+| Notification rules | `notifications/domain/notification-rules.ts` | the various services |
 
-الواجهة بتاخد نفس القواعد من `packages/shared` للعرض (إظهار/إخفاء زر)، لكن الحكم النهائي في الـBackend. ده مش تكرار منطق، ده عرض لقاعدة واحدة معرّفة مرة واحدة.
-
----
-
-## 7. عزل الشركات — طبقات التنفيذ
-
-التفصيل الأمني وإثبات العزل في `04-security.md`. هنا المكان اللي العزل بيتفرض فيه تقنيًا.
-
-| الطبقة | بتعمل إيه | لو فشلت |
-|--------|-----------|---------|
-| 1. Claims | التوكن فيه `sub` و`org` و`role`، والـ`org` جاي من اختيار المستخدم بس بعد التحقق | — |
-| 2. TenantGuard | بيتأكد إن العضوية نشطة في الشركة المطلوبة، وبيحط `TenantContext` في الطلب | 403 |
-| 3. Prisma Extension | بيحقن `organization_id` في كل `where` و`create` لكل جدول فيه العمود، وبيرفض الاستعلام لو الـContext فاضي | استثناء يوقف الطلب |
-| 4. Repository | كل استعلام بيكتب `organization_id` صريح كمان (حزام وحمّالة) | مراجعة كود |
-| 5. RLS في PostgreSQL | سياسة على مستوى الجدول بتمنع صفوف شركة تانية حتى لو استعلام اتكتب غلط | صفر صفوف |
-| 6. اختبارات | محاولات وصول متعمدة بـIDs شركة تانية في كل كيان | فشل الـCI |
-
-**القرار:** الطبقات 1-4 إجبارية في كل المراحل. الطبقة 5 (RLS) تُنفذ على الجداول الحساسة (tickets، ticket_messages، customers، conversations، conversation_messages، stored_files، audit_logs) لأنها الأغلى في التسريب، وتُوثق طريقة التعامل مع الـConnection Pooling. التفاصيل والبديل في `11-decisions-needed.md` (قرار D-03).
+The interface takes the same rules from `packages/shared` for display (showing or hiding a button),
+but the final judgement is in the backend. That is not duplicated logic; it is a display of one rule
+defined once.
 
 ---
 
-## 8. Redis وBullMQ
+## 7. Tenant isolation — the enforcement layers
 
-### 8.1 استخدامات Redis
+The security detail and the proof of isolation are in `04-security.md`. This is where isolation is
+enforced technically.
 
-| الاستخدام | المفتاح | TTL | الإبطال |
-|-----------|---------|-----|---------|
-| كاش الصلاحيات | `perm:{org}:{userId}:{version}` | ١٥ دقيقة | `version` يزيد عند أي تغيير دور/صلاحية |
-| كاش إعدادات الشركة | `org:settings:{orgId}` | ٣٠ دقيقة | كتابة مباشرة على الإعدادات |
-| كاش حدود الخطة والاستهلاك | `plan:{orgId}` | ٥ دقائق | عند إنشاء/حذف كيان محسوب |
-| Rate limiting | `rl:{scope}:{key}` | نافذة زمنية | تلقائي |
-| عدّاد غير المقروء | `unread:{orgId}:{userId}` | — | عند القراءة |
-| Pub/Sub للـSocket.IO | قنوات Socket.IO | — | — |
-| حالات مؤقتة (Typing، Online) | `presence:{orgId}:{userId}` | ٦٠ ثانية | — |
+| Layer | What it does | If it fails |
+|-------|--------------|-------------|
+| 1. Claims | the token carries `sub`, `org` and `role`, and `org` comes from the user's own choice only after verification | — |
+| 2. TenantGuard | checks that the membership is active in the requested company and puts a `TenantContext` on the request | 403 |
+| 3. Prisma extension | injects `organization_id` into every `where` and `create` on every table that has the column, and refuses the query when the context is empty | an exception stops the request |
+| 4. Repository | every query also writes `organization_id` explicitly (belt and braces) | code review |
+| 5. RLS in PostgreSQL | a table-level policy refuses another company's rows even if a query was written wrongly | zero rows |
+| 6. Tests | deliberate access attempts with another company's ids on every entity | CI fails |
 
-**قاعدة الكاش:** ممنوع كاش لأي بيانات بدون TTL ومفتاح فيه `organizationId`. أي مفتاح بلا شركة = عزل مكسور.
+**The decision:** layers 1 to 4 are mandatory in every phase. Layer 5 (RLS) is applied to the
+sensitive tables (tickets, ticket_messages, customers, conversations, conversation_messages,
+stored_files, audit_logs) because a leak there is the most expensive, and the connection pooling
+handling is documented. The detail and the alternative are in `11-decisions-needed.md` (decision
+D-03).
 
-### 8.2 الطوابير
+---
 
-| Queue | المهمة | المحاولات | Backoff | ماذا يحدث عند الفشل النهائي |
-|-------|--------|-----------|---------|------------------------------|
-| `mail` | إرسال بريد (تحقق، دعوة، إشعار) | ٥ | أسّي ١د → ١٦د | Dead Letter + إشعار داخلي للمسؤول |
-| `notifications` | إنشاء إشعارات داخلية لمجموعة مستلمين | ٣ | أسّي | DLQ + تسجيل |
-| `sla-scan` | فحص دوري للتذاكر القريبة من التجاوز | ١ | — | إعادة الجدولة |
-| `sla-breach` | تثبيت تجاوز | ٣ | ثابت ٣٠ث | DLQ + تنبيه |
-| `reports-export` | توليد CSV/XLSX/PDF | ٢ | خطي | DLQ + حالة فشل في `report_exports` |
-| `subscription-lifecycle` | انتهاء Trial، Past Due، Expiry | ٣ | أسّي | DLQ + إشعار مالك الشركة |
-| `files-scan` | فحص الملف (نقطة تكامل) | ٣ | أسّي | الملف يبقى `pending_scan` ويُمنع تحميله |
-| `search-index` | تحديث فهرس البحث | ٣ | أسّي | إعادة بناء ليلية |
+## 8. Redis and queues
 
-**قرارات تشغيلية:**
-- كل مهمة بتاخد `jobId` ثابت مشتق من الكيان والحدث، فإعادة الإرسال ما تكررش الشغل (Idempotent by design).
-- كل مهمة بتحمل `organizationId` في بياناتها، والـWorker بيحطها في `TenantContext` قبل التنفيذ. مهمة بدون شركة = مرفوضة.
-- الـDead Letter مش مخزن ساكت: له صفحة في لوحة المنصة (لاحقًا) وتسجيل في الـAudit.
+### 8.1 Redis uses
 
-### 8.3 الجدولة
+| Use | Key | TTL | Invalidation |
+|-----|-----|-----|--------------|
+| Permission cache | `perm:{org}:{userId}:{version}` | 15 minutes | `version` increments on any role or permission change |
+| Company settings cache | `org:settings:{orgId}` | 30 minutes | a write to the settings |
+| Plan limits and usage cache | `plan:{orgId}` | 5 minutes | on creating or deleting a counted entity |
+| Rate limiting | `rl:{scope}:{key}` | the window | automatic |
+| Unread counter | `unread:{orgId}:{userId}` | — | on read |
+| Pub/Sub for Socket.IO | Socket.IO channels | — | — |
+| Transient state (typing, online) | `presence:{orgId}:{userId}` | 60 seconds | — |
 
-`sla-scan` كل دقيقة (نافذة ١٥ دقيقة لكل سياسة)، `subscription-lifecycle` يوميًا، `search-index` rebuild أسبوعيًا. الجدولة بـBullMQ Repeatable Jobs مش `setInterval`، عشان تشتغل صح مع أكثر من نسخة.
+**Cache rule:** no cache without a TTL and without `organizationId` in the key. Any key without a
+company is broken isolation.
+
+### 8.2 Queues
+
+| Queue | Job | Attempts | Backoff | What happens on final failure |
+|-------|-----|----------|---------|-------------------------------|
+| `mail` | send an email (verification, invitation, notification) | 5 | exponential 1m → 16m | dead letter plus an in-app notice to the administrator |
+| `notifications` | create in-app notifications for a set of recipients | 3 | exponential | dead letter plus logging |
+| `sla-scan` | periodic scan of tickets near a breach | 1 | — | rescheduled |
+| `sla-breach` | record a breach | 3 | fixed 30s | dead letter plus an alert |
+| `reports-export` | generate CSV/XLSX/PDF | 2 | linear | dead letter plus a failed state in `report_exports` |
+| `subscription-lifecycle` | trial end, past due, expiry | 3 | exponential | dead letter plus a notice to the company owner |
+| `files-scan` | file scan (integration point) | 3 | exponential | the file stays `pending_scan` and cannot be downloaded |
+| `search-index` | update the search index | 3 | exponential | nightly rebuild |
+
+**Operational decisions:**
+- Every job takes a stable `jobId` derived from the entity and the event, so a resend does not repeat
+  the work (idempotent by design).
+- Every job carries `organizationId` in its data, and the worker puts it into the `TenantContext`
+  before running. A job without a company is refused.
+- The dead letter queue is not silent storage: it has a page in the platform administration area
+  (later) and an entry in the audit log.
+
+### 8.3 Scheduling
+
+`sla-scan` every minute (a 15-minute window per policy), `subscription-lifecycle` daily,
+`search-index` rebuild weekly. Scheduling uses BullMQ repeatable jobs rather than `setInterval`, so it
+behaves correctly with more than one replica.
 
 ---
 
 ## 9. Socket.IO
 
-| البند | التصميم |
-|-------|---------|
-| المصادقة | نفس توكن الـAccess عبر `handshake.auth`، والتحقق في `handleConnection` قبل أي غرفة |
-| الغرف | `org:{orgId}` للبث العام، `conv:{conversationId}` للمحادثة، `user:{userId}` للإشعارات |
-| العزل | الانضمام للغرفة بيتأكد من العضوية والشركة من قاعدة البيانات، مش من اسم الغرفة |
-| الإرسال | `message:send` بترجّع Ack بعد حفظ الرسالة في قاعدة البيانات — مفيش "تم" قبل الحفظ |
-| التكرار | `clientMessageId` إجباري، وفهرس فريد `(conversation_id, client_message_id)` بيمنع التكرار |
-| إعادة الاتصال | العميل بيبعت `lastEventId` لكل محادثة، والسيرفر بيرجّع الفرق |
-| التوسع | `@socket.io/redis-adapter` عشان أكثر من نسخة API تشتغل مع بعض |
-| المؤشرات | Typing/Online في Redis بـTTL، مش في الذاكرة |
-| الاستحقاق | أي حدث Socket بيعدي على نفس فحص الصلاحية اللي الـREST بيعدي عليه |
+| Item | Design |
+|------|--------|
+| Authentication | the same access token through `handshake.auth`, verified in `handleConnection` before any room |
+| Rooms | `org:{orgId}` for broadcast, `conv:{conversationId}` for a conversation, `user:{userId}` for notifications |
+| Isolation | joining a room verifies membership and company from the database, not from the room name |
+| Sending | `message:send` returns an acknowledgement after the message is stored in the database — no "done" before the write |
+| Duplication | `clientMessageId` is mandatory, and a unique index on `(conversation_id, client_message_id)` prevents duplicates |
+| Reconnection | the client sends `lastEventId` per conversation and the server returns the difference |
+| Scaling | `@socket.io/redis-adapter` so more than one API replica works together |
+| Presence | typing and online state in Redis with a TTL, not in memory |
+| Entitlement | every socket event passes the same permission check the REST route passes |
 
-**ممنوع:** الاعتماد على غرفة كوسيلة حماية (TEN، COM-16). الغرفة تحسين أداء، والحماية من التحقق.
-
----
-
-## 10. التخزين والملفات
-
-واجهة واحدة `StorageProvider` بتنفيذين:
-
-| التنفيذ | متى | التفاصيل |
-|---------|-----|----------|
-| `LocalDiskStorage` | التطوير وعلى جهازك | مجلد `var/uploads`، روابط موقعة موقّعة محليًا بـHMAC ومدة صلاحية |
-| `S3Storage` | الإنتاج | S3 أو R2 أو MinIO، روابط Presigned |
-
-**دورة حياة الملف:** `pending` (اترفع) → `pending_scan` (لو الفحص مفعّل) → `available` → `deleted`. التحميل مسموح في `available` بس، وصاحبه لازم يكون في نفس الشركة وعنده صلاحية على الكيان المرتبط.
+**Forbidden:** relying on a room as a protection mechanism (TEN, COM-16). A room is a performance
+optimisation; protection comes from verification.
 
 ---
 
-## 11. اللغات والاتجاه
+## 10. Storage and files
 
-- **الترجمة:** i18next بـ١٤ namespace لكل لغة، ومفتاح مفقود في التطوير = خطأ ظاهر مش نص إنجليزي صامت.
-- **الاتجاه:** `dir` على `<html>` بيتغير مع اللغة، وكل المسافات والحدود بـLogical Properties. مفيش ملف CSS منفصل لـRTL — نفس الملفات بتشتغل في الاتجاهين.
-- **الأرقام والتواريخ:** `Intl` بتنسيق موحد، والتخزين UTC دائمًا، والعرض بمنطقة المستخدم.
-- **المحتوى ثنائي اللغة:** المقالات بتترجم بجدول `article_translations`، وكل لغة لها حالة نشر مستقلة.
-- **التفصيل الكامل:** `08-design-system.md` (القسم 7).
+One `StorageProvider` interface with two implementations:
 
----
+| Implementation | When | Detail |
+|----------------|------|--------|
+| `LocalDiskStorage` | development and on your machine | the `var/uploads` folder, links signed locally with HMAC and an expiry |
+| `S3Storage` | production | S3, R2 or MinIO, presigned links |
 
-## 12. عبر-الوحدات (Cross-cutting)
-
-| البند | القرار |
-|-------|--------|
-| **التهيئة** | `@nestjs/config` + Zod Schema للتحقق من متغيرات البيئة عند البدء. متغير ناقص = التطبيق ما يقلعش |
-| **اللوج** | `pino` بـJSON، فيه `requestId` و`orgId` و`userId`، ومحذوف منه الحقول الحساسة تلقائيًا |
-| **شكل الخطأ** | `{ error: { code, message, details?, requestId } }` موحد، ورسالة مترجمة على العميل بمفتاح `code` |
-| **Pagination** | `?page=1&pageSize=20` مع `{ data, meta: { page, pageSize, total, totalPages } }`، وسقف ١٠٠ |
-| **Idempotency** | ترويسة `Idempotency-Key` على المسارات المالية ومسارات الإنشاء الحساسة، مخزنة في Redis ٢٤ ساعة |
-| **Audit** | Interceptor + استدعاء صريح في الخدمات للأحداث المهمة، ويكتب في Transaction نفسها |
-| **Health** | `/health` (شامل) و`/health/live` و`/health/ready` (DB + Redis) |
-| **الأمان العام** | Helmet، CORS بقائمة أصول، حد لحجم الطلب، Rate limit عام + خاص بالدخول |
-| **النسخ** | `/api/v1` ثابت، وأي تغيير كاسر يبقى `v2` مش تعديل صامت |
-| **التوقيت** | كل تواريخ قاعدة البيانات `timestamptz`، وكل حساب عمل بياخد `timezone` صريح |
+**File lifecycle:** `pending` (uploaded) → `pending_scan` (when scanning is enabled) → `available` →
+`deleted`. Download is allowed only in `available`, and the caller must be in the same company and
+hold a permission on the related entity.
 
 ---
 
-## 13. Docker — المسار الافتراضي من أول يوم
+## 11. Languages and direction
 
-**القرار:** التطوير والنشر بيشتغلوا بـDocker Compose. المسار ده هو الافتراضي، وأي مسار تاني (تشغيل مباشر على ويندوز) بديل موثق للطوارئ، مش الأساس. السبب إن النظام محتاج PostgreSQL وRedis وهمّ مش بيشتغلوا صح على ويندوز بنفس السلوك (Redis مالوش نسخة رسمية لويندوز؛ البديل Memurai أو WSL2).
+- **Translation:** i18next with 14 namespaces per language, and a missing key in development is a
+  visible error rather than a silent English string.
+- **Direction:** `dir` on `<html>` changes with the language, and every spacing and border uses
+  logical properties. There is no separate RTL stylesheet — the same files work in both directions.
+- **Numbers and dates:** `Intl` for consistent formatting, storage always in UTC, display in the
+  user's time zone.
+- **Bilingual content:** articles are translated through the `article_translations` table, and each
+  language has its own publication state.
+- **Full detail:** `08-design-system.md` (section 7).
 
-### 13.1 الخدمات في `docker-compose.yml`
+---
 
-| الخدمة | الصورة | المنفذ | Healthcheck | ملاحظات |
-|--------|--------|--------|-------------|---------|
-| `postgres` | `postgres:16-alpine` | 5432 | `pg_isready` كل ٥ث | Volume دائم `pgdata`، و`POSTGRES_DB=nexadesk` |
-| `redis` | `redis:7-alpine` | 6379 | `redis-cli ping` | `--appendonly yes` للثبات |
-| `migrate` | بناء `api` | — | — | `prisma migrate deploy` ثم يخرج. `depends_on: postgres (healthy)` |
-| `seed` | بناء `api` | — | — | يعمل بأمر يدوي `--profile seed` مش تلقائي |
-| `api` | بناء `api` | 4000 | `GET /health/ready` | `depends_on: migrate (completed)` و`redis (healthy)` |
-| `worker` | بناء `api` (نفس الصورة) | — | — | أمر `node dist/worker.js`، نفس البيئة |
-| `web` | بناء `web` (nginx) | 3000 | `GET /` | بيعمل Proxy لـ`/api` و`/socket.io` |
-| `mailhog` | `axllent/mailpit` | 8025 | — | بروفايل `dev` بس: يمسك البريد بدل إرساله |
+## 12. Cross-cutting concerns
 
-**قاعدة:** `docker compose up --build` بيطلع بيئة كاملة شغالة على `http://localhost:3000` بدون أي خطوة يدوية زيادة (PART 32). أول تشغيل بس محتاج `--profile seed` لتحميل البيانات التجريبية.
+| Item | Decision |
+|------|----------|
+| **Configuration** | `@nestjs/config` plus a Zod schema validating environment variables at boot. A missing variable means the application does not start |
+| **Logging** | `pino` with JSON, carrying `requestId`, `orgId` and `userId`, with sensitive fields removed automatically |
+| **Error shape** | one shape, `{ error: { code, message, details?, requestId } }`, with the message translated on the client by `code` |
+| **Pagination** | `?page=1&pageSize=20` with `{ data, meta: { page, pageSize, total, totalPages } }`, capped at 100 |
+| **Idempotency** | an `Idempotency-Key` header on money routes and sensitive create routes, stored in Redis for 24 hours |
+| **Audit** | an interceptor plus an explicit call in services for important events, written inside the same transaction |
+| **Health** | `/health` (full), `/health/live` and `/health/ready` (database and Redis) |
+| **General security** | Helmet, CORS with an origin list, a request size limit, a general rate limit plus one specific to sign-in |
+| **Versioning** | `/api/v1` is fixed, and any breaking change becomes `v2` rather than a silent edit |
+| **Time** | every database date is `timestamptz`, and every business calculation takes an explicit `timezone` |
 
-**الإصدارات المكتوبة في المستند (Postgres 16، Redis 7، Node 22، Nginx 1.27) إرشادية.** بتُثبّت نهائيًا في Phase 1 على أحدث إصدار مستقر متوافق وقت البدء، وتُسجل في ملفات المشروع (STK-12).
+---
 
-### 13.2 Dockerfile الـAPI (تصميم جاهز للنقل)
+## 13. Docker — the default path from day one
+
+**The decision:** development and deployment run on Docker Compose. That path is the default, and any
+other path (running directly on Windows) is a documented emergency alternative, not the basis. The
+reason is that the system needs PostgreSQL and Redis, and those do not behave the same way on Windows
+(Redis has no official Windows build; the alternatives are Memurai or WSL2).
+
+### 13.1 Services in `docker-compose.yml`
+
+| Service | Image | Port | Healthcheck | Notes |
+|---------|-------|------|-------------|-------|
+| `postgres` | `postgres:16-alpine` | 5432 | `pg_isready` every 5s | persistent `pgdata` volume, `POSTGRES_DB=nexadesk` |
+| `redis` | `redis:7-alpine` | 6379 | `redis-cli ping` | `--appendonly yes` for durability |
+| `migrate` | built from `api` | — | — | `prisma migrate deploy` then exits. `depends_on: postgres (healthy)` |
+| `seed` | built from `api` | — | — | runs on demand with `--profile seed`, not automatically |
+| `api` | built from `api` | 4000 | `GET /health/ready` | `depends_on: migrate (completed)` and `redis (healthy)` |
+| `worker` | built from `api` (same image) | — | — | `node dist/worker.js`, same environment |
+| `web` | built from `web` (nginx) | 3000 | `GET /` | proxies `/api` and `/socket.io` |
+| `mailhog` | `axllent/mailpit` | 8025 | — | `dev` profile only: catches mail instead of sending it |
+
+**Rule:** `docker compose up --build` brings up a complete working environment on
+`http://localhost:3000` with no extra manual step (PART 32). Only the first run needs
+`--profile seed` to load demo data.
+
+**The versions written in this document (Postgres 16, Redis 7, Node 22, Nginx 1.27) are indicative.**
+They are pinned in Phase 1 to the latest compatible stable release at the time and recorded in the
+project files (STK-12).
+
+### 13.2 The API Dockerfile (ready to copy)
 
 ```dockerfile
 # ---- deps ----
@@ -392,42 +443,47 @@ HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
 CMD ["node", "dist/main.js"]
 ```
 
-نقاط التصميم: بناء متعدد المراحل (الصورة النهائية بدون أدوات البناء)، مستخدم غير جذري، `prisma generate` في البناء مش في التشغيل، Healthcheck حقيقي، ومافيش أسرار في الصورة.
+Design points: a multi-stage build (the final image carries no build tools), a non-root user,
+`prisma generate` at build time rather than run time, a real healthcheck, and no secrets in the
+image.
 
-### 13.3 Dockerfile الـWeb (تصميم)
+### 13.3 The web Dockerfile (design)
 
-مرحلتان: `build` بـ`node:22-alpine` بتعمل `pnpm --filter web build`، و`runtime` بـ`nginx:1.27-alpine` بتاخد `dist` + `nginx.conf`. الـ`nginx.conf` فيه: توجيه كل مسارات SPA لـ`index.html`، Proxy لـ`/api` و`/socket.io` (مع `Upgrade` headers للـWebSocket)، ضغط gzip/brotli، وترويسات أمان (CSP، HSTS في الإنتاج).
+Two stages: `build` on `node:22-alpine` running `pnpm --filter web build`, and `runtime` on
+`nginx:1.27-alpine` taking `dist` plus `nginx.conf`. The `nginx.conf` contains: routing every SPA
+path to `index.html`, a proxy for `/api` and `/socket.io` (with `Upgrade` headers for WebSocket),
+gzip and brotli compression, and security headers (CSP, HSTS in production).
 
-### 13.4 متغيرات البيئة (القائمة الملزمة)
+### 13.4 Environment variables (the binding list)
 
-| المتغير | مثال | إجباري | ملاحظة |
-|---------|------|--------|--------|
-| `NODE_ENV` | `development` | نعم | |
-| `DATABASE_URL` | `postgresql://nexadesk:pass@postgres:5432/nexadesk` | نعم | |
-| `REDIS_URL` | `redis://redis:6379` | نعم | |
-| `JWT_ACCESS_SECRET` | — | نعم | ≥ ٣٢ بايت، ممنوع في المستودع |
-| `JWT_REFRESH_SECRET` | — | نعم | منفصل عن الـAccess |
-| `ACCESS_TOKEN_TTL` | `15m` | نعم | |
-| `REFRESH_TOKEN_TTL` | `7d` | نعم | |
-| `COOKIE_DOMAIN` / `COOKIE_SECURE` | — | نعم | `secure=true` في الإنتاج |
-| `CORS_ORIGINS` | `http://localhost:3000` | نعم | قائمة صريحة |
-| `STORAGE_DRIVER` | `local` \| `s3` | نعم | |
-| `STORAGE_LOCAL_PATH` | `/app/var/uploads` | شرطي | |
-| `S3_*` | endpoint/bucket/key/secret | شرطي | لو `s3` |
-| `MAIL_DRIVER` | `smtp` \| `log` | نعم | |
-| `SMTP_*` | host/port/user/pass/from | شرطي | |
-| `PAYMENTS_DRIVER` | `simulated` | نعم | النسخة الأولى |
-| `APP_URL` | `http://localhost:3000` | نعم | لروابط البريد |
-| `DEFAULT_LOCALE` | `ar` | نعم | |
-| `LOG_LEVEL` | `info` | نعم | |
-| `RATE_LIMIT_*` | — | لا | قيم افتراضية موثقة |
+| Variable | Example | Required | Note |
+|----------|---------|----------|------|
+| `NODE_ENV` | `development` | yes | |
+| `DATABASE_URL` | `postgresql://nexadesk:pass@postgres:5432/nexadesk` | yes | |
+| `REDIS_URL` | `redis://redis:6379` | yes | |
+| `JWT_ACCESS_SECRET` | — | yes | at least 32 bytes, never in the repository |
+| `JWT_REFRESH_SECRET` | — | yes | separate from the access secret |
+| `ACCESS_TOKEN_TTL` | `15m` | yes | |
+| `REFRESH_TOKEN_TTL` | `7d` | yes | |
+| `COOKIE_DOMAIN` / `COOKIE_SECURE` | — | yes | `secure=true` in production |
+| `CORS_ORIGINS` | `http://localhost:3000` | yes | an explicit list |
+| `STORAGE_DRIVER` | `local` \| `s3` | yes | |
+| `STORAGE_LOCAL_PATH` | `/app/var/uploads` | conditional | |
+| `S3_*` | endpoint/bucket/key/secret | conditional | when `s3` |
+| `MAIL_DRIVER` | `smtp` \| `log` | yes | |
+| `SMTP_*` | host/port/user/pass/from | conditional | |
+| `PAYMENTS_DRIVER` | `simulated` | yes | first version |
+| `APP_URL` | `http://localhost:3000` | yes | for links inside email |
+| `DEFAULT_LOCALE` | `ar` | yes | |
+| `LOG_LEVEL` | `info` | yes | |
+| `RATE_LIMIT_*` | — | no | documented defaults |
 
-`apps/api/.env.example` هو المرجع الحرفي، ومتغير ناقص = فشل بدء واضح.
+`apps/api/.env.example` is the literal reference, and a missing variable is a clear startup failure.
 
-### 13.5 الـCI (PART 32)
+### 13.5 CI (PART 32)
 
 ```yaml
-# تصميم .github/workflows/ci.yml
+# design for .github/workflows/ci.yml
 jobs:
   quality:
     - pnpm install --frozen-lockfile
@@ -436,45 +492,48 @@ jobs:
   unit:
     - pnpm test -- --coverage
   integration:
-    services: [postgres:16, redis:7]     # خدمات الـCI
+    services: [postgres:16, redis:7]     # CI services
     - pnpm test:e2e:api
   build:
     - pnpm --filter web build
     - pnpm --filter api build
-    - docker build (بدون push) للتأكد إن الصور تتبني
+    - docker build (no push) to prove the images build
 ```
 
-الفشل في أي خطوة = فشل الـWorkflow. مفيش `continue-on-error` على Type Check أو Tests.
+A failure in any step fails the workflow. There is no `continue-on-error` on type checking or tests.
 
 ---
 
-## 14. قرارات معمارية (ADRs)
+## 14. Architecture decisions (ADRs)
 
-كل قرار: السياق، البدائل، القرار، والنتيجة. القرارات اللي محتاجة موافقتك متجمعة كمان في `11-decisions-needed.md`.
+Each decision: the context, the alternatives, the decision, and the consequence. The decisions that
+needed approval are also collected in `11-decisions-needed.md`.
 
-| # | القرار | البدائل المرفوضة | السبب | النتيجة (Trade-off) |
-|---|--------|------------------|-------|----------------------|
-| ADR-01 | عمود `organization_id` على كل جدول + Prisma Extension + RLS للجداول الحساسة | قاعدة بيانات لكل شركة؛ Schema لكل شركة | قاعدة واحدة أبسط وأرخص وأسرع للتطوير، والـRLS بيدي طبقة دفاع | لازم انضباط صارم في كل استعلام جديد؛ اختبارات العزل إجبارية |
-| ADR-02 | REST + OpenAPI بدل GraphQL | GraphQL | PART 27 بيحدد REST، وSwagger مطلوب، والفريق أصغر تعقيدًا | عدد مسارات أكبر، لكن عقد واضح وتوثيق تلقائي |
-| ADR-03 | JWT في HttpOnly Cookie + Refresh Rotation + CSRF Token | LocalStorage | PART 7 بيمنع LocalStorage صريحًا | لازم إعداد CSRF وCORS بدقة، ومفيش API عام بسيط للـMobile |
-| ADR-04 | Prisma ORM + استعلامات SQL للتقارير | Query builder خام | Prisma بيدي أنواع وأمان من الحقن وسرعة تطوير | استعلامات التقارير المعقدة بـ`$queryRaw` مع Prisma.sql |
-| ADR-05 | Monorepo + `packages/shared` | مستودعان منفصلان | عقد واحد للأنواع بين الواجهة والـAPI | بناء أطول شوية وإدارة نسخ داخلية |
-| ADR-06 | API وWorker نفس الصورة | صورتان مختلفتان | منطق واحد، نشر أبسط | الـWorker بياخد نفس الذاكرة |
-| ADR-07 | Soft Delete + أرشفة للتذاكر والعملاء والمستخدمين | حذف فعلي | PART 25 بيمنع فقدان السجلات المرتبطة | كل استعلام لازم يستثني المحذوف؛ فهارس جزئية |
-| ADR-08 | Storage Provider بواجهة واحدة (local/s3) | S3 فقط | التطوير بدون حساب مدفوع | مسارين لازم يتختبروا |
-| ADR-09 | Mail Provider بواجهة واحدة (log/smtp) | SMTP فقط | التطوير بدون مزود | البريد مش "حقيقي" محليًا، وده موثق |
-| ADR-10 | BullMQ للجداول الزمنية بدل `@nestjs/schedule` | Cron داخلي | PART 16/P29 بيطلبوا معالجة خلفية وRetry | اعتماد على Redis في التشغيل |
-| ADR-11 | حساب SLA كدالة نقية (Pure Function) | حساب داخل الـService | قابل للاختبار وحده بدون قاعدة بيانات | لازم تمرير كل المدخلات (سياسة، تقويم، إجازات، أحداث) صريح |
-| ADR-12 | كل الأحداث المهمة بتمر من `EventBus` داخلي واحد | استدعاءات مباشرة متفرقة | Audit + Notification + Socket في مكان واحد | تعقيد إضافي بسيط، ومكسب كبير في الاتساق |
+| # | Decision | Rejected alternatives | Reason | Trade-off |
+|---|----------|----------------------|--------|-----------|
+| ADR-01 | an `organization_id` column on every table, plus a Prisma extension, plus RLS on the sensitive tables | one database per company; one schema per company | one database is simpler, cheaper and faster to develop, and RLS adds a defence layer | strict discipline in every new query; isolation tests are mandatory |
+| ADR-02 | REST plus OpenAPI instead of GraphQL | GraphQL | PART 27 specifies REST, Swagger is required, and the team is smaller than the complexity | more routes, but a clear contract and automatic documentation |
+| ADR-03 | JWT in an HttpOnly cookie with refresh rotation and a CSRF token | LocalStorage | PART 7 forbids LocalStorage explicitly | CSRF and CORS must be configured carefully, and there is no simple public API for mobile |
+| ADR-04 | Prisma ORM with SQL for reports | a raw query builder | Prisma gives types, injection safety and development speed | complex report queries use `$queryRaw` with `Prisma.sql` |
+| ADR-05 | monorepo with `packages/shared` | two separate repositories | one contract for types between the interface and the API | a slightly longer build and internal version management |
+| ADR-06 | the API and the worker are the same image | two different images | one logic, simpler deployment | the worker takes the same memory |
+| ADR-07 | soft delete and archiving for tickets, customers and users | physical delete | PART 25 forbids losing related records | every query must exclude deleted rows; partial indexes |
+| ADR-08 | a storage provider behind one interface (local/s3) | S3 only | development without a paid account | two paths must be tested |
+| ADR-09 | a mail provider behind one interface (log/smtp) | SMTP only | development without a provider | mail is not "real" locally, and that is documented |
+| ADR-10 | BullMQ for scheduled work instead of `@nestjs/schedule` | an internal cron | PART 16 and P29 require background processing and retries | a runtime dependency on Redis |
+| ADR-11 | SLA calculation as a pure function | calculation inside the service | testable on its own with no database | every input (policy, calendar, holidays, events) must be passed explicitly |
+| ADR-12 | every important event passes through one internal event bus | scattered direct calls | audit, notification and socket in one place | a little extra complexity, a large gain in consistency |
 
 ---
 
-## 15. خارج النطاق المعماري (صراحة)
+## 15. Outside the architecture, honestly
 
-- **مفيش Microservices.** المنتج كوحدة نشر واحدة (Modular Monolith). التقسيم لخدمات في هذا الحجم بيدفع تعقيد شبكة وبيانات بدون مقابل.
-- **مفيش Event Sourcing.** الـAudit Log بيسجل ما حدث، لكن الحالة الحقيقية في الجداول.
-- **مفيش Multi-Region ولا Sharding.** تصميم الشركة الواحدة بيكفي لأحجام الاستخدام المتوقعة.
-- **مفيش Native Mobile.** الويب المتجاوب هو التطبيق.
-- **مفيش تكامل دفع حقيقي في النسخة الأولى.** واجهة + محاكاة + عقد Webhook.
+- **No microservices.** The product is one deployment unit (a modular monolith). Splitting into
+  services at this size buys network and data complexity with nothing in return.
+- **No event sourcing.** The audit log records what happened, but the real state is in the tables.
+- **No multi-region and no sharding.** A single-company design is enough for the expected usage.
+- **No native mobile.** The responsive web application is the application.
+- **No real payment integration in the first version.** An interface, a simulation and a webhook
+  contract.
 
-لو أي واحدة من دول بقت مطلوبة، دي مراجعة معمارية جديدة مش إضافة بسيطة.
+If any of these becomes required, that is a new architecture review, not a small addition.
