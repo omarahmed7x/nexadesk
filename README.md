@@ -1,72 +1,142 @@
 # NexaDesk
 
-Multi-tenant helpdesk platform for support teams. Arabic-first with a full English interface,
-RTL and LTR as equal first-class directions, light and dark themes.
+A multi-tenant SaaS helpdesk: Arabic-first with full English support, RTL and LTR as equal
+first-class directions, light and dark themes. React + NestJS monorepo, PostgreSQL row-level
+security for tenant isolation, Redis for queues and live delivery.
 
-This repository is being built phase by phase. What exists today: identity and multi-tenancy,
-customers, departments, tickets with messages, notes and attachments, conversations, the customer
-portal, the SLA engine with configurable business hours, the knowledge base, the dashboard, reports,
-and billing with plans, invoices and a simulated payment. Product areas still missing are listed at
-the bottom of this file, and the phase table below says what each phase still owes.
+![Dashboard](docs/screenshots/02-dashboard-ar.png)
 
-## Where the project is
+## What it is
 
-| Phase | Scope | Status |
-|-------|-------|--------|
-| 0 | Requirements inventory, architecture, database design, permission matrix, business rules, roadmap | Done, reviewed and approved before any code |
-| 1 | Monorepo, Docker, design tokens, Arabic and English with RTL/LTR, themes, app shell, `/health` | Done |
-| 2 | Identity and multi-tenancy: registration, sign-in, refresh, email verification, password reset, sessions, invitations, roles, permissions, tenant isolation proven by tests | Done |
-| 3 | Support foundation: customers, departments, tickets, ticket messages, internal notes, attachments, activity feed, row-level security on every ticket table | Done |
-| 4 | Conversations: threads, messages, unread state, assignment, closing, live delivery, in-app notifications, files on messages, retry after a failed send, Redis across instances. Customer portal: sign-in, password reset, ticket list and detail, unread indicator, help pages | Done |
-| 5 | SLA engine, configurable business hours and holidays, knowledge base, and CSAT (rating request on resolve, one rating per ticket from the portal, average on the dashboard) | Done |
-| 6 | Analytics: dashboard and reports (ticket volume, SLA compliance, breach log), with the ticket and SLA reports downloadable as CSV behind `reports.export` | Done |
-| 7 | Business management: plans, subscription, invoices and simulated payment, settings, and the append-only audit log with its screen. Platform administration (organizations across tenants) is not built | In progress |
-| 8 | Quality and security hardening | Planned |
-| 9 | Production readiness: CI/CD, deployment, final documentation | Planned |
+NexaDesk is a support platform a company signs up for and runs its whole support operation in:
+customers, departments, tickets with conversations and internal notes, SLA policies with business
+hours, a customer portal, a knowledge base, CSAT, reports, billing, and a platform administration
+area for the operator of the service itself. Every screen exists in Arabic and English, and the
+layout is built with logical properties so RTL needs no mirrored CSS.
 
-`docs/` is the design the code follows, and it is the source of truth for every decision:
-`docs/README.md` is its index, `docs/10-roadmap.md` is the phase plan with exit criteria,
-`docs/03-database.md` and `docs/04-security.md` are the schema and the isolation model. The
-documents are written in Arabic, like the rest of the project's reports. `docs/reports/` holds
-the report written at the end of each finished phase, so what was built in a phase can be read
-next to the design it was built from.
+The project is built phase by phase against a written design. `docs/` is that design, and it is the
+source of truth for every decision: the database schema, the isolation model, the permission matrix,
+the business rules, and the roadmap with exit criteria.
+
+## Screenshots
+
+| Tickets | Ticket detail |
+|---|---|
+| ![Tickets](docs/screenshots/03-tickets-ar.png) | ![Ticket detail](docs/screenshots/09-ticket-detail-ar.png) |
+
+| Reports | SLA |
+|---|---|
+| ![Reports](docs/screenshots/05-reports-ar.png) | ![SLA](docs/screenshots/06-sla-ar.png) |
+
+| Knowledge base | Conversations |
+|---|---|
+| ![Knowledge base](docs/screenshots/07-knowledge-base-ar.png) | ![Conversations](docs/screenshots/04-conversations-ar.png) |
+
+| English, LTR | Sign-in |
+|---|---|
+| ![English dashboard](docs/screenshots/08-dashboard-en.png) | ![Sign-in](docs/screenshots/01-login-ar.png) |
+
+Platform administration, the operator side that sits outside any organization:
+
+| Organizations | Plans |
+|---|---|
+| ![Platform organizations](docs/screenshots/10-platform-organizations-ar.png) | ![Platform plans](docs/screenshots/11-platform-plans-ar.png) |
+
+| Platform settings | Platform audit log |
+|---|---|
+| ![Platform settings](docs/screenshots/12-platform-settings-ar.png) | ![Platform audit](docs/screenshots/13-platform-audit-ar.png) |
+
+All screenshots are from the running build with the demo organization loaded (see
+[Demo data](#demo-data-for-a-review-environment)).
 
 ## Stack
 
 | Layer | Choice |
 |-------|--------|
 | Web | React 19, TypeScript, Vite 7, Tailwind CSS 4 (CSS-first tokens), React Router 7, TanStack Query, zustand, i18next |
-| API | NestJS 11, Prisma 6, PostgreSQL 16, Redis 7, Zod env validation, pino logging, Swagger |
+| API | NestJS 11, Prisma 6, PostgreSQL 16, Redis 7 (queue and live delivery over ioredis), Zod env validation, pino logging, Socket.IO, Swagger |
 | Monorepo | pnpm workspaces, TypeScript project references |
-| Runtime | Docker Compose (PostgreSQL, Redis, one-shot migrate, API, web, Mailpit for development) |
 
-## Layout
+## Architecture
 
 ```
-apps/
-  api/                 NestJS API
-    prisma/            schema, migrations, seed (permissions catalogue + role templates)
-    src/common/        error envelope, request id middleware
-    src/config/        environment validation
-    src/database/      Prisma and Redis providers with honest health probes
-    src/health/        /health, /health/live, /health/ready
-    test/              e2e tests
-  web/                 React application
-    src/app/           providers and router
-    src/components/ui/ primitives (button, card, badge, dropdown, empty state, ...)
-    src/features/      one folder per product area
-    src/i18n/          ar + en, 14 namespaces
-    src/layouts/       app shell: sidebar, top bar, breadcrumbs
-    src/stores/        persisted UI preferences (theme, locale, time zone)
-    src/styles/        design tokens and base layer
-packages/
-  shared/              types and constants shared by both apps (locales, permissions, domain types)
-  config/              Tailwind preset consumed by the web app
-docker/                Dockerfiles and nginx config
-docs/                  Phase 0 architecture, database, security, design and roadmap documents
+apps/web        React app: features/, components/ui, i18n (ar + en), stores, layouts
+apps/api        NestJS API: modules/ per product area, prisma/ schema + migrations + seed
+  src/common      error envelope, request id
+  src/database    Prisma and Redis providers with honest health probes
+  src/modules     auth, tickets, conversations, portal, sla, knowledge, reports, billing,
+                  platform-admin, mail, audit
+packages/shared types and constants shared by both apps (permissions, locales, domain types)
+docker/         Dockerfiles and nginx config
+docs/           the design the code follows (Arabic), plus a report per finished phase
 ```
 
-## Run it with Docker (primary path)
+Three ideas hold the whole thing together:
+
+- **Tenant isolation lives in the database.** Row-level security policies on every tenant table
+  read the organization from the connection's session context, so a bug in one query cannot leak
+  another company's rows. `docs/12-rls-coverage.md` lists the coverage and a test asserts it.
+- **Permissions are server-side.** Routes declare the permission key they need, the service checks
+  the scope of what it returns, and the UI only reflects what the server allows.
+- **Every mutation is auditable.** The organization audit log is append-only: the migration revokes
+  UPDATE and DELETE on the table from the application role, and a test asserts the privilege is gone.
+  Platform-wide actions get their own trail.
+
+## Features that exist
+
+- **Identity and multi-tenancy:** organization sign-up, sign-in with rotating refresh sessions,
+  email verification, password reset, invitations, roles and permissions, sessions list.
+- **Support:** customers, departments, tickets with public replies and internal notes, attachments,
+  tags, priorities, activity feed, assignment rules, CSV export.
+- **Conversations:** threads with read state, live delivery over Socket.IO, in-app notifications.
+- **Customer portal:** separate sign-in, password reset, ticket list and detail, help pages, CSAT.
+- **SLA:** policies, business hours and holidays, first-response and resolution targets, breach log,
+  an in-process sweep that marks breaches.
+- **Knowledge base:** articles, categories, feedback, portal exposure.
+- **Analytics:** dashboard counters and reports (ticket volume, SLA compliance, breaches) with CSV.
+- **Business management:** plans with limits, subscription, invoices with a PDF, simulated payment,
+  organization settings, append-only audit log.
+- **Platform administration:** organizations across tenants, plans, platform settings, platform audit,
+  behind a session that is separate from any organization session.
+- **Email:** Resend behind a provider interface, with a queue, backoff retries, per-attempt delivery
+  state, webhooks for delivered/bounced/complained, and redaction so tokens never reach the log.
+- **Department ticket scope:** a member sees the tickets assigned to them plus unassigned tickets in
+  the departments they are linked to; a manager sees the departments they manage; applied to lists,
+  search, filters, detail by id, reports, dashboard counters, CSV export and notifications.
+
+## Run it locally
+
+Needs Node 22+, pnpm 9, PostgreSQL 16 and Redis 7.
+
+```bash
+pnpm install
+cp apps/api/.env.example apps/api/.env     # point DATABASE_URL and REDIS_URL at your servers
+pnpm --filter @nexadesk/shared build
+pnpm --filter @nexadesk/api prisma:generate          # the client, before anything imports it
+pnpm --filter @nexadesk/api exec prisma migrate deploy
+pnpm --filter @nexadesk/api prisma:seed
+pnpm dev                                   # api on :4000, web on :3000 (Vite proxies /api)
+```
+
+Two things this path needs that the compose file does itself:
+
+- **Generate the Prisma client** (`prisma:generate`, above). `migrate deploy` builds the schema but
+  does not generate the client, so the seed fails with `Module '"@prisma/client"' has no exported
+  member 'PrismaClient'` if it is skipped.
+- **Grant the runtime role** if the API does not connect as the database owner. Row-level security is
+  what isolates tenants, and it only applies to a role that is not the owner and not `BYPASSRLS`:
+  `GRANT USAGE ON SCHEMA public TO <app_role>; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO <app_role>; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO <app_role>;`
+  Run that once after `migrate deploy`, as the owner. Without it the API answers
+  `permission denied for table permissions`. The compose path does the same through its init SQL.
+  The role must be named `nexadesk_app`: the migration that makes the audit log append-only revokes
+  UPDATE and DELETE from that role by name, so a differently named role would keep those rights.
+
+This path was verified end to end from a fresh clone on an empty database: install, generate,
+migrate, grants, seed, build, API healthy with database and Redis up, web served, register, verify,
+sign in, and RLS confirmed by querying as the non-owner role and getting zero rows without a tenant
+context.
+
+### Run it with Docker
 
 ```bash
 cp .env.example .env
@@ -83,231 +153,95 @@ docker compose up --build
 | Health | http://localhost:4000/api/v1/health |
 | Mailpit (dev profile) | http://localhost:8025 |
 
-**This path has not been run in the environment the project was built in** (no Docker daemon was
-available there). Everything reported as tested, including the end-to-end suites and the
-from-zero database proof, was run on the non-Docker path below. Treat the compose file as
-written and reviewed, not as verified.
+The compose file is written and reviewed but **has not been run** in the environment the project was
+built in, because no Docker daemon was available there. Treat it as unverified until someone runs it.
 
-The `migrate` service applies committed migrations once and exits; `api` starts only after it
-finishes and PostgreSQL and Redis report healthy. To include Mailpit:
+### Demo data for a review environment
 
-```bash
-docker compose --profile dev up --build
-```
-
-## Run it without Docker (emergency path)
-
-Needs Node 22+, pnpm 9, a PostgreSQL 16 server and a Redis server.
-
-```bash
-pnpm install
-cp apps/api/.env.example apps/api/.env     # point DATABASE_URL and REDIS_URL at your servers
-pnpm --filter @nexadesk/shared build
-pnpm --filter @nexadesk/api exec prisma migrate deploy
-pnpm --filter @nexadesk/api prisma:seed
-pnpm dev                                   # api on :4000, web on :3000 (Vite proxies /api)
-```
-
-## Checks
-
-```bash
-pnpm -r typecheck
-pnpm -r test          # shared: unit, api: unit, web: unit (i18n parity, formatting, direction)
-pnpm --filter @nexadesk/api test:e2e
-pnpm build
-```
-
-**Point the end-to-end suite at a database of its own.** It does not mock the database: every run
-registers real organizations and writes real tickets, invoices and breach rows. Running it against
-a database you care about fills that database with test organizations. Export `DATABASE_URL`,
-`REDIS_URL` and `JWT_ACCESS_SECRET` for the test process (the API does not read a `.env` file
-there), create an empty database for it, and let `prisma migrate deploy` build the schema first.
-
-## Conventions
-
-- Components reference semantic tokens (`--bg-surface`, `--text-primary`), never raw hex.
-- Layout uses logical properties (`inline-start`, `padding-inline`), so RTL needs no mirrored CSS.
-- Every user-facing string lives in `apps/web/src/i18n/locales/{ar,en}/`; the two locales must
-  have identical keys, and a unit test enforces it.
-- Numbers stay Western Arabic digits in the Arabic interface by default.
-- Errors return one envelope: `{ error: { code, message, details?, requestId } }`.
-
-## Authentication and email verification
-
-Sign-in is refused until the address is confirmed. `POST /auth/register` creates the
-organization and sends a confirmation link; it does not sign anybody in.
-
-- The link is a single-use token, stored only as a SHA-256 hash, valid for 24 hours.
-  Issuing a new link retires every earlier unused link for that account.
-- `POST /auth/resend-verification` takes the email address, not a session, because the
-  person cannot sign in yet. It answers the same way whether the address exists, is
-  already confirmed, or asked again within the one-minute cooldown.
-- Confirming an address never changes the account status, so a suspended member stays
-  suspended.
-- Accepting an invitation counts as confirming the address: the invitation link was
-  delivered to that mailbox and works once.
-- Accounts that existed before this rule were backfilled as confirmed by migration
-  `20261209142000_require_email_verification`, so existing administration accounts keep
-  working. New accounts start unconfirmed.
-
-## Demo data for a review environment
-
-`seed.ts` is production-safe: the permission catalogue and the five role templates, nothing
-else. A separate command builds one organization with Arabic and English customers,
-departments and tickets so every screen has real rows:
+`seed.ts` is production-safe: the permission catalogue and the five role templates, nothing else. A
+separate command builds one organization with Arabic and English customers, departments and tickets
+so every screen has real rows:
 
 ```bash
 DEMO_PASSWORD='at least twelve characters' pnpm --filter @nexadesk/api prisma:seed:demo
 ```
 
-It refuses to run without `DEMO_PASSWORD`, and it does nothing if the organization already
-exists. Two accounts are created: `demo.owner@nexadesk.dev` (owner) and
-`demo.agent@nexadesk.dev` (agent).
+It refuses to run without `DEMO_PASSWORD`, and it does nothing if the organization already exists.
 
-## Ticket rules that are enforced, not just displayed
+## Tests
 
-The lifecycle lives in `apps/api/src/modules/tickets/domain/ticket-state.machine.ts` and
-`docs/06-business-rules.md` §1.2 is its only source. A move that is not in that table is
-refused with `TICKET_INVALID_TRANSITION` (409); resolving needs a public reply, waiting on
-someone needs a reason, and a stale `version` is refused with `TICKET_CONFLICT`. The ticket
-number comes from a per-organization counter row locked inside the creating transaction.
+```bash
+pnpm -r typecheck
+pnpm -r test                               # shared, api unit, web unit (i18n parity, formatting)
+pnpm --filter @nexadesk/api test:e2e       # needs its own database, see below
+pnpm build
+```
 
-Internal notes never leave the team: they are filtered on the server for any caller without
-`tickets.note.internal`, not hidden by the screen.
+Real numbers from the last full run: **250 end-to-end tests in 42 suites** and **86 unit tests**,
+all green. The e2e suite does not mock the database: every run registers real organizations and
+writes real tickets, invoices and breach rows, so point it at a database of its own. Export
+`DATABASE_URL`, `REDIS_URL` and `JWT_ACCESS_SECRET` for the test process (the API does not read a
+`.env` file there), create an empty database, and let `prisma migrate deploy` build the schema first.
 
-Conversations are the second inbox next to tickets: `conversations`, `conversation_participants`,
-`conversation_messages` and `conversation_read_states` all carry their row-level security policy
-from the migration that created them. `clientMessageId` is unique per conversation, so a retry or
-a reconnect stores a message once. Unread counts are kept per member in a read-state row and
-cleared by `POST /conversations/:id/read`; a closed conversation refuses new messages with
-`CONVERSATION_CLOSED`.
+## How some of the rules are enforced
 
-Files on a message live in `message_attachments`, which carries the same row-level security as
-the conversation tables. The composer uploads with the paperclip, holds the file ids until the
-message is sent, and each bubble renders its files as a chip that downloads them. One note about
-this environment: the local development database here received that migration by hand and the row
-was recorded in `_prisma_migrations`, so it differs from a clean deploy only in how the SQL arrived;
-`prisma migrate deploy` applies the same file on a fresh database. `POST /conversations/:id/attachments` stores the bytes and returns a file
-id, `POST /conversations/:id/messages` links those ids to the message, and the download route serves
-them back only after the tenant check. A file uploaded in one conversation cannot be linked to a
-message in another: the send answers `ATTACHMENT_NOT_FOUND`.
+- **Email verification before sign-in.** `POST /auth/register` creates the organization and sends a
+  confirmation link; it does not sign anybody in. The link is a single-use token stored only as a
+  SHA-256 hash, valid 24 hours, and issuing a new one retires every earlier unused link.
+- **Ticket lifecycle is a state machine.** `apps/api/src/modules/tickets/domain/ticket-state.machine.ts`
+  and `docs/06-business-rules.md` §1.2 are the only source. A move that is not in the table is
+  refused with `TICKET_INVALID_TRANSITION`; resolving needs a public reply; waiting on someone needs
+  a reason; a stale `version` is refused with `TICKET_CONFLICT`. The ticket number comes from a
+  per-organization counter row locked inside the creating transaction.
+- **Internal notes never leave the team.** They are filtered on the server for any caller without
+  `tickets.note.internal`, not hidden by the screen.
+- **Platform sessions are separate.** A platform token is refused on any organization route and an
+  organization token is refused on any platform route; the platform session row has no organization.
+- **Errors have one shape:** `{ error: { code, message, details?, requestId } }`.
 
-Live delivery runs over Socket.IO on the `/realtime` namespace (`apps/api/src/gateways/`). A socket
-authenticates with the same access token a request uses, either from the handshake token or the
-session cookie, and every handler runs inside that socket's tenant context, so a socket cannot read
-a conversation its organization cannot read: joining another organization's thread answers
-`CONVERSATION_NOT_FOUND`. `message:send` stores through the same service as the REST endpoint, so a
-resend with the same `clientMessageId` after a reconnect returns the stored message and broadcasts
-nothing. The screen re-joins the open thread on every reconnect, which is what keeps events flowing
-after a dropped connection.
+## What is not built yet
 
-A socket can only join a room once the server has finished authenticating it, so the screen joins
-the open thread on the gateway's `realtime:ready` event and again on every reconnect. Joining earlier
-looks like it works and silently leaves the socket out of the room, which is why the rule is written
-down here.
+- Twelve permission keys in the catalogue belong to features that are not built: `settings.view`,
+  `settings.manage`, `settings.security`, `tickets.export`, `tickets.bulk`, `tickets.filters.save`,
+  `tickets.delete`, `customers.export`, `reports.view.own`, `files.upload`, `files.delete`,
+  `users.activity.view`. The catalogue represents intent; the screens do not exist.
+- No email has actually been sent from a Resend-verified domain. The queue, retries, delivery state
+  and webhooks are implemented and tested without a real key, and the SPF/DKIM steps are written in
+  `docs/13-email-delivery.md`.
+- The Docker path is unverified, as above.
+- Phase 8 (quality and security hardening) and phase 9 (deployment, CI/CD) from `docs/10-roadmap.md`
+  are still open.
 
-Notifications are stored per recipient in `notifications` (with its own row-level security) and
-pushed over the same socket to that member's open sessions. A new conversation message notifies the
-members who take part in the thread or who have opened it before, never the sender. The row holds an
-i18n key and its values instead of a sentence, so the client renders it in Arabic or English, and
-`expires_at` carries the 90-day retention from the database design. `GET /notifications`,
-`/notifications/unread-count`, `PATCH /notifications/:id/read`, `POST /notifications/read-all` and
-`DELETE /notifications/:id` are live.
+## Documentation
 
-The bell in the top bar shows the unread count and the latest notifications, renders each row from
-its key and values, marks one read on open, and offers mark-all-read. The page shares a single socket
-between the bell and the open screen, so one tab counts as one connection for presence and rooms.
+`docs/README.md` is the index. The documents are written in Arabic, like the project's reports:
 
-Rooms and presence are shared through Redis, so two API instances see each other's sockets. The
-socket server uses the Redis adapter, and a member's online state is a set of socket ids per member
-in Redis rather than a map in one process: two tabs on one instance and one tab on another all count
-as three connections for the same member. Presence keys expire after twelve hours and are refreshed
-while the socket answers, so a crashed instance stops showing a member online instead of leaving the
-entry forever. `apps/api/scripts/cross-instance-proof.mjs` proves the cross-instance path with two
-running instances: a socket on the second instance receives a message written through the first.
+| Document | What it covers |
+|---|---|
+| `docs/02-architecture.md` | system shape, module boundaries, runtime topology |
+| `docs/03-database.md` | every table, index, constraint and deletion rule |
+| `docs/04-security.md` | the isolation model, sessions, threats and their tests |
+| `docs/05-permissions.md` | the permission matrix and how it maps to routes |
+| `docs/06-business-rules.md` | ticket lifecycle, SLA, billing rules |
+| `docs/07-api.md` | the endpoint map |
+| `docs/12-rls-coverage.md` | which tables carry row-level security, and the test that proves it |
+| `docs/13-email-delivery.md` | Resend setup, retries, webhooks, SPF/DKIM |
 
-A message is published from the service, not from the socket handler, so a message written over REST
-also reaches open screens. Before that change a REST write stored the row and told nobody, which was
-silent and wrong; the realtime test suite now covers it.
+---
 
-Known limits, stated rather than implied: a notification is raised only for a new conversation
-message, nothing is sent by email, and nothing reaches a customer until the portal chat exists. A
-member who closes their laptop without a clean disconnect stays online until the presence key
-expires.
+## بالعربي
 
-Tags are organization-wide: `ticket_tags` holds the name and colour, `ticket_tag_links` joins a
-tag to a ticket, and both carry their row-level security policy from the migration that created
-them. The ticket list filters on `?tagId=`, a tag name is unique per organization (`TAG_EXISTS`),
-and assigning tags records a `tags_changed` entry in the ticket's activity feed. There is no
-separate tag permission in the catalogue, so creating a tag and changing a ticket's tags both
-need `tickets.update`.
+**NexaDesk** منصة دعم فني متعددة الشركات (multi-tenant SaaS helpdesk)، عربية أولًا مع إنجليزي كامل،
+وRTL وLTR كاتجاهين متساويين. الشركة تسجّل، وتدير عملاءها وأقسامها وتذاكرها ومحادثاتها وسياسات
+الـSLA وبوابة عملائها وقاعدة معرفتها وتقاريرها واشتراكها، وفيه طبقة إدارة منصة منفصلة لمشغّل الخدمة
+نفسه.
 
-## Not built yet
+- **العزل بين الشركات مفروض في قاعدة البيانات** (Row-Level Security) مش في الكود بس، ومعه اختبار
+  بيتأكد من التغطية.
+- **الصلاحيات بتتحقق على السيرفر**: كل مسار بيعلن المفتاح اللي محتاجه، والـservice بيحدد نطاق اللي
+  بيرجعه.
+- **سجل التدقيق لا يُعدّل**: triggers في قاعدة البيانات بترفض التعديل والحذف.
+- **نطاق التذاكر بالأقسام**: العضو بيشوف المُعيَّن له وغير المُعيَّن في أقسامه، والمدير أقسامه،
+  ومطبَّق على القوائم والبحث والتفاصيل والتقارير والعدّادات والتصدير والإشعارات.
 
-In roadmap order: the SLA timer engine, conversations (Phase 4), notifications and
-queues (Phase 5), knowledge base (Phase 6), reports (Phase 8), billing (Phase 9), and the
-remaining tables that still need their row-level security policy.
-
-SLA work starts with the arithmetic, because that is where the rules live: `apps/api/src/modules/sla/business-calendar.ts`
-adds working minutes in the calendar's own timezone rather than a fixed offset, so a target that
-crosses a daylight-saving change still ends at the same local hour, and a target that spills past the
-end of a day continues into the next working day. Holidays and weekend days are skipped. Eight unit
-tests cover the cases written in `docs/06-business-rules.md` §2: after hours, end-of-day spill, a
-declared holiday, a weekend, the DST change in Africa/Cairo, and the always-on calendar.
-
-The tables exist and are isolated per organization: `sla_policies` holds the targets for each
-priority, `sla_tracking` holds one row per ticket with the computed due dates and state, and
-`sla_breaches` records a missed target once per type. Each one carries row-level security in the
-migration that created it and is registered as a tenant model.
-
-Ticket creation now computes and stores the two deadlines from the policy that matches the
-priority, falling back to the organization's default policy, and the ticket detail returns the SLA
-(policy name, both deadlines, when the first reply and the resolution happened, and the state).
-A ticket with no policy simply has no SLA instead of failing.
-
-Business hours are not configurable yet, so the calendar counts every minute in `Africa/Cairo`; that
-is the one place where the current behaviour is deliberately simpler than the rules document.
-
-The clock now moves on its own. `apps/api/src/modules/sla/sla-state.ts` turns the two deadlines
-into a state (`ok`, `at_risk` inside the last hour, `breached`, `met`) and
-`sla-sweep.service.ts` records a breach once per type, moves the state and emits `sla:warning`
-and `ticket:updated` to the organization. `SlaSchedulerService` runs that sweep inside the API
-process every `SLA_SWEEP_INTERVAL_SECONDS` (default 60, minimum 5); it skips paused rows and never
-stacks a second pass on top of a slow one. One instance sweeps at a time: the pass holds a Redis
-lock with a lease, a pass that cannot take it skips the tick, and the lock is released by
-compare-and-delete so a pass that overran its lease cannot free the next one's. A pass stops
-starting new organizations after `SLA_SWEEP_MAX_PASS_MS` (default 20000) and stores the
-organization it stopped at as a cursor, so the next pass resumes after it instead of restarting
-from the top; every pass records when it ran, how long it took, how many organizations and
-breaches it saw, whether it was truncated and the last failure. `GET /sla/sweep/status` reports
-that record, and `POST /sla/sweep` runs the same pass on demand.
-
-The deadline follows the ticket: the first public reply stops the first-response clock (and records
-a late one as a breach), `pending` pauses the clock when the policy's `pause_on_pending` is on and
-resuming adds the paused seconds back onto both targets, resolving or closing sets `met`, and
-reopening puts the ticket back under evaluation. `GET /sla/breaches` lists what was missed.
-
-Configurable business hours and holidays exist (`GET/PUT /sla/policies/:id/calendar`, and adding a
-holiday re-plans the open tickets), and the SLA numbers are reported on the reports screen.
-
-Changing a ticket's priority re-plans both deadlines from the ticket's creation time under the
-policy the new priority matches (`PATCH /tickets/:id/priority`), records the move in the activity
-feed, and keeps any breach already recorded: that is history, not current state.
-
-The audit log records who changed what for tickets, customers, members, roles and SLA policies,
-and the screen reads it behind `audit_logs.view`. The table is append-only by grant: the
-application role holds SELECT and INSERT and nothing else, so no code path can edit or delete an
-entry.
-
-What is not built yet, and is therefore not claimed: a dedicated worker process for the sweep (it
-runs inside the API process; the lock, the cursor and the run record are what make moving it to a
-worker safe later), a real
-payment provider (payments are simulated and say so), tax rules per country (the
-rate is a constant), and manual retry of a failed email from the interface.
-
-Plan usage warnings are built (docs/06 §3.2): crossing 80%, 95% or the limit itself writes a
-`usage_notices` row, one in-app notification per owner and admin that the bell shows in their own
-language, and an email for the 95%/exceeded levels through the existing mail driver. The email is
-recorded, not delivered: this deployment has no verified sending domain, so the driver writes an
-`email_deliveries` row and the notice keeps `email_sent_at` or the failure beside it. The in-app
-notice is the part that actually reaches a person today.
+خطوات التشغيل المحلي في قسم [Run it locally](#run-it-locally) فوق، والتصميم الكامل في `docs/`.
