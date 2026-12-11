@@ -44,8 +44,8 @@
     "periodFrom": "From",
     "periodTo": "To",
     "limitWarning": "{{percent}}% of limit",
-    "limitCritical": "{{percent}}% — near the limit",
-    "limitOver": "Over the plan limit"
+    "limitOver": "Over the plan limit",
+    "limitReached": "{{percent}}% of limit reached"
   },
   "plans": {
     "perMonth": "per month",
@@ -77,7 +77,8 @@
     "changed": "Plan changed.",
     "canceled": "Cancellation set for the end of the period.",
     "paid": "Simulated payment recorded. No money was charged.",
-    "limitCritical": "Usage has reached 95% or more of the plan limits in: {{limits}}. New writes are refused at the limit; upgrading avoids that."
+    "limitCritical": "Usage has reached 95% or more of the plan limits in: {{limits}}. Writes are refused at the limit; upgrading avoids that.",
+    "limitExceeded": "Usage is over the plan limits in: {{limits}}. New writes are refused until the plan is upgraded."
   },
   "errors": {
     "generic": "Something went wrong, try again.",

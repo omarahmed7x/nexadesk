@@ -129,19 +129,19 @@ export function BillingPage(): React.ReactElement {
   });
 
   const current = subscription.data ?? null;
-  // docs/06 §3.2: at 95% the screen says so in one line, not only on the row that is close.
-  const criticalLimits = current
-    ? (
-        [
-          [t('subscription.users'), current.usageState.users],
-          [t('subscription.customers'), current.usageState.customers],
-          [t('subscription.tickets'), current.usageState.ticketsThisMonth],
-          [t('subscription.storage'), current.usageState.storageMb]
-        ] as Array<[string, UsageState]>
-      )
-        .filter(([, state]) => state.level === 'critical')
-        .map(([label]) => label)
+  // docs/06 §3.2: three states, three sentences. A limit at 400% of the plan is not "approaching"
+  // anything, and a banner that says 95% when the number is 12 of 3 is simply wrong.
+  const limits = current
+    ? ([
+        [t('subscription.users'), current.usageState.users],
+        [t('subscription.customers'), current.usageState.customers],
+        [t('subscription.tickets'), current.usageState.ticketsThisMonth],
+        [t('subscription.storage'), current.usageState.storageMb]
+      ] as Array<[string, UsageState]>)
     : [];
+  const overLimits = limits.filter(([, state]) => state.over).map(([label]) => label);
+  const criticalLimits = limits.filter(([, state]) => state.level === 'critical' && !state.over).map(([label]) => label);
+  const separator = locale === 'ar' ? '، ' : ', ';
   const money = (value: string, currency: string): string => `${value} ${currency}`;
   // The percentage and the 80/95 level come from the API (usageState), so the bar, the badge and
   // the gate that refuses a write all read one calculation (docs/06 §3.2).
@@ -155,7 +155,7 @@ export function BillingPage(): React.ReactElement {
             {state.level !== 'ok' && (
               <Badge tone={state.level === 'critical' ? 'danger' : 'warning'}>
                 {t(
-                  state.over ? 'subscription.limitOver' : state.level === 'critical' ? 'subscription.limitCritical' : 'subscription.limitWarning',
+                  state.over ? 'subscription.limitOver' : state.level === 'critical' ? 'subscription.limitReached' : 'subscription.limitWarning',
                   { percent: state.percent }
                 )}
               </Badge>
@@ -200,9 +200,14 @@ export function BillingPage(): React.ReactElement {
 
       {notice && <p className="rounded-md border border-subtle bg-surface-2 px-3 py-2 text-sm text-ink">{notice}</p>}
       {error && <p className="rounded-md border border-danger bg-danger-soft px-3 py-2 text-sm text-danger">{t(`errors.${error}`, t('errors.generic'))}</p>}
-      {criticalLimits.length > 0 && (
+      {overLimits.length > 0 && (
+        <p className="rounded-md border border-danger bg-danger-soft px-3 py-2 text-sm text-danger">
+          {t('notices.limitExceeded', { limits: overLimits.join(separator) })}
+        </p>
+      )}
+      {overLimits.length === 0 && criticalLimits.length > 0 && (
         <p className="rounded-md border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
-          {t('notices.limitCritical', { limits: criticalLimits.join(locale === 'ar' ? '، ' : ', ') })}
+          {t('notices.limitCritical', { limits: criticalLimits.join(separator) })}
         </p>
       )}
 
