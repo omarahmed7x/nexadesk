@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { csvFilename, toCsv } from './csv';
 import type { TenantContext } from '../../database/tenant-context';
 
 export interface ReportRange {
@@ -147,5 +148,33 @@ export class ReportsService {
         .sort((a, b) => b.tracked - a.tracked),
       breachesByType: [...byType.entries()].map(([breachType, count]) => ({ breachType, count })).sort((a, b) => b.count - a.count)
     };
+  }
+
+  /**
+   * The ticket report as CSV (docs/07-api.md). The rows come from `tickets()` itself, so the file
+   * and the screen can never disagree: the first row is the window total, the rest are the days
+   * that had activity.
+   */
+  async ticketsCsv(tenant: TenantContext, range: ReportRange): Promise<{ filename: string; body: string }> {
+    const report = await this.tickets(tenant, range);
+    const rows: Array<Array<string | number>> = [
+      ['day', 'created', 'resolved'],
+      ['ALL', report.created, report.resolved],
+      ...report.byDay.map((day) => [day.day, day.created, day.resolved] as Array<string | number>)
+    ];
+    return { filename: csvFilename('tickets', range.to), body: toCsv(rows) };
+  }
+
+  /** The SLA report as CSV: one `ALL` row with the window totals, then a row per priority. */
+  async slaCsv(tenant: TenantContext, range: ReportRange): Promise<{ filename: string; body: string }> {
+    const report = await this.sla(tenant, range);
+    const rows: Array<Array<string | number>> = [
+      ['priority', 'tracked', 'breached', 'compliance_percent'],
+      ['ALL', report.tracked, report.breached, report.compliancePercent],
+      ...report.byPriority.map(
+        (row) => [row.priority, row.tracked, row.breached, row.compliancePercent] as Array<string | number>
+      )
+    ];
+    return { filename: csvFilename('sla', range.to), body: toCsv(rows) };
   }
 }

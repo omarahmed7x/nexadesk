@@ -235,6 +235,8 @@
 | Method | Path | صلاحية | الغرض |
 |--------|------|--------|-------|
 | GET | `/reports/overview` | `reports.view` | KPI + رسوم |
+| GET | `/reports/tickets/export.csv` | `reports.export` | تقرير التذاكر كـCSV: صف `ALL` بالإجمالي ثم صف لكل يوم فيه نشاط. UTF-8 بـBOM وCRLF عشان Excel يقرا العربي صح ✅ منفذ |
+| GET | `/reports/sla/export.csv` | `reports.export` | تقرير الـSLA كـCSV: صف `ALL` بالإجمالي ثم صف لكل أولوية ✅ منفذ |
 | GET | `/reports/tickets` | `reports.view` | تقرير التذاكر |
 | GET | `/reports/agents` | `reports.view` | أداء الوكلاء |
 | GET | `/reports/sla` | `reports.view` | التزام SLA |

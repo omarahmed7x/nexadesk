@@ -1,5 +1,6 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentTenant } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
@@ -32,6 +33,37 @@ export class ReportsController {
     @Query(new ZodValidationPipe(rangeSchema)) query: { from?: Date; to?: Date }
   ): Promise<TicketsReport> {
     return this.reports.tickets(tenant, range(query));
+  }
+
+  /**
+   * The export of the same window the screen is showing (docs/07-api.md). The permission is
+   * `reports.export`, not `reports.view`: reading a number on a screen and taking a file of it
+   * out of the product are two different rights in the catalogue.
+   */
+  @Get('tickets/export.csv')
+  @RequirePermissions('reports.export')
+  @ApiOperation({ summary: 'The ticket report as a CSV download' })
+  async ticketsCsv(
+    @CurrentTenant() tenant: TenantContext,
+    @Query(new ZodValidationPipe(rangeSchema)) query: { from?: Date; to?: Date },
+    @Res({ passthrough: true }) res: Response
+  ): Promise<string> {
+    const file = await this.reports.ticketsCsv(tenant, range(query));
+    res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${file.filename}"` });
+    return file.body;
+  }
+
+  @Get('sla/export.csv')
+  @RequirePermissions('reports.export')
+  @ApiOperation({ summary: 'The SLA report as a CSV download' })
+  async slaCsv(
+    @CurrentTenant() tenant: TenantContext,
+    @Query(new ZodValidationPipe(rangeSchema)) query: { from?: Date; to?: Date },
+    @Res({ passthrough: true }) res: Response
+  ): Promise<string> {
+    const file = await this.reports.slaCsv(tenant, range(query));
+    res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${file.filename}"` });
+    return file.body;
   }
 
   @Get('sla')

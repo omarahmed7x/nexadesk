@@ -113,6 +113,35 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
 }
 
 /**
+ * Downloads a file the API serves as an attachment (the report CSVs). It goes through the same
+ * credentials and the same refresh-once-on-401 path as every other call, then hands the bytes to
+ * the browser instead of parsing them as JSON.
+ */
+export async function downloadFile(path: string): Promise<void> {
+  const send = (): Promise<Response> => fetch(`${BASE_URL}${path}`, { credentials: 'include', headers: { Accept: 'text/csv' } });
+  let response = await send();
+  if (response.status === 401 && !path.startsWith('/auth/') && (await refreshSession())) response = await send();
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const { code, message } = readError(body);
+    throw new ApiError(message ?? `Download failed with ${response.status}`, response.status, code);
+  }
+
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'export.csv';
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+/**
  * Health is special: a 503 still carries the full report, and that report is the
  * answer (which dependency is down). Treating it as a transport failure would hide it.
  */

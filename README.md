@@ -19,7 +19,7 @@ the bottom of this file, and the phase table below says what each phase still ow
 | 3 | Support foundation: customers, departments, tickets, ticket messages, internal notes, attachments, activity feed, row-level security on every ticket table | Done |
 | 4 | Conversations: threads, messages, unread state, assignment, closing, live delivery, in-app notifications, files on messages, retry after a failed send, Redis across instances. Customer portal: sign-in, password reset, ticket list and detail, unread indicator, help pages | Done |
 | 5 | SLA engine, configurable business hours and holidays, knowledge base. CSAT is not built | Done except CSAT |
-| 6 | Analytics: dashboard and reports (ticket volume, SLA compliance, breach log). Exports are not built | Done except exports |
+| 6 | Analytics: dashboard and reports (ticket volume, SLA compliance, breach log), with the ticket and SLA reports downloadable as CSV behind `reports.export` | Done |
 | 7 | Business management: plans, subscription, invoices and simulated payment, settings. Platform administration and audit are not built | In progress |
 | 8 | Quality and security hardening | Planned |
 | 9 | Production readiness: CI/CD, deployment, final documentation | Planned |
@@ -292,8 +292,8 @@ holiday re-plans the open tickets), and the SLA numbers are reported on the repo
 
 What is not built yet, and is therefore not claimed: recomputing the deadlines when a ticket's
 priority changes, a dedicated worker process for the sweep (it runs inside the API process; the
-lock, the cursor and the run record are what make moving it to a worker safe later), CSAT, report
-exports, a real payment provider (payments are simulated and say so), tax rules per country (the
+lock, the cursor and the run record are what make moving it to a worker safe later), CSAT, a real
+payment provider (payments are simulated and say so), tax rules per country (the
 rate is a constant), and manual retry of a failed email from the interface.
 
 Plan usage warnings are built (docs/06 §3.2): crossing 80%, 95% or the limit itself writes a

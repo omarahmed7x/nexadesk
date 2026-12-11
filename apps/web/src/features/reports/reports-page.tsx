@@ -5,9 +5,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { apiGet } from '@/lib/api';
+import { apiGet, downloadFile } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { Isolate } from '@/components/ui/isolate';
+import { useSession } from '@/features/auth/session';
 import { useUiStore } from '@/stores/ui.store';
 
 interface TicketsReport {
@@ -45,6 +46,7 @@ type Tab = (typeof TABS)[number];
 /** Reports (docs/09-ui-spec.md §12): one screen, three views, all counted from the same window. */
 export function ReportsPage(): React.ReactElement {
   const { t } = useTranslation('reports');
+  const { can } = useSession();
   const locale = useUiStore((state) => state.locale);
   const location = useLocation();
   const navigate = useNavigate();
@@ -52,6 +54,8 @@ export function ReportsPage(): React.ReactElement {
   const [tab, setTab] = useState<Tab>(initial);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const query = new URLSearchParams();
   if (from) query.set('from', new Date(`${from}T00:00:00`).toISOString());
@@ -109,8 +113,26 @@ export function ReportsPage(): React.ReactElement {
             {t('range.to')}
           </label>
           <input id="report-to" type="date" lang={locale} className={inputClass} value={to} onChange={(event) => setTo(event.target.value)} />
+          {(tab === 'tickets' || tab === 'sla') && can('reports.export') && (
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={() => {
+                setExportError(null);
+                setExporting(true);
+                downloadFile(`/reports/${tab}/export.csv${suffix}`)
+                  .catch((caught: Error) => setExportError(caught.message))
+                  .finally(() => setExporting(false));
+              }}
+              className="rounded-md border border-strong px-3 py-1.5 text-sm text-ink-2 hover:bg-surface-2 disabled:opacity-60"
+            >
+              {exporting ? t('export.working') : t('export.csv')}
+            </button>
+          )}
         </span>
       </div>
+
+      {exportError && <p className="text-sm text-danger">{t('export.failed')}</p>}
 
       {tab === 'overview' && (
         <>

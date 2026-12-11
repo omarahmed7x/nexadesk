@@ -54,5 +54,10 @@
     "openBreachLog": "Open the breach log",
     "empty": "No tracked deadlines in this window",
     "emptyHint": "Try a wider date range."
+  },
+  "export": {
+    "csv": "Export CSV",
+    "working": "Exporting…",
+    "failed": "The export did not run. Try again."
   }
 }
