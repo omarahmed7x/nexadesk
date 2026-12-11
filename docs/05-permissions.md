@@ -172,6 +172,14 @@ Effective Permission(user) =
 
 **قاعدة:** صلاحيات `platform.*` ممنوعة تمامًا على أي دور داخل شركة، وصلاحيات الشركة ممنوعة على Super Admin (ADM-07).
 
+**فراغ مفتوح (١١ ديسمبر ٢٠٢٦):** **٢٧ صلاحية من صلاحيات الشركة في الكتالوج مفيش مسار بيطلبها
+مباشرة** بـ`@RequirePermissions` — زي `users.create`, `users.update`, `users.department.assign`,
+`tickets.reply`, `tickets.resolve`, `tickets.close`, `tickets.transfer`, `tickets.assign.self`,
+`customers.export`, `tickets.view.all` وغيرها. الاختبار `test/permission-catalogue.e2e-spec.ts`
+بيمنع إن مسار يطلب مفتاح مش موجود في الكتالوج، لكنه **مش بيثبت** إن كل مفتاح في الكتالوج بيحرس
+حاجة فعلًا. ده محتاج مراجعة: كل مفتاح يا إما يتوصّل بمساره، يا إما يتشال من الكتالوج، يا إما يتكتب
+في التوثيق إنه محفوظ جوه الـservice مش على المسار.
+
 **ملاحظة تنفيذ (١١ ديسمبر ٢٠٢٦):** الكتالوج موجود في `packages/shared/src/permissions.ts`، ومفيش
 دور بيمنح `platform.*` — ولا هيكون، لأن الأدوار كلها جوّه شركة. جلسة المنصة (`scope: 'platform'`)
 بتاخد الستة من `users.is_platform_admin` مباشرة (الفلاج بيتقرأ مع كل طلب، فسحبه بيلغي الوصول فورًا)،
