@@ -211,9 +211,9 @@ database, and I did not add fake members just to make the picture look full.
 5. **There is no sign-out-of-all-devices in the frontend** — the API allows revoking session by session,
    and the password reset closes all of them.
 6. **Sessions do not show a readable device type** — they show the raw user-agent as it is.
-7. **A local development account** named `omar@nexadesk.dev` on the `nexadesk` organization exists in my
-   local database only (its password is `NexaDesk-Dev-2026`). It is not set in any other environment, and
-   it is better to change it from the password reset screen if you want to try it yourself.
+7. **A developer-only local account** named `omar@nexadesk.dev` on the `nexadesk` organization exists in
+   the developer database only. It comes from the development database, not from any script in this
+   repository, and it is not for any deployed environment.
 8. **RLS on 4 tables only for now** — that is not a shortfall, it is the decision you chose (choice 1):
    each of the remaining seven takes its policy in the same migration that creates it.
 

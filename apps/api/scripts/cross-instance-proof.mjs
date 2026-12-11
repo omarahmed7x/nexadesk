@@ -1,9 +1,23 @@
 import { io } from 'socket.io-client';
 
-const A = 'http://127.0.0.1:4000';
-const B = 'http://127.0.0.1:4001';
-const CONVERSATION = '37bb2cff-cf11-44cf-963f-d487902b33e0';
-const PASSWORD = 'NexaDesk-Dev-2026';
+// Runs against two locally running API instances and the developer database.
+// Every input comes from the environment, so no account and no credential lives in the repo:
+//   DEV_EMAIL, DEV_PEER_EMAIL, DEV_PASSWORD  the two developer-database accounts
+//   PROOF_CONVERSATION_ID                    a conversation both accounts are in
+const A = process.env.PROOF_A_URL ?? 'http://127.0.0.1:4000';
+const B = process.env.PROOF_B_URL ?? 'http://127.0.0.1:4001';
+const CONVERSATION = process.env.PROOF_CONVERSATION_ID;
+const EMAIL = process.env.DEV_EMAIL;
+const PEER_EMAIL = process.env.DEV_PEER_EMAIL;
+const PASSWORD = process.env.DEV_PASSWORD;
+
+if (!CONVERSATION || !EMAIL || !PEER_EMAIL || !PASSWORD) {
+  console.error(
+    'Set PROOF_CONVERSATION_ID, DEV_EMAIL, DEV_PEER_EMAIL and DEV_PASSWORD ' +
+      '(accounts in the developer database) before running this proof.'
+  );
+  process.exit(1);
+}
 const marker = `cross-instance-${Date.now()}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -18,8 +32,8 @@ async function login(email) {
   return { cookie, body: await response.json() };
 }
 
-const omar = await login('omar@nexadesk.dev');
-const salma = await login('salma@nexadesk.dev');
+const omar = await login(EMAIL);
+const salma = await login(PEER_EMAIL);
 
 // The socket lives on instance B; the message will be written through instance A.
 const socket = io(`${B}/realtime`, {
