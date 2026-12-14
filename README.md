@@ -68,7 +68,7 @@ apps/api        NestJS API: modules/ per product area, prisma/ schema + migratio
                   platform-admin, mail, audit
 packages/shared types and constants shared by both apps (permissions, locales, domain types)
 docker/         Dockerfiles and nginx config
-docs/           the design the code follows (Arabic), plus a report per finished phase
+docs/           the design the code follows (in English), plus a report per finished phase
 ```
 
 Three ideas hold the whole thing together:
@@ -78,9 +78,10 @@ Three ideas hold the whole thing together:
   another company's rows. `docs/12-rls-coverage.md` lists the coverage and a test asserts it.
 - **Permissions are server-side.** Routes declare the permission key they need, the service checks
   the scope of what it returns, and the UI only reflects what the server allows.
-- **Every mutation is auditable.** The organization audit log is append-only: the migration revokes
-  UPDATE and DELETE on the table from the application role, and a test asserts the privilege is gone.
-  Platform-wide actions get their own trail.
+- **Every mutation is auditable.** The organization audit log and the platform audit trail are
+  append-only in the database itself: a trigger refuses UPDATE, DELETE and TRUNCATE for every caller,
+  whatever the runtime role is called, and the same migration withdraws those privileges from every
+  non-owner role that holds them. Platform-wide actions get their own trail.
 
 ## Features that exist
 
@@ -124,12 +125,28 @@ Two things this path needs that the compose file does itself:
   does not generate the client, so the seed fails with `Module '"@prisma/client"' has no exported
   member 'PrismaClient'` if it is skipped.
 - **Grant the runtime role** if the API does not connect as the database owner. Row-level security is
-  what isolates tenants, and it only applies to a role that is not the owner and not `BYPASSRLS`:
-  `GRANT USAGE ON SCHEMA public TO <app_role>; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO <app_role>; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO <app_role>;`
-  Run that once after `migrate deploy`, as the owner. Without it the API answers
+  what isolates tenants, and it only applies to a role that is not the owner and not `BYPASSRLS`.
+  The minimum that supports ordinary use is normal table access minus the audit trails:
+
+  ```sql
+  GRANT USAGE ON SCHEMA public TO <app_role>;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO <app_role>;
+  GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO <app_role>;
+  -- the audit trails are append-only: read and append, never edit or remove
+  REVOKE UPDATE, DELETE, TRUNCATE ON public.audit_logs FROM <app_role>;
+  REVOKE UPDATE, DELETE, TRUNCATE ON public.platform_audit_logs FROM <app_role>;
+  REVOKE DELETE, TRUNCATE ON public.platform_settings FROM <app_role>;
+  ```
+
+  Run that once after `migrate deploy`, as the owner. Without the grant the API answers
   `permission denied for table permissions`. The compose path does the same through its init SQL.
-  The role must be named `nexadesk_app`: the migration that makes the audit log append-only revokes
-  UPDATE and DELETE from that role by name, so a differently named role would keep those rights.
+  The role name does not matter: append-only is a trigger on the tables, so every role is refused, and
+  the revokes above keep the privilege list honest rather than being what enforces it. Verified on a
+  fresh database with a runtime role named `nexadesk_privcheck_app`: sign-in, customers, tickets with
+  their messages and attachments, departments, roles, invitations, knowledge articles, settings,
+  notifications, SLA policies, billing, conversations, dashboard, reports and CSV export all worked,
+  while UPDATE, DELETE and TRUNCATE on the audit tables were refused by privilege and, with the
+  privilege granted, by the trigger.
 
 This path was verified end to end from a fresh clone on an empty database: install, generate,
 migrate, grants, seed, build, API healthy with database and Redis up, web served, register, verify,
@@ -214,7 +231,7 @@ writes real tickets, invoices and breach rows, so point it at a database of its 
 
 ## Documentation
 
-`docs/README.md` is the index. The documents are written in Arabic, like the project's reports:
+`docs/README.md` is the index. The documents are written in English, like the project's reports:
 
 | Document | What it covers |
 |---|---|
