@@ -79,6 +79,9 @@ export class AuthService {
     const organizationId = randomUUID();
     const userId = randomUUID();
 
+    // Registration is the heaviest transaction in the product (organization, settings, SLA policy,
+    // five role templates with their grants, the owner membership), so it asks for more than the
+    // five-second default: a slow machine must not turn a sign-up into a 500.
     const { organization, user } = await this.prisma.withTenantTransaction(
       { organizationId, userId },
       async (tx) => {
@@ -151,6 +154,8 @@ export class AuthService {
       });
       return { organization, user, membership, role };
       }
+      ,
+      { timeoutMs: 20_000 }
     );
 
     await this.issueVerification(user);

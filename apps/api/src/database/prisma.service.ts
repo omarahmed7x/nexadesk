@@ -80,9 +80,17 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
    * SET LOCAL is transaction-scoped, so a pooled connection can never hand one
    * organization's context to another request (proved by the pool-bleed test).
    */
+  /**
+   * `timeoutMs` exists because Prisma's default interactive transaction timeout is five seconds.
+   * Registration writes a whole organization (settings, SLA policy, five role templates and their
+   * grants, the owner membership) and on a loaded machine that can cross five seconds, which used
+   * to surface as a 500 in the middle of a sign-up. A caller that knows its work is heavy raises
+   * the limit instead of leaving the user with a failed registration.
+   */
   async withTenantTransaction<T>(
     context: Pick<TenantContext, 'organizationId' | 'userId'> & { customerId?: string },
-    callback: (tx: Prisma.TransactionClient) => Promise<T>
+    callback: (tx: Prisma.TransactionClient) => Promise<T>,
+    options: { timeoutMs?: number } = {}
   ): Promise<T> {
     return this.base.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.organization_id', ${context.organizationId}, true)`;
@@ -103,7 +111,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
         tx
       };
       return runWithTenant(scoped, () => callback(tx));
-    });
+    }, options.timeoutMs ? { timeout: options.timeoutMs } : undefined);
   }
 
   /**
