@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentTenant } from '../../common/decorators/current-user.decorator';
-import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { RequireAnyPermissions, RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { TenantContext } from '../../database/tenant-context';
 import { ReportsService, type SlaReport, type TicketsReport } from './reports.service';
@@ -26,7 +26,7 @@ export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 
   @Get('tickets')
-  @RequirePermissions('reports.view')
+  @RequireAnyPermissions('reports.view', 'reports.view.own')
   @ApiOperation({ summary: 'Ticket volume and outcomes for a window' })
   tickets(
     @CurrentTenant() tenant: TenantContext,
@@ -67,7 +67,7 @@ export class ReportsController {
   }
 
   @Get('sla')
-  @RequirePermissions('reports.view')
+  @RequireAnyPermissions('reports.view', 'reports.view.own')
   @ApiOperation({ summary: 'SLA compliance and breaches for a window' })
   sla(
     @CurrentTenant() tenant: TenantContext,

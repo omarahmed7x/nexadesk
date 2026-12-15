@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { csvFilename, toCsv } from './csv';
 import type { TenantContext } from '../../database/tenant-context';
+import type { Prisma } from '@prisma/client';
 import { ticketScopeAnd } from '../tickets/ticket-scope';
 
 export interface ReportRange {
@@ -38,6 +39,21 @@ export interface SlaReport {
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * The report scope (docs/05 §3). `reports.view` is the organization-wide right and keeps the
+   * ticket data scope (owner and admin see everything, a manager their departments). A member who
+   * only holds `reports.view.own` gets the strictest reading: the tickets assigned to them, never
+   * the unassigned queue of their department, because a report is a summary and a summary of a
+   * queue the member does not own would leak who is waiting.
+   */
+  private scopeFor(tenant: TenantContext): Prisma.TicketWhereInput {
+    if (tenant.permissions.has('reports.view')) return ticketScopeAnd(tenant);
+    if (tenant.permissions.has('reports.view.own')) {
+      return { AND: [{ assignedMembershipId: tenant.membershipId }] };
+    }
+    return { AND: [{ assignedMembershipId: tenant.membershipId }] };
+  }
+
   async tickets(tenant: TenantContext, range: ReportRange): Promise<TicketsReport> {
     const where = {
       organizationId: tenant.organizationId,
@@ -45,7 +61,7 @@ export class ReportsService {
       createdAt: { gte: range.from, lte: range.to },
       // The report counts the tickets the caller may see, not the whole organization
       // (docs/05 §3: the scope applies to reports and counters, not only to the list).
-      ...ticketScopeAnd(tenant)
+      ...this.scopeFor(tenant)
     };
     const rows = await this.prisma.scoped.ticket.findMany({
       where,
@@ -56,7 +72,7 @@ export class ReportsService {
         organizationId: tenant.organizationId,
         deletedAt: null,
         resolvedAt: { gte: range.from, lte: range.to },
-        ...ticketScopeAnd(tenant)
+        ...this.scopeFor(tenant)
       },
       select: { resolvedAt: true }
     });
@@ -107,7 +123,7 @@ export class ReportsService {
       where: {
         organizationId: tenant.organizationId,
         createdAt: { lte: range.to },
-        ticket: { ...ticketScopeAnd(tenant) }
+        ticket: { ...this.scopeFor(tenant) }
       },
       select: {
         state: true,
@@ -123,7 +139,7 @@ export class ReportsService {
       where: {
         organizationId: tenant.organizationId,
         breachedAt: { gte: range.from, lte: range.to },
-        ticket: { ...ticketScopeAnd(tenant) }
+        ticket: { ...this.scopeFor(tenant) }
       },
       select: { breachType: true, ticketId: true }
     });
