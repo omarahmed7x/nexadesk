@@ -20,26 +20,39 @@ const BOM = '\uFEFF';
  * for the values that are not affected. Numbers are never touched, so a negative amount stays a
  * number.
  */
-const FORMULA_LEAD = /^[=@\t\r]/;
-/**
- * A leading `+` or `-` is a formula lead too, but it is also how every phone number in the product
- * starts. Prefixing those would put a stray apostrophe in front of each one, so the sign only counts
- * when what follows is not a plain number or phone: `+1+1` is guarded, `+201099887766` is left alone.
- * The cost of leaving a phone alone is that a spreadsheet may reformat it; the cost of the other
- * choice is a column of numbers that all look broken.
- */
-const SIGNED_NUMBER = /^[+-][0-9 ().-]*$/;
+const FORMULA_LEAD = /^[=+\-@\t\r]/;
 
-function field(value: string | number | null | undefined): string {
+/**
+ * A cell the caller has already checked as a phone number.
+ *
+ * Everything else a person typed is guarded, because the guard is cheap and a spreadsheet running a
+ * formula is not. A phone number is the one value where the guard would be wrong: it starts with `+`
+ * by design, and prefixing it puts an apostrophe in front of every row. Only a caller that knows the
+ * column is a phone wraps it with `phoneCell`, and even then the value has to match the shape below
+ * or it is guarded like any other text.
+ */
+export interface CsvPhoneCell {
+  readonly csvPhone: string;
+}
+
+export function phoneCell(value: string | null | undefined): CsvPhoneCell | '' {
+  return value ? { csvPhone: value } : '';
+}
+
+/** Digits, spaces, dashes, dots and parentheses, optionally with a leading plus: 5 to 20 characters. */
+const PHONE_SHAPE = /^\+?[0-9][0-9 ().-]{4,19}$/;
+
+function field(value: string | number | null | undefined | CsvPhoneCell): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number') return String(value);
-  const text = String(value);
-  const looksLikeFormula = FORMULA_LEAD.test(text) || (/^[+-]/.test(text) && !SIGNED_NUMBER.test(text));
-  const guarded = looksLikeFormula ? `'${text}` : text;
+  const isPhone = typeof value === 'object';
+  const text = isPhone ? value.csvPhone : String(value);
+  const safePhone = isPhone && PHONE_SHAPE.test(text);
+  const guarded = !safePhone && FORMULA_LEAD.test(text) ? `'${text}` : text;
   return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 
-export function toCsv(rows: Array<Array<string | number | null | undefined>>): string {
+export function toCsv(rows: Array<Array<string | number | null | undefined | CsvPhoneCell>>): string {
   return BOM + rows.map((row) => row.map(field).join(',')).join('\r\n') + '\r\n';
 }
 

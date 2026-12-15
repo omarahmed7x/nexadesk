@@ -75,10 +75,10 @@ describe('organization security settings (e2e)', () => {
     await app.close();
   });
 
-  it('reads the settings with the platform rules shown alongside', async () => {
+  it('reads the settings, and exposes nothing about the platform sign-in rules', async () => {
     const response = await request(server()).get('/api/v1/settings/security').set(auth(owner)).expect(200);
     expect(response.body.sessionIdleMinutes).toBeNull();
-    expect(response.body.platformPolicy).toEqual({ lockoutMinutes: 15, maxFailedLogins: 5, passwordMinLength: 12 });
+    expect(response.body.platformPolicy).toBeUndefined();
   });
 
   it('saves the idle timeout and reads it back', async () => {

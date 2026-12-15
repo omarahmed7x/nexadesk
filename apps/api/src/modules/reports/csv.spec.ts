@@ -1,4 +1,4 @@
-import { toCsv } from './csv';
+import { phoneCell, toCsv } from './csv';
 
 /**
  * The exports carry text a customer or an agent typed. A spreadsheet treats a cell that starts
@@ -21,8 +21,19 @@ describe('toCsv', () => {
     expect(csv).toContain("'@SUM(A1:A2)");
   });
 
-  it('leaves a phone number alone, because the plus there is not a formula', () => {
-    expect(toCsv([['+201099887766', '+1 (555) 010-9999']])).toBe('\uFEFF+201099887766,+1 (555) 010-9999\r\n');
+  it('guards a plus in ordinary text, because that text was typed by a person', () => {
+    expect(toCsv([['+201099887766']])).toBe("\uFEFF'+201099887766\r\n");
+  });
+
+  it('leaves a value the caller marked as a phone alone when it looks like one', () => {
+    expect(toCsv([[phoneCell('+201099887766'), phoneCell('+1 (555) 010-9999')]])).toBe(
+      '\uFEFF+201099887766,+1 (555) 010-9999\r\n'
+    );
+  });
+
+  it('guards a value marked as a phone when it is not one', () => {
+    expect(toCsv([[phoneCell('+1+1')]])).toBe("\uFEFF'+1+1\r\n");
+    expect(toCsv([[phoneCell('=HYPERLINK("http://x")')]])).toContain(`"'=HYPERLINK(""http://x"")"`);
   });
 
   it('leaves real numbers alone, including negative ones', () => {

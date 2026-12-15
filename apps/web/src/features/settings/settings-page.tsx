@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Lock, Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { apiGet, apiRequest } from '@/lib/api';
 import { useSession } from '@/features/auth/session';
@@ -58,7 +58,6 @@ function Segmented<T extends string>({
 
 interface SecuritySettings {
   sessionIdleMinutes: number | null;
-  platformPolicy: { lockoutMinutes: number; maxFailedLogins: number; passwordMinLength: number };
 }
 
 /** The organization's security card. The idle timeout is theirs; the rest is platform policy. */
@@ -81,8 +80,6 @@ function SecurityCard(): React.ReactElement {
       void queryClient.invalidateQueries({ queryKey: ['settings-security'] });
     }
   });
-
-  const policy = security.data?.platformPolicy;
 
   return (
     <Card>
@@ -116,18 +113,6 @@ function SecurityCard(): React.ReactElement {
           )}
         </div>
         {notice && <p className="rounded-md bg-success-soft px-3 py-2 text-sm text-success">{notice}</p>}
-        <div className="rounded-md border border-subtle bg-surface-2 px-3 py-2">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-ink-2">
-            <Lock className="size-3.5" aria-hidden="true" />
-            {t('security.platformTitle')}
-          </p>
-          <ul className="mt-1 space-y-0.5 text-sm text-ink-muted">
-            <li>{t('security.lockout', { count: policy?.lockoutMinutes ?? 15 })}</li>
-            <li>{t('security.maxFailed', { count: policy?.maxFailedLogins ?? 5 })}</li>
-            <li>{t('security.passwordLength', { count: policy?.passwordMinLength ?? 12 })}</li>
-          </ul>
-          <p className="mt-1 text-xs text-ink-muted">{t('security.platformNote')}</p>
-        </div>
       </CardBody>
     </Card>
   );

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { csvFilename, toCsv } from '../reports/csv';
+import { csvFilename, phoneCell, toCsv } from '../reports/csv';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { EntitlementsService } from '../billing/entitlements.service';
@@ -84,7 +84,7 @@ export class CustomersService {
         ...rows.map((row) => [
           row.fullName,
           row.email,
-          row.phone ?? '',
+          phoneCell(row.phone),
           row.companyName ?? '',
           row.type,
           row.status,

@@ -4,35 +4,18 @@ import type { TenantContext } from '../../database/tenant-context';
 import { AuditService } from '../audit/audit.service';
 
 /**
- * What the security screen shows. The idle timeout is the organization's own decision; the three
- * platform rules below it are read-only here on purpose: the account is global and can belong to
- * more than one organization, and the lockout happens before we know which organization a sign-in
- * is for, so letting one organization tighten or loosen them would change every other
- * organization the same person belongs to.
+ * What the security screen controls: the organization's own session idle timeout. The sign-in rules
+ * (lockout, password composition) are platform policy and deliberately not part of this response —
+ * showing them here would suggest an organization can change them, which it cannot.
  */
 export interface OrganizationSecuritySettings {
   sessionIdleMinutes: number | null;
-  platformPolicy: {
-    lockoutMinutes: number;
-    maxFailedLogins: number;
-    passwordMinLength: number;
-  };
 }
 
 export interface OrganizationSettings {
   /** Whether the organization asks customers for a rating (docs/06 §6). */
   csatEnabled: boolean;
 }
-
-/**
- * The platform's sign-in policy, in one place so the screen and the guard cannot drift apart.
- * These are the values the auth service enforces today (auth.service.ts).
- */
-export const PLATFORM_SECURITY_POLICY = {
-  lockoutMinutes: 15,
-  maxFailedLogins: 5,
-  passwordMinLength: 12
-} as const;
 
 /**
  * The organization's own settings (docs/07-api.md). Small on purpose: each switch here is one the
@@ -76,10 +59,7 @@ export class SettingsService {
       where: { id: tenant.organizationId },
       select: { sessionIdleMinutes: true }
     });
-    return {
-      sessionIdleMinutes: row?.sessionIdleMinutes ?? null,
-      platformPolicy: PLATFORM_SECURITY_POLICY
-    };
+    return { sessionIdleMinutes: row?.sessionIdleMinutes ?? null };
   }
 
   async updateSecurity(
