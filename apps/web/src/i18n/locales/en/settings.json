@@ -12,5 +12,20 @@
   "tokens": {
     "title": "Design system showcase",
     "body": "Every colour here comes from a semantic token and follows the theme."
+  },
+  "security": {
+    "title": "Organization security",
+    "body": "What this organization controls about its own sessions.",
+    "idle": "Sign members out after (minutes of inactivity)",
+    "idlePlaceholder": "No limit",
+    "save": "Save",
+    "saving": "Saving…",
+    "clear": "Remove the limit",
+    "saved": "Saved.",
+    "platformTitle": "Platform-wide sign-in rules (read only)",
+    "lockout": "An account locks for {{count}} minutes after repeated failed sign-ins.",
+    "maxFailed": "Five failed sign-ins in a row lock the account.",
+    "passwordLength": "Passwords are at least {{count}} characters, with upper and lower case and a digit.",
+    "platformNote": "These apply to the account itself, and one person can belong to more than one organization, so an organization cannot change them."
   }
 }

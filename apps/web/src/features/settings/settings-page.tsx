@@ -1,5 +1,10 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Lock, Monitor, Moon, Sun } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { apiGet, apiRequest } from '@/lib/api';
+import { useSession } from '@/features/auth/session';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
@@ -51,8 +56,86 @@ function Segmented<T extends string>({
   );
 }
 
+interface SecuritySettings {
+  sessionIdleMinutes: number | null;
+  platformPolicy: { lockoutMinutes: number; maxFailedLogins: number; passwordMinLength: number };
+}
+
+/** The organization's security card. The idle timeout is theirs; the rest is platform policy. */
+function SecurityCard(): React.ReactElement {
+  const { t } = useTranslation('settings');
+  const queryClient = useQueryClient();
+  const security = useQuery({ queryKey: ['settings-security'], queryFn: () => apiGet<SecuritySettings>('/settings/security') });
+  const [idle, setIdle] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (security.data) setIdle(security.data.sessionIdleMinutes === null ? '' : String(security.data.sessionIdleMinutes));
+  }, [security.data]);
+
+  const save = useMutation({
+    mutationFn: (value: number | null) =>
+      apiRequest<SecuritySettings>('/settings/security', { method: 'PATCH', body: { sessionIdleMinutes: value } }),
+    onSuccess: () => {
+      setNotice(t('security.saved'));
+      void queryClient.invalidateQueries({ queryKey: ['settings-security'] });
+    }
+  });
+
+  const policy = security.data?.platformPolicy;
+
+  return (
+    <Card>
+      <CardHeader title={t('security.title')} description={t('security.body')} />
+      <CardBody className="space-y-4">
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="min-w-[220px]">
+            <span className="mb-1 block text-xs font-medium text-ink-2">{t('security.idle')}</span>
+            <input
+              type="number"
+              min={5}
+              max={10080}
+              className="h-8 w-full rounded-md border border-strong bg-surface-2 px-2.5 text-sm text-ink focus:border-primary-400 focus:bg-surface focus:outline-none"
+              value={idle}
+              onChange={(event) => setIdle(event.target.value)}
+              placeholder={t('security.idlePlaceholder')}
+            />
+          </label>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={save.isPending || (idle !== '' && (Number(idle) < 5 || Number(idle) > 10080))}
+            onClick={() => save.mutate(idle === '' ? null : Number(idle))}
+          >
+            {save.isPending ? t('security.saving') : t('security.save')}
+          </Button>
+          {security.data?.sessionIdleMinutes !== null && security.data !== undefined && (
+            <Button variant="ghost" size="sm" onClick={() => save.mutate(null)} disabled={save.isPending}>
+              {t('security.clear')}
+            </Button>
+          )}
+        </div>
+        {notice && <p className="rounded-md bg-success-soft px-3 py-2 text-sm text-success">{notice}</p>}
+        <div className="rounded-md border border-subtle bg-surface-2 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-ink-2">
+            <Lock className="size-3.5" aria-hidden="true" />
+            {t('security.platformTitle')}
+          </p>
+          <ul className="mt-1 space-y-0.5 text-sm text-ink-muted">
+            <li>{t('security.lockout', { count: policy?.lockoutMinutes ?? 15 })}</li>
+            <li>{t('security.maxFailed', { count: policy?.maxFailedLogins ?? 5 })}</li>
+            <li>{t('security.passwordLength', { count: policy?.passwordMinLength ?? 12 })}</li>
+          </ul>
+          <p className="mt-1 text-xs text-ink-muted">{t('security.platformNote')}</p>
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
 export function SettingsPage(): React.ReactElement {
   const { t } = useTranslation(['settings', 'common']);
+  const { can } = useSession();
   const theme = useUiStore((state) => state.theme);
   const setTheme = useUiStore((state) => state.setTheme);
   const locale = useUiStore((state) => state.locale);
@@ -134,6 +217,8 @@ export function SettingsPage(): React.ReactElement {
           ))}
         </CardBody>
       </Card>
+
+      {can('settings.security') && <SecurityCard />}
     </div>
   );
 }
