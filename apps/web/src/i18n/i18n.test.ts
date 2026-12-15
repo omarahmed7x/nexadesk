@@ -2,11 +2,17 @@ import { resources, NAMESPACES } from './index';
 
 type Json = { [key: string]: Json | string };
 
-function flatten(value: Json, prefix = ''): string[] {
+// Keys may themselves contain dots (permission labels are keyed by permission code),
+// so collect path/value pairs while walking instead of re-walking a dotted path.
+function flattenPairs(value: Json, prefix = ''): Array<[string, string]> {
   return Object.entries(value).flatMap(([key, child]) => {
     const path = prefix ? `${prefix}.${key}` : key;
-    return typeof child === 'string' ? [path] : flatten(child, path);
+    return typeof child === 'string' ? [[path, child] as [string, string]] : flattenPairs(child, path);
   });
+}
+
+function flatten(value: Json, prefix = ''): string[] {
+  return flattenPairs(value, prefix).map(([path]) => path);
 }
 
 describe('i18n resources', () => {
@@ -28,11 +34,9 @@ describe('i18n resources', () => {
   it('has no empty strings', () => {
     for (const ns of NAMESPACES) {
       for (const locale of ['ar', 'en'] as const) {
-        const values = flatten(resources[locale][ns] as Json);
-        const empty = values.filter((path) => {
-          const raw = path.split('.').reduce<unknown>((acc, part) => (acc as Record<string, unknown>)[part], resources[locale][ns]);
-          return typeof raw === 'string' && raw.trim() === '';
-        });
+        const empty = flattenPairs(resources[locale][ns] as Json)
+          .filter(([, raw]) => raw.trim() === '')
+          .map(([path]) => path);
         expect({ ns, locale, empty }).toEqual({ ns, locale, empty: [] });
       }
     }
