@@ -84,5 +84,8 @@
     },
     "loading": "Loading portal details…",
     "invitedNoMail": "Invite created, but email delivery is not enabled in this environment, so nothing was sent to the customer."
+  },
+  "export": {
+    "csv": "Export CSV"
   }
 }

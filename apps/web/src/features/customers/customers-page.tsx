@@ -1,12 +1,12 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, UserPlus, UsersRound } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download, UserPlus, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { apiGet, apiRequest, ApiError } from '@/lib/api';
+import { apiGet, apiRequest, downloadFile, ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
@@ -174,6 +174,18 @@ export function CustomersPage(): React.ReactElement {
                 <option value="blocked">{t('status.blocked')}</option>
               </select>
             </label>
+            {can('customers.export') && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="ms-auto gap-1.5"
+                onClick={() => void downloadFile(`/customers/export.csv${query ? `?${query}` : ''}`)}
+              >
+                <Download className="size-4" aria-hidden="true" />
+                {t('export.csv')}
+              </Button>
+            )}
           </div>
 
           {customers.isLoading ? (
