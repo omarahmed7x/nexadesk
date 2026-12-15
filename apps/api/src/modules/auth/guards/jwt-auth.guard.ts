@@ -67,6 +67,18 @@ export class JwtAuthGuard implements CanActivate {
 
     tenant.requestId = request.requestId;
     request.tenant = tenant;
+    // The organization's own idle policy (settings.security). A session that sat idle longer than
+    // the organization allows is closed here, not left open until its refresh token runs out.
+    if (tenant.sessionIdleMinutes && tenant.sessionIdleMinutes > 0) {
+      const idle = await this.sessions.idleExpired(tenant.sessionId, tenant.userId, tenant.sessionIdleMinutes);
+      if (idle) {
+        await this.sessions.revoke(tenant.sessionId, tenant.userId, 'idle_timeout');
+        throw new UnauthorizedException({
+          code: 'SESSION_IDLE_EXPIRED',
+          message: 'Your session was idle for too long. Sign in again to continue.'
+        });
+      }
+    }
     await this.sessions.touch(tenant.sessionId, tenant.userId);
     return true;
   }

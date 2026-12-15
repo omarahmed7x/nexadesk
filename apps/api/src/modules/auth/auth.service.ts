@@ -15,6 +15,8 @@ import { SessionService, type SessionRequestMeta } from './session.service';
 import { TokenService } from './token.service';
 import type { LoginDto, RegisterDto } from './dto';
 
+// The values behind PLATFORM_SECURITY_POLICY in the settings module: one policy for the platform,
+// shown read-only on the organization security screen.
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
 const RESET_TTL_MS = 60 * 60 * 1000;

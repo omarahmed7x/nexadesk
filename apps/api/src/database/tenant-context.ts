@@ -20,6 +20,11 @@ export interface TenantContext {
    */
   departmentIds?: string[];
   managedDepartmentIds?: string[];
+  /**
+   * The organization's session idle timeout in minutes, null when it has none. The auth guard
+   * reads it on every request: the policy belongs to the organization, so it cannot be a constant.
+   */
+  sessionIdleMinutes?: number | null;
   requestId?: string;
   /** Set when the caller already opened a tenant transaction that queries must join. */
   tx?: Prisma.TransactionClient;

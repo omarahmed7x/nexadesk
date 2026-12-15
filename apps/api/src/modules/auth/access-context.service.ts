@@ -90,6 +90,7 @@ export class AccessContextService {
 
     return {
       organizationId: membership.organizationId,
+      sessionIdleMinutes: membership.organization.sessionIdleMinutes ?? null,
       userId: payload.sub,
       membershipId: membership.id,
       sessionId: payload.sid,

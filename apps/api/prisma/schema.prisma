@@ -102,6 +102,9 @@ model Organization {
   csatEnabled     Boolean            @default(true) @map("csat_enabled")
   /// A tenant created from a reserved test domain: hidden from the platform list by default.
   isTest          Boolean            @default(false) @map("is_test")
+  /// Minutes of inactivity after which a member of this organization is signed out. Null keeps
+  /// the session alive until its refresh token expires. See docs/05 and the security settings screen.
+  sessionIdleMinutes Int?            @map("session_idle_minutes")
   ownerUserId     String?            @map("owner_user_id") @db.Uuid
   suspendedAt     DateTime?          @map("suspended_at") @db.Timestamptz(6)
   suspendedReason String?            @map("suspended_reason")

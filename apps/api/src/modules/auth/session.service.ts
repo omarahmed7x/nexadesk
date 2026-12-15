@@ -141,6 +141,20 @@ export class SessionService {
     return Boolean(session && !session.revokedAt && session.expiresAt.getTime() > Date.now());
   }
 
+  /**
+   * True when the session has been idle longer than the organization allows. The check reads the
+   * row the guard already holds by id, so a configured policy costs one narrow query per request
+   * and an organization without one costs nothing.
+   */
+  async idleExpired(sessionId: string, userId: string, idleMinutes: number): Promise<boolean> {
+    const rows = await this.prisma.withUserScope(userId, (tx) =>
+      tx.userSession.findFirst({ where: { id: sessionId }, select: { lastUsedAt: true, createdAt: true } })
+    );
+    if (!rows) return false;
+    const last = (rows.lastUsedAt ?? rows.createdAt).getTime();
+    return Date.now() - last > idleMinutes * 60_000;
+  }
+
   async touch(sessionId: string, userId: string): Promise<void> {
     await this.prisma
       .withUserScope(userId, (tx) => tx.userSession.update({ where: { id: sessionId }, data: { lastUsedAt: new Date() } }))
