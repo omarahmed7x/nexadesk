@@ -243,6 +243,17 @@ export class TicketsController {
     return this.tickets.addMessage(tenant, params.id, body);
   }
 
+  @Delete(':id')
+  @HttpCode(204)
+  @RequirePermissions('tickets.delete')
+  @ApiOperation({ summary: 'Archive a ticket: it leaves the working lists and keeps its history' })
+  async archive(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(idSchema)) params: { id: string }
+  ): Promise<void> {
+    await this.tickets.archive(tenant, params.id);
+  }
+
   @Patch(':id/status')
   @RequirePermissions('tickets.view')
   changeStatus(

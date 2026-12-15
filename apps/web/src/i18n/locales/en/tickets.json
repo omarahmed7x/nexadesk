@@ -183,5 +183,9 @@
     "selectOne": "Select ticket {{number}}",
     "done": "Updated {{count}} tickets",
     "partial": "Updated {{count}} tickets, {{failed}} could not change"
+  },
+  "archive": {
+    "action": "Archive",
+    "confirm": "Archive this ticket? It leaves the working lists and keeps its history."
   }
 }

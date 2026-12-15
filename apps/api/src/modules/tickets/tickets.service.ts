@@ -435,6 +435,39 @@ export class TicketsService {
     return this.get(tenant, ticketId);
   }
 
+  /**
+   * TKT-35: a ticket is archived, never destroyed.
+   *
+   * The row stays, the messages and attachments stay, and every report that already counted it
+   * keeps counting it: `deletedAt` only takes it out of the working lists and out of direct access,
+   * which is what the retention rule in docs/06 §1 asks for. The trail records who archived it.
+   */
+  async archive(tenant: TenantContext, ticketId: string): Promise<void> {
+    const ticket = await this.get(tenant, ticketId);
+    const now = new Date();
+    await this.prisma.withTenantTransaction(tenant, async (tx) => {
+      await tx.ticket.update({ where: { id: ticketId }, data: { deletedAt: now, lastActivityAt: now } });
+      await tx.ticketActivity.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketId,
+          actorMembershipId: tenant.membershipId || null,
+          action: 'archived',
+          field: 'deleted_at',
+          fromValue: null,
+          toValue: now.toISOString()
+        }
+      });
+    });
+    await this.audit.record(tenant, {
+      action: 'ticket.archived',
+      entityType: 'ticket',
+      entityId: ticketId,
+      before: { status: ticket.status, ticketNumber: ticket.ticketNumber },
+      after: { archived: true }
+    });
+  }
+
   /** TKT-06: the caller's own saved views. Another member's filters are never returned. */
   async listFilters(tenant: TenantContext): Promise<SavedTicketFilterRow[]> {
     const rows = await this.prisma.scoped.savedTicketFilter.findMany({

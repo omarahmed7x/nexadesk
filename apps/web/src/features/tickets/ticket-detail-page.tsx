@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Lock, Paperclip, Send, UserPlus } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Archive, ArrowLeft, Lock, Paperclip, Send, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -83,6 +83,7 @@ export function TicketDetailPage(): React.ReactElement {
   const locale = useUiStore((state) => state.locale);
   const { can, user } = useSession();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [body, setBody] = useState('');
   const [isInternal, setIsInternal] = useState(false);
   const [reason, setReason] = useState('');
@@ -241,6 +242,19 @@ export function TicketDetailPage(): React.ReactElement {
     }
   });
 
+  const archive = useMutation({
+    mutationFn: () => apiRequest<void>(`/tickets/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setError(null);
+      void queryClient.invalidateQueries({ queryKey: ['tickets'] });
+      void navigate('/tickets');
+    },
+    onError: (caught) => {
+      setNotice(null);
+      setError(describe(caught));
+    }
+  });
+
   const changePriority = useMutation({
     mutationFn: (priority: string) =>
       apiRequest(`/tickets/${id}/priority`, {
@@ -287,6 +301,20 @@ export function TicketDetailPage(): React.ReactElement {
           <h1 className="text-xl font-semibold text-ink">{row.subject}</h1>
           <Badge tone={statusTone(row.status)}>{t(`status.${row.status}`)}</Badge>
           <Badge tone={priorityTone(row.priority)}>{t(`priority.${row.priority}`)}</Badge>
+          {can('tickets.delete') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ms-auto gap-1.5"
+              disabled={archive.isPending}
+              onClick={() => {
+                if (window.confirm(t('archive.confirm'))) archive.mutate();
+              }}
+            >
+              <Archive className="size-4" aria-hidden="true" />
+              {t('archive.action')}
+            </Button>
+          )}
           {can('tickets.update') && (
             <select
               aria-label={t('priority.change')}
