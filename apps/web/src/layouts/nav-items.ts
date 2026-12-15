@@ -2,6 +2,7 @@ import {
   BookOpen,
   Building2,
   CreditCard,
+  FolderOpen,
   LayoutDashboard,
   MessagesSquare,
   PieChart,
@@ -56,6 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'departments', path: '/departments', ns: 'common', icon: Building2 },
       { key: 'sla', path: '/sla', ns: 'common', icon: Timer },
       { key: 'billing', path: '/billing', ns: 'common', icon: CreditCard },
+      { key: 'files', path: '/files', ns: 'common', icon: FolderOpen },
       { key: 'settings', path: '/settings', ns: 'common', icon: Settings }
     ]
   }

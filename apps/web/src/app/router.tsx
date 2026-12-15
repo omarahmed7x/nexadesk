@@ -14,6 +14,7 @@ import { SlaPoliciesPage } from '@/features/sla/sla-policies-page';
 import { SlaPolicyPage } from '@/features/sla/sla-policy-page';
 import { SlaBreachesPage } from '@/features/sla/sla-breaches-page';
 import { SettingsPage } from '@/features/settings/settings-page';
+import { FilesPage } from '@/features/files/files-page';
 import { UsersPage } from '@/features/users/users-page';
 import { RolesPage } from '@/features/roles/roles-page';
 import { LoginPage } from '@/features/auth/login-page';
@@ -141,6 +142,7 @@ export const router = createBrowserRouter([
       { path: 'roles', element: <RolesPage /> },
       { path: 'sessions', element: <SessionsPage /> },
       { path: 'audit-logs', element: <AuditLogPage /> },
+      { path: 'files', element: <FilesPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'departments', element: <DepartmentsPage /> },
       { path: 'sla', element: <SlaPoliciesPage /> },

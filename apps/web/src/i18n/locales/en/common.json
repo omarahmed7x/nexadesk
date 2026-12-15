@@ -22,7 +22,8 @@
     "roles": "Roles and permissions",
     "sessions": "Sessions",
     "sla": "Service levels",
-    "auditLogs": "Audit log"
+    "auditLogs": "Audit log",
+    "files": "Files"
   },
   "actions": {
     "search": "Search",

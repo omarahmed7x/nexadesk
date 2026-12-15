@@ -38,6 +38,8 @@ import enValidation from './locales/en/validation.json';
 import enPortal from './locales/en/portal.json';
 import enAudit from './locales/en/audit.json';
 import enPlatform from './locales/en/platform.json';
+import enFiles from './locales/en/files.json';
+import arFiles from './locales/ar/files.json';
 
 export const NAMESPACES = [
   'common',
@@ -58,7 +60,8 @@ export const NAMESPACES = [
   'validation',
   'portal',
   'audit',
-  'platform'
+  'platform',
+  'files'
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];
@@ -86,7 +89,8 @@ export const resources = {
     validation: arValidation,
     portal: arPortal,
     audit: arAudit,
-    platform: arPlatform
+    platform: arPlatform,
+    files: arFiles
   },
   en: {
     common: enCommon,
@@ -107,7 +111,8 @@ export const resources = {
     validation: enValidation,
     portal: enPortal,
     audit: enAudit,
-    platform: enPlatform
+    platform: enPlatform,
+    files: enFiles
   }
 } as const;
 

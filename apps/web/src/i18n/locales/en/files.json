@@ -1,0 +1,38 @@
+{
+  "title": "Files",
+  "subtitle": "Everything stored for this organization",
+  "upload": "Upload a file",
+  "uploading": "Uploading…",
+  "loading": "Loading files…",
+  "limits": "Up to 15 MB. Images, PDF, text, CSV, ZIP and Office documents.",
+  "deleteOne": "Delete {{name}}",
+  "list": {
+    "title": "Stored files",
+    "count": "{{count}} files"
+  },
+  "columns": {
+    "name": "File",
+    "size": "Size",
+    "linked": "Linked to",
+    "created": "Uploaded",
+    "actions": "Actions"
+  },
+  "linked": {
+    "none": "Not attached",
+    "ticket": "A ticket",
+    "message": "A message"
+  },
+  "empty": {
+    "title": "No files yet",
+    "body": "Upload the first file to keep it with this organization."
+  },
+  "notices": {
+    "uploaded": "Uploaded {{name}}.",
+    "deleted": "File deleted."
+  },
+  "errors": {
+    "type": "This file type is not accepted.",
+    "inUse": "This file is attached to a ticket or a message, so it cannot be deleted.",
+    "unexpected": "Something went wrong. Try again."
+  }
+}
