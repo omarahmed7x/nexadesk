@@ -20,7 +20,9 @@
   "linked": {
     "none": "Not attached",
     "ticket": "A ticket",
-    "message": "A message"
+    "message": "A message",
+    "invoice": "An invoice",
+    "conversation": "A conversation"
   },
   "empty": {
     "title": "No files yet",

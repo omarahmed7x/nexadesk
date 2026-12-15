@@ -20,7 +20,9 @@
   "linked": {
     "none": "غير مربوط",
     "ticket": "تذكرة",
-    "message": "رسالة"
+    "message": "رسالة",
+    "invoice": "فاتورة",
+    "conversation": "محادثة"
   },
   "empty": {
     "title": "مفيش ملفات لسه",
