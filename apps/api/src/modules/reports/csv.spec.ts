@@ -21,6 +21,10 @@ describe('toCsv', () => {
     expect(csv).toContain("'@SUM(A1:A2)");
   });
 
+  it('leaves a phone number alone, because the plus there is not a formula', () => {
+    expect(toCsv([['+201099887766', '+1 (555) 010-9999']])).toBe('\uFEFF+201099887766,+1 (555) 010-9999\r\n');
+  });
+
   it('leaves real numbers alone, including negative ones', () => {
     expect(toCsv([[1, -42, 0]])).toBe('\uFEFF1,-42,0\r\n');
   });

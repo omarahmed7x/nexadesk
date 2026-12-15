@@ -20,13 +20,22 @@ const BOM = '\uFEFF';
  * for the values that are not affected. Numbers are never touched, so a negative amount stays a
  * number.
  */
-const FORMULA_LEAD = /^[=+\-@\t\r]/;
+const FORMULA_LEAD = /^[=@\t\r]/;
+/**
+ * A leading `+` or `-` is a formula lead too, but it is also how every phone number in the product
+ * starts. Prefixing those would put a stray apostrophe in front of each one, so the sign only counts
+ * when what follows is not a plain number or phone: `+1+1` is guarded, `+201099887766` is left alone.
+ * The cost of leaving a phone alone is that a spreadsheet may reformat it; the cost of the other
+ * choice is a column of numbers that all look broken.
+ */
+const SIGNED_NUMBER = /^[+-][0-9 ().-]*$/;
 
 function field(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number') return String(value);
   const text = String(value);
-  const guarded = FORMULA_LEAD.test(text) ? `'${text}` : text;
+  const looksLikeFormula = FORMULA_LEAD.test(text) || (/^[+-]/.test(text) && !SIGNED_NUMBER.test(text));
+  const guarded = looksLikeFormula ? `'${text}` : text;
   return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 
