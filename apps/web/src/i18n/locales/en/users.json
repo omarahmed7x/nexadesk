@@ -52,6 +52,29 @@
     "source": {
       "audit": "Audit",
       "ticket": "Ticket"
+    },
+    "actions": {
+      "created": "created",
+      "status_changed": "status changed",
+      "priority_changed": "priority changed",
+      "assigned": "assigned",
+      "unassigned": "unassigned",
+      "department_changed": "department changed",
+      "tags_changed": "tags changed",
+      "attachment_added": "attachment added",
+      "customer_created": "customer created",
+      "customer_updated": "customer updated",
+      "ticket_status_changed": "ticket status changed",
+      "ticket_priority_changed": "ticket priority changed",
+      "ticket_assigned": "ticket assigned",
+      "ticket_unassigned": "ticket unassigned",
+      "ticket_created": "ticket created",
+      "ticket_department_changed": "ticket moved department",
+      "user_invited": "user invited",
+      "user_role_changed": "role changed",
+      "user_status_changed": "user status changed",
+      "auth_login": "signed in",
+      "auth_logout": "signed out"
     }
   }
 }

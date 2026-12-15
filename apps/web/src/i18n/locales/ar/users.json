@@ -52,6 +52,29 @@
     "source": {
       "audit": "تدقيق",
       "ticket": "تذكرة"
+    },
+    "actions": {
+      "created": "أُنشئت",
+      "status_changed": "تغيّرت الحالة",
+      "priority_changed": "تغيّرت الأولوية",
+      "assigned": "أُسندت",
+      "unassigned": "أُلغي إسنادها",
+      "department_changed": "نُقلت بين الأقسام",
+      "tags_changed": "تغيّرت الوسوم",
+      "attachment_added": "أُضيف مرفق",
+      "customer_created": "أُنشئ عميل",
+      "customer_updated": "تحدّث عميل",
+      "ticket_status_changed": "تغيّرت حالة تذكرة",
+      "ticket_priority_changed": "تغيّرت أولوية تذكرة",
+      "ticket_assigned": "أُسندت تذكرة",
+      "ticket_unassigned": "أُلغي إسناد تذكرة",
+      "ticket_created": "أُنشئت تذكرة",
+      "ticket_department_changed": "نُقلت تذكرة بين الأقسام",
+      "user_invited": "دُعي عضو",
+      "user_role_changed": "تغيّر دور",
+      "user_status_changed": "تغيّرت حالة عضو",
+      "auth_login": "تسجيل دخول",
+      "auth_logout": "تسجيل خروج"
     }
   }
 }

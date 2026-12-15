@@ -3,6 +3,8 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type { TenantContext } from '../../database/tenant-context';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface MemberActivityRow {
   id: string;
   at: Date;
@@ -114,7 +116,13 @@ export class UsersService {
         action: row.action,
         entityType: 'ticket',
         entityId: row.ticket.id,
-        detail: [row.field, row.fromValue, row.toValue].filter(Boolean).join(' -> ') || null,
+        // A status move reads well ("status: open -> resolved"); an id does not, and the reader
+        // already knows who the actor is, so a UUID is dropped rather than shown.
+        detail:
+          [row.field, row.fromValue, row.toValue]
+            .filter(Boolean)
+            .filter((value) => !UUID.test(value as string))
+            .join(' -> ') || null,
         ticketNumber: row.ticket.ticketNumber,
         ticketSubject: row.ticket.subject
       }))

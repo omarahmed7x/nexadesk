@@ -277,7 +277,7 @@ export function UsersPage(): React.ReactElement {
                                     {t(`activity.source.${event.source}`)}
                                   </Badge>
                                   <span className="text-ink-2">
-                                    <Isolate dir="ltr">{event.action}</Isolate>
+                                    {t(`activity.actions.${event.action.replace(/\./g, '_')}`, event.action)}
                                   </span>
                                   {event.ticketNumber && (
                                     <span className="text-xs text-ink-muted" dir="ltr">
