@@ -11,7 +11,11 @@
     "status": "Status",
     "assignedToMe": "Assigned to me",
     "tag": "Tag",
-    "allTags": "All tags"
+    "allTags": "All tags",
+    "priority": "Priority",
+    "allPriorities": "All priorities",
+    "department": "Department",
+    "allDepartments": "All departments"
   },
   "columns": {
     "ticket": "Ticket",
@@ -147,5 +151,37 @@
     "paused": "Paused",
     "pausedSince": "The clock has been paused since {{time}}; {{minutes}} paused minutes are added back to the targets when the ticket returns.",
     "pausedNow": "The clock is paused from {{time}}; the time the ticket waits is added back to the targets when it returns."
+  },
+  "export": {
+    "csv": "Export CSV"
+  },
+  "filters": {
+    "title": "Saved views",
+    "pick": "Load a saved view",
+    "saveAs": "Save this view as",
+    "namePlaceholder": "View name",
+    "save": "Save view",
+    "saved": "Saved the view \"{{name}}\"",
+    "removed": "View deleted",
+    "deleteOne": "Delete the view {{name}}"
+  },
+  "bulk": {
+    "selected": "{{count}} selected",
+    "action": "Bulk action",
+    "value": "Value",
+    "pick": "Pick a value",
+    "assign": "Assign",
+    "status": "Change status",
+    "priority": "Change priority",
+    "department": "Move to department",
+    "unassign": "Unassigned",
+    "noDepartment": "No department",
+    "apply": "Apply",
+    "working": "Applying…",
+    "clear": "Clear",
+    "selectAll": "Select every ticket on this page",
+    "selectOne": "Select ticket {{number}}",
+    "done": "Updated {{count}} tickets",
+    "partial": "Updated {{count}} tickets, {{failed}} could not change"
   }
 }

@@ -139,6 +139,7 @@ model Organization {
   usageNotices             UsageNotice[]
   auditLogs                AuditLog[]
   satisfactions            CustomerSatisfaction[]
+  savedTicketFilters       SavedTicketFilter[]
   knowledgeCategories      KnowledgeCategory[]
   knowledgeArticles        KnowledgeArticle[]
   articleTranslations      ArticleTranslation[]
@@ -262,6 +263,7 @@ model Membership {
   departmentsCreated    Department[]   @relation("DepartmentCreatedBy")
   departmentsManaged    Department[]   @relation("DepartmentManager")
   departmentLinks       MembershipDepartment[]
+  savedTicketFilters    SavedTicketFilter[]
 
   @@unique([organizationId, userId])
   @@index([userId])
@@ -577,6 +579,29 @@ enum TicketMessageType {
   reply
   note
   system
+}
+
+/// A named set of ticket list filters saved by one member.
+///
+/// Saved per member rather than per role, because the point is a personal working view: two
+/// agents in the same department can keep different slices of the same queue. The query is the
+/// same object the list endpoint accepts, stored as JSON so a filter saved today still opens
+/// after a column is added.
+model SavedTicketFilter {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  membershipId   String   @map("membership_id") @db.Uuid
+  name           String
+  query          Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  membership   Membership   @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, membershipId, name])
+  @@index([organizationId, membershipId])
+  @@map("saved_ticket_filters")
 }
 
 model TicketCategory {

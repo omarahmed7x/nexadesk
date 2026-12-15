@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -30,7 +31,12 @@ import {
   type TicketTagRow,
   type TicketList,
   type TicketMessageRow,
-  type TicketRow
+  type TicketRow,
+  type TicketListQuery,
+  type BulkAction,
+  type BulkResult,
+  type SavedTicketFilterRow,
+  type TicketFilterQuery
 } from './tickets.service';
 
 const createSchema = z.object({
@@ -40,14 +46,47 @@ const createSchema = z.object({
   departmentId: z.string().uuid().nullish(),
   priority: z.enum(['low', 'normal', 'high', 'urgent']).optional()
 });
-const listQuerySchema = z.object({
+const priorityEnum = z.enum(['low', 'normal', 'high', 'urgent']);
+/** The filters the list, the CSV export and a saved filter all understand. */
+const filterQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
   status: z.enum(TICKET_STATUSES).optional(),
+  priority: priorityEnum.optional(),
+  departmentId: z.string().uuid().optional(),
   assignedToMe: z.coerce.boolean().optional(),
-  tagId: z.string().uuid().optional(),
+  tagId: z.string().uuid().optional()
+});
+const listQuerySchema = filterQuerySchema.extend({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).default(0)
 });
+const savedFilterSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  query: filterQuerySchema
+});
+const bulkSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('assign'),
+    ticketIds: z.array(z.string().uuid()).min(1).max(50),
+    membershipId: z.string().uuid().nullable()
+  }),
+  z.object({
+    action: z.literal('status'),
+    ticketIds: z.array(z.string().uuid()).min(1).max(50),
+    status: z.enum(TICKET_STATUSES),
+    reason: z.string().trim().max(500).nullish()
+  }),
+  z.object({
+    action: z.literal('priority'),
+    ticketIds: z.array(z.string().uuid()).min(1).max(50),
+    priority: priorityEnum
+  }),
+  z.object({
+    action: z.literal('department'),
+    ticketIds: z.array(z.string().uuid()).min(1).max(50),
+    departmentId: z.string().uuid().nullable()
+  })
+]);
 const messageSchema = z.object({
   body: z.string().trim().min(1).max(20000),
   isInternal: z.boolean().default(false)
@@ -80,14 +119,7 @@ export class TicketsController {
   @ApiOperation({ summary: 'Tickets of the current organization' })
   list(
     @CurrentTenant() tenant: TenantContext,
-    @Query(new ZodValidationPipe(listQuerySchema)) query: {
-      search?: string;
-      status?: (typeof TICKET_STATUSES)[number];
-      assignedToMe?: boolean;
-      tagId?: string;
-      limit: number;
-      offset: number;
-    }
+    @Query(new ZodValidationPipe(listQuerySchema)) query: TicketListQuery
   ): Promise<TicketList> {
     return this.tickets.list(tenant, query);
   }
@@ -100,6 +132,62 @@ export class TicketsController {
     @Body(new ZodValidationPipe(createSchema)) body: z.infer<typeof createSchema>
   ): Promise<TicketRow> {
     return this.tickets.create(tenant, body);
+  }
+
+  @Get('export.csv')
+  @RequirePermissions('tickets.export')
+  @ApiOperation({ summary: 'The current ticket list as a CSV download' })
+  async exportCsv(
+    @CurrentTenant() tenant: TenantContext,
+    @Query(new ZodValidationPipe(filterQuerySchema)) query: TicketFilterQuery,
+    @Res({ passthrough: true }) response: Response
+  ): Promise<string> {
+    const file = await this.tickets.exportCsv(tenant, query);
+    response.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${file.filename}"`
+    });
+    return file.body;
+  }
+
+  @Get('filters')
+  @RequirePermissions('tickets.view')
+  @ApiOperation({ summary: 'The saved ticket filters of the signed-in member' })
+  listFilters(@CurrentTenant() tenant: TenantContext): Promise<SavedTicketFilterRow[]> {
+    return this.tickets.listFilters(tenant);
+  }
+
+  @Post('filters')
+  @HttpCode(201)
+  @RequirePermissions('tickets.filters.save')
+  @ApiOperation({ summary: 'Save the current filters under a name' })
+  createFilter(
+    @CurrentTenant() tenant: TenantContext,
+    @Body(new ZodValidationPipe(savedFilterSchema)) body: { name: string; query: TicketFilterQuery }
+  ): Promise<SavedTicketFilterRow> {
+    return this.tickets.createFilter(tenant, body);
+  }
+
+  @Delete('filters/:id')
+  @HttpCode(204)
+  @RequirePermissions('tickets.filters.save')
+  @ApiOperation({ summary: "Delete one of the caller's saved filters" })
+  async deleteFilter(
+    @CurrentTenant() tenant: TenantContext,
+    @Param(new ZodValidationPipe(idSchema)) params: { id: string }
+  ): Promise<void> {
+    await this.tickets.deleteFilter(tenant, params.id);
+  }
+
+  @Post('bulk')
+  @HttpCode(200)
+  @RequirePermissions('tickets.bulk')
+  @ApiOperation({ summary: 'Apply one action to many tickets, reporting per ticket' })
+  bulk(
+    @CurrentTenant() tenant: TenantContext,
+    @Body(new ZodValidationPipe(bulkSchema)) body: BulkAction & { ticketIds: string[] }
+  ): Promise<BulkResult> {
+    return this.tickets.bulk(tenant, body.ticketIds, body);
   }
 
   @Get('tags')

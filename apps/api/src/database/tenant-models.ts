@@ -23,6 +23,7 @@ export const TENANT_MODELS = [
   'TicketAttachment',
   'TicketTag',
   'TicketTagLink',
+  'SavedTicketFilter',
   'Conversation',
   'ConversationParticipant',
   'ConversationMessage',

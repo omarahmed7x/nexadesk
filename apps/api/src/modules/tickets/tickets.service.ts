@@ -1,4 +1,12 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  Logger,
+  NotFoundException
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { EntitlementsService } from '../billing/entitlements.service';
@@ -6,6 +14,7 @@ import { CsatService } from '../csat/csat.service';
 import { AuditService } from '../audit/audit.service';
 import { SlaService, type TicketSla } from '../sla/sla.service';
 import { StorageService } from '../storage/storage.service';
+import { csvFilename, toCsv } from '../reports/csv';
 import type { TenantContext } from '../../database/tenant-context';
 import { checkTransition, transitionsFrom, type TicketStatus } from './domain/ticket-state.machine';
 import { ticketScopeAnd } from './ticket-scope';
@@ -30,6 +39,41 @@ export interface TicketRow {
 export interface TicketList {
   items: TicketRow[];
   total: number;
+}
+
+export type TicketPriorityValue = 'low' | 'normal' | 'high' | 'urgent';
+
+/** The filters a ticket list, an export and a saved filter all share. */
+export interface TicketFilterQuery {
+  search?: string;
+  status?: TicketStatus;
+  priority?: TicketPriorityValue;
+  departmentId?: string;
+  assignedToMe?: boolean;
+  tagId?: string;
+}
+
+export interface TicketListQuery extends TicketFilterQuery {
+  limit: number;
+  offset: number;
+}
+
+export interface SavedTicketFilterRow {
+  id: string;
+  name: string;
+  query: TicketFilterQuery;
+  createdAt: Date;
+}
+
+export type BulkAction =
+  | { action: 'assign'; membershipId: string | null }
+  | { action: 'status'; status: TicketStatus; reason?: string | null }
+  | { action: 'priority'; priority: TicketPriorityValue }
+  | { action: 'department'; departmentId: string | null };
+
+export interface BulkResult {
+  updated: string[];
+  failed: Array<{ id: string; code: string; message: string }>;
 }
 
 export interface CreateTicketInput {
@@ -184,16 +228,18 @@ export class TicketsService {
     return this.get(tenant, created.id);
   }
 
-  async list(
-    tenant: TenantContext,
-    query: { search?: string; status?: TicketStatus; assignedToMe?: boolean; tagId?: string; limit: number; offset: number }
-  ): Promise<TicketList> {
-    const where: Prisma.TicketWhereInput = {
+  /**
+   * One place builds the ticket list `where`, so the list, the CSV export and a saved filter can
+   * never drift apart: the data scope rides as its own AND clause so a search OR cannot widen it.
+   */
+  private listWhere(tenant: TenantContext, query: TicketFilterQuery): Prisma.TicketWhereInput {
+    return {
       organizationId: tenant.organizationId,
       deletedAt: null,
-      // The data scope rides as its own AND clause so the search OR cannot widen it.
       ...ticketScopeAnd(tenant),
       ...(query.status ? { status: query.status } : {}),
+      ...(query.priority ? { priority: query.priority } : {}),
+      ...(query.departmentId ? { departmentId: query.departmentId } : {}),
       ...(query.assignedToMe ? { assignedMembershipId: tenant.membershipId } : {}),
       ...(query.tagId ? { tagLinks: { some: { tagId: query.tagId } } } : {}),
       ...(query.search
@@ -205,6 +251,10 @@ export class TicketsService {
           }
         : {})
     };
+  }
+
+  async list(tenant: TenantContext, query: TicketListQuery): Promise<TicketList> {
+    const where = this.listWhere(tenant, query);
 
     const [rows, total] = await Promise.all([
       this.prisma.scoped.ticket.findMany({
@@ -240,6 +290,196 @@ export class TicketsService {
       })),
       total
     };
+  }
+
+  /**
+   * TKT-09: the same rows the list shows, as a CSV download. It runs through `listWhere`, so the
+   * export can never show a ticket the caller is not allowed to see; the cap is a guard against a
+   * download turning into a full table scan.
+   */
+  async exportCsv(tenant: TenantContext, query: TicketFilterQuery): Promise<{ filename: string; body: string }> {
+    const rows = await this.prisma.scoped.ticket.findMany({
+      where: this.listWhere(tenant, query),
+      orderBy: { lastActivityAt: 'desc' },
+      take: 5000,
+      include: { customer: { select: { fullName: true } }, department: { select: { name: true } } }
+    });
+
+    const memberIds = [...new Set(rows.map((row) => row.assignedMembershipId).filter((id): id is string => Boolean(id)))];
+    const members = memberIds.length
+      ? await this.prisma.scoped.membership.findMany({
+          where: { id: { in: memberIds }, organizationId: tenant.organizationId },
+          select: { id: true, user: { select: { fullName: true } } }
+        })
+      : [];
+    const assigneeName = new Map(members.map((member) => [member.id, member.user.fullName]));
+
+    const header = [
+      'Ticket',
+      'Subject',
+      'Status',
+      'Priority',
+      'Customer',
+      'Department',
+      'Assignee',
+      'Created at',
+      'Last activity',
+      'Resolved at'
+    ];
+    const body = toCsv([
+      header,
+      ...rows.map((row) => [
+        row.ticketNumber,
+        row.subject,
+        row.status,
+        row.priority,
+        row.customer.fullName,
+        row.department?.name ?? '',
+        row.assignedMembershipId ? assigneeName.get(row.assignedMembershipId) ?? '' : '',
+        row.createdAt.toISOString(),
+        row.lastActivityAt.toISOString(),
+        row.resolvedAt?.toISOString() ?? ''
+      ])
+    ]);
+    return { filename: csvFilename('tickets', new Date()), body };
+  }
+
+  /**
+   * TKT-08: one action across many tickets.
+   *
+   * Each ticket goes through the same service call a single action uses, so the state machine, the
+   * per-transition permission and the version check apply exactly as they do on the ticket page.
+   * A ticket that fails is reported and the rest still go through: refusing the whole batch because
+   * one ticket is in the wrong state would make the feature useless on a real queue.
+   */
+  async bulk(tenant: TenantContext, ticketIds: string[], input: BulkAction): Promise<BulkResult> {
+    const ids = [...new Set(ticketIds)];
+    const result: BulkResult = { updated: [], failed: [] };
+
+    for (const id of ids) {
+      try {
+        if (input.action === 'assign') {
+          await this.assign(tenant, id, input.membershipId);
+        } else if (input.action === 'status') {
+          const ticket = await this.get(tenant, id);
+          await this.changeStatus(tenant, id, {
+            status: input.status,
+            reason: input.reason ?? null,
+            version: ticket.version
+          });
+        } else if (input.action === 'priority') {
+          const ticket = await this.get(tenant, id);
+          await this.changePriority(tenant, id, { priority: input.priority, version: ticket.version });
+        } else {
+          await this.changeDepartment(tenant, id, input.departmentId);
+        }
+        result.updated.push(id);
+      } catch (caught) {
+        // A refused ticket is data for the caller; anything that is not an HTTP-level refusal is a
+        // real fault and must not be reported as "this ticket could not be changed".
+        if (!(caught instanceof HttpException)) throw caught;
+        const body = caught.getResponse() as { code?: string; message?: string } | string;
+        result.failed.push({
+          id,
+          code: typeof body === 'string' ? 'BULK_ITEM_FAILED' : body.code ?? 'BULK_ITEM_FAILED',
+          message: typeof body === 'string' ? body : body.message ?? 'The ticket was not changed'
+        });
+      }
+    }
+
+    return result;
+  }
+
+  /** TKT-19: moving a ticket between departments, with the same tenant checks as assignment. */
+  async changeDepartment(tenant: TenantContext, ticketId: string, departmentId: string | null): Promise<TicketRow> {
+    if (!tenant.permissions.has('tickets.transfer')) {
+      throw new ForbiddenException({
+        code: 'PERMISSION_DENIED',
+        message: 'Transferring a ticket between departments needs tickets.transfer',
+        details: { missing: ['tickets.transfer'] }
+      });
+    }
+    const ticket = await this.get(tenant, ticketId);
+    if (departmentId) {
+      const department = await this.prisma.scoped.department.findFirst({
+        where: { id: departmentId, organizationId: tenant.organizationId, deletedAt: null },
+        select: { id: true }
+      });
+      if (!department) throw new NotFoundException({ code: 'DEPARTMENT_NOT_FOUND', message: 'Department not found' });
+    }
+
+    await this.prisma.withTenantTransaction(tenant, async (tx) => {
+      await tx.ticket.update({
+        where: { id: ticketId },
+        data: { departmentId, lastActivityAt: new Date() }
+      });
+      await tx.ticketActivity.create({
+        data: {
+          organizationId: tenant.organizationId,
+          ticketId,
+          actorMembershipId: tenant.membershipId || null,
+          action: 'department_changed',
+          field: 'department_id',
+          fromValue: ticket.departmentId,
+          toValue: departmentId
+        }
+      });
+    });
+    await this.audit.record(tenant, {
+      action: 'ticket.department_changed',
+      entityType: 'ticket',
+      entityId: ticketId,
+      before: { departmentId: ticket.departmentId },
+      after: { departmentId }
+    });
+    return this.get(tenant, ticketId);
+  }
+
+  /** TKT-06: the caller's own saved views. Another member's filters are never returned. */
+  async listFilters(tenant: TenantContext): Promise<SavedTicketFilterRow[]> {
+    const rows = await this.prisma.scoped.savedTicketFilter.findMany({
+      where: { organizationId: tenant.organizationId, membershipId: tenant.membershipId },
+      orderBy: { createdAt: 'asc' }
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      query: row.query as TicketFilterQuery,
+      createdAt: row.createdAt
+    }));
+  }
+
+  async createFilter(tenant: TenantContext, input: { name: string; query: TicketFilterQuery }): Promise<SavedTicketFilterRow> {
+    const existing = await this.prisma.scoped.savedTicketFilter.findFirst({
+      where: { organizationId: tenant.organizationId, membershipId: tenant.membershipId, name: input.name },
+      select: { id: true }
+    });
+    if (existing) {
+      throw new ConflictException({ code: 'FILTER_EXISTS', message: 'You already saved a filter with that name' });
+    }
+    const created = await this.prisma.scoped.savedTicketFilter.create({
+      data: {
+        organizationId: tenant.organizationId,
+        membershipId: tenant.membershipId,
+        name: input.name,
+        query: input.query as Prisma.InputJsonValue
+      }
+    });
+    return {
+      id: created.id,
+      name: created.name,
+      query: created.query as TicketFilterQuery,
+      createdAt: created.createdAt
+    };
+  }
+
+  async deleteFilter(tenant: TenantContext, id: string): Promise<void> {
+    const deleted = await this.prisma.scoped.savedTicketFilter.deleteMany({
+      where: { id, organizationId: tenant.organizationId, membershipId: tenant.membershipId }
+    });
+    if (deleted.count === 0) {
+      throw new NotFoundException({ code: 'FILTER_NOT_FOUND', message: 'Filter not found' });
+    }
   }
 
   async get(
