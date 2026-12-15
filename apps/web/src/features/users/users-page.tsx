@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mail, UserPlus, Users as UsersIcon } from 'lucide-react';
+import { History, Mail, UserPlus, Users as UsersIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -11,6 +11,18 @@ import { formatDate } from '@/lib/format';
 import { Isolate } from '@/components/ui/isolate';
 import { useUiStore } from '@/stores/ui.store';
 import { useSession } from '@/features/auth/session';
+
+export interface MemberActivityRow {
+  id: string;
+  at: string;
+  source: 'audit' | 'ticket';
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  detail: string | null;
+  ticketNumber: string | null;
+  ticketSubject: string | null;
+}
 
 export interface MemberRow {
   membershipId: string;
@@ -60,6 +72,12 @@ export function UsersPage(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
 
   const members = useQuery({ queryKey: ['users'], queryFn: () => apiGet<MemberRow[]>('/users') });
+  const [activityFor, setActivityFor] = useState<string | null>(null);
+  const activity = useQuery({
+    queryKey: ['member-activity', activityFor],
+    queryFn: () => apiGet<MemberActivityRow[]>(`/users/${activityFor}/activity`),
+    enabled: Boolean(activityFor)
+  });
   const roles = useQuery({ queryKey: ['roles'], queryFn: () => apiGet<RoleRow[]>('/roles') });
   const invitations = useQuery({
     queryKey: ['invitations'],
@@ -175,8 +193,10 @@ export function UsersPage(): React.ReactElement {
               <tbody className="divide-y divide-subtle">
                 {members.data.map((member) => {
                   const isSelf = member.userId === user?.id;
+                  const open = activityFor === member.membershipId;
                   return (
-                    <tr key={member.membershipId}>
+                    <Fragment key={member.membershipId}>
+                    <tr>
                       <td className="px-4 py-2.5">
                         <p className="font-medium text-ink">
                           {member.fullName}
@@ -225,8 +245,58 @@ export function UsersPage(): React.ReactElement {
                             {member.status === 'active' ? t('members.suspend') : t('members.activate')}
                           </Button>
                         )}
+                        {can('users.activity.view') && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="gap-1.5"
+                            aria-expanded={open}
+                            onClick={() => setActivityFor(open ? null : member.membershipId)}
+                          >
+                            <History className="size-4" aria-hidden="true" />
+                            {open ? t('activity.hide') : t('activity.show')}
+                          </Button>
+                        )}
                       </td>
                     </tr>
+                    {open && (
+                      <tr>
+                        <td colSpan={5} className="bg-surface-2 px-4 py-3">
+                          {activity.isLoading ? (
+                            <p className="text-sm text-ink-muted">{t('loading')}</p>
+                          ) : (activity.data ?? []).length === 0 ? (
+                            <p className="text-sm text-ink-muted">{t('activity.empty')}</p>
+                          ) : (
+                            <ul className="space-y-1.5">
+                              {(activity.data ?? []).map((event) => (
+                                <li key={event.id} className="flex flex-wrap items-baseline gap-2 text-sm">
+                                  <span className="text-xs text-ink-muted">
+                                    <Isolate dir="auto">{formatDate(event.at, locale)}</Isolate>
+                                  </span>
+                                  <Badge tone={event.source === 'audit' ? 'neutral' : 'primary'}>
+                                    {t(`activity.source.${event.source}`)}
+                                  </Badge>
+                                  <span className="text-ink-2">
+                                    <Isolate dir="ltr">{event.action}</Isolate>
+                                  </span>
+                                  {event.ticketNumber && (
+                                    <span className="text-xs text-ink-muted" dir="ltr">
+                                      <Isolate>{event.ticketNumber}</Isolate>
+                                    </span>
+                                  )}
+                                  {event.detail && (
+                                    <span className="text-xs text-ink-muted">
+                                      <Isolate dir="ltr">{event.detail}</Isolate>
+                                    </span>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>

@@ -44,5 +44,14 @@
     "ownStatus": "You cannot change your own status.",
     "lastOwner": "The organization needs at least one owner.",
     "unexpected": "Something went wrong. Try again."
+  },
+  "activity": {
+    "show": "Activity",
+    "hide": "Hide activity",
+    "empty": "No recorded activity for this member yet.",
+    "source": {
+      "audit": "Audit",
+      "ticket": "Ticket"
+    }
   }
 }
