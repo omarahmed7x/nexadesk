@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentTenant } from '../../common/decorators/current-user.decorator';
@@ -16,9 +17,11 @@ const customerSchema = z.object({
   status: z.enum(['active', 'inactive', 'blocked']).optional()
 });
 const updateSchema = customerSchema.partial();
-const listQuerySchema = z.object({
+const filterQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
-  status: z.enum(['active', 'inactive', 'blocked']).optional(),
+  status: z.enum(['active', 'inactive', 'blocked']).optional()
+});
+const listQuerySchema = filterQuerySchema.extend({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).default(0)
 });
@@ -38,6 +41,22 @@ export class CustomersController {
     @Query(new ZodValidationPipe(listQuerySchema)) query: { search?: string; status?: string; limit: number; offset: number }
   ): Promise<CustomerList> {
     return this.customers.list(tenant, query);
+  }
+
+  @Get('export.csv')
+  @RequirePermissions('customers.export')
+  @ApiOperation({ summary: 'The current customer list as a CSV download' })
+  async exportCsv(
+    @CurrentTenant() tenant: TenantContext,
+    @Query(new ZodValidationPipe(filterQuerySchema)) query: { search?: string; status?: string },
+    @Res({ passthrough: true }) response: Response
+  ): Promise<string> {
+    const file = await this.customers.exportCsv(tenant, query);
+    response.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${file.filename}"`
+    });
+    return file.body;
   }
 
   @Get(':id')

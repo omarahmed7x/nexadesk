@@ -179,6 +179,12 @@ describe('ticket bulk actions, CSV export and saved filters (e2e)', () => {
       expect(search.text).not.toContain(`Filtered in ${stamp}`);
     });
 
+    it('neutralises a subject that a spreadsheet would treat as a formula', async () => {
+      await makeTicket(`=HYPERLINK("http://example.test","click") ${stamp}`);
+      const response = await request(server()).get('/api/v1/tickets/export.csv').set(auth(owner)).expect(200);
+      expect(response.text).toContain(`"'=HYPERLINK(""http://example.test"",""click"") ${stamp}"`);
+    });
+
     it('refuses the export to a role without tickets.export', async () => {
       const response = await request(server()).get('/api/v1/tickets/export.csv').set(auth(agent)).expect(403);
       expect(response.body.error.code).toBe('PERMISSION_DENIED');

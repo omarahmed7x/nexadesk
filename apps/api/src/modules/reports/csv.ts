@@ -7,14 +7,27 @@
  * - CRLF line endings, which is what RFC 4180 asks for and what every spreadsheet accepts.
  *
  * A field is quoted only when it has to be, and a quote inside it is doubled, so a customer name
- * with a comma cannot shift a column.
+ * with a comma cannot shift a column. A field that starts like a formula is prefixed so the
+ * spreadsheet shows it as text instead of evaluating it (see `FORMULA_LEAD`).
  */
 const BOM = '\uFEFF';
 
+/**
+ * A cell that a spreadsheet would treat as a formula instead of text. Ticket subjects, customer
+ * names and knowledge titles are user-controlled, so a value like `=HYPERLINK("http://x")` or
+ * `@SUM(1+1)` would run when the file is opened in Excel or Sheets. Prefixing the cell with an
+ * apostrophe is the convention every spreadsheet reads as "this is text", and it costs nothing
+ * for the values that are not affected. Numbers are never touched, so a negative amount stays a
+ * number.
+ */
+const FORMULA_LEAD = /^[=+\-@\t\r]/;
+
 function field(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
+  if (typeof value === 'number') return String(value);
   const text = String(value);
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  const guarded = FORMULA_LEAD.test(text) ? `'${text}` : text;
+  return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 
 export function toCsv(rows: Array<Array<string | number | null | undefined>>): string {

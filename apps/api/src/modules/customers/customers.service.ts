@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { csvFilename, toCsv } from '../reports/csv';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { EntitlementsService } from '../billing/entitlements.service';
@@ -45,11 +46,9 @@ export class CustomersService {
     private readonly audit: AuditService
   ) {}
 
-  async list(
-    tenant: TenantContext,
-    query: { search?: string; status?: string; limit: number; offset: number }
-  ): Promise<CustomerList> {
-    const where: Prisma.CustomerWhereInput = {
+  /** One `where` for the list and the CSV export, so the export cannot show more than the list. */
+  private listWhere(tenant: TenantContext, query: { search?: string; status?: string }): Prisma.CustomerWhereInput {
+    return {
       organizationId: tenant.organizationId,
       deletedAt: null,
       ...(query.status ? { status: query.status as Prisma.CustomerWhereInput['status'] } : {}),
@@ -64,6 +63,42 @@ export class CustomersService {
           }
         : {})
     };
+  }
+
+  /**
+   * CRM-07: the customer list as a CSV download, through the same `where` the list uses.
+   * A customer is organization data, so there is no per-member scope to apply here; the tenant
+   * policy and the deleted filter are what keep another company's rows out.
+   */
+  async exportCsv(tenant: TenantContext, query: { search?: string; status?: string }): Promise<{ filename: string; body: string }> {
+    const rows = await this.prisma.scoped.customer.findMany({
+      where: this.listWhere(tenant, query),
+      orderBy: { createdAt: 'desc' },
+      take: 5000
+    });
+    const header = ['Name', 'Email', 'Phone', 'Company', 'Type', 'Status', 'Created at'];
+    return {
+      filename: csvFilename('customers', new Date()),
+      body: toCsv([
+        header,
+        ...rows.map((row) => [
+          row.fullName,
+          row.email,
+          row.phone ?? '',
+          row.companyName ?? '',
+          row.type,
+          row.status,
+          row.createdAt.toISOString()
+        ])
+      ])
+    };
+  }
+
+  async list(
+    tenant: TenantContext,
+    query: { search?: string; status?: string; limit: number; offset: number }
+  ): Promise<CustomerList> {
+    const where = this.listWhere(tenant, query);
 
     const [rows, total] = await Promise.all([
       this.prisma.scoped.customer.findMany({
