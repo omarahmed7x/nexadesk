@@ -17,7 +17,7 @@ import { StorageService } from '../storage/storage.service';
 import { csvFilename, toCsv } from '../reports/csv';
 import type { TenantContext } from '../../database/tenant-context';
 import { checkTransition, transitionsFrom, type TicketStatus } from './domain/ticket-state.machine';
-import { ticketScopeAnd } from './ticket-scope';
+import { departmentFilter, ticketScopeAnd } from './ticket-scope';
 
 export interface TicketRow {
   id: string;
@@ -239,7 +239,7 @@ export class TicketsService {
       ...ticketScopeAnd(tenant),
       ...(query.status ? { status: query.status } : {}),
       ...(query.priority ? { priority: query.priority } : {}),
-      ...(query.departmentId ? { departmentId: query.departmentId } : {}),
+      ...departmentFilter(tenant, query.departmentId),
       ...(query.assignedToMe ? { assignedMembershipId: tenant.membershipId } : {}),
       ...(query.tagId ? { tagLinks: { some: { tagId: query.tagId } } } : {}),
       ...(query.search

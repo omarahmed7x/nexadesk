@@ -184,6 +184,16 @@ describe('ticket data scope (e2e)', () => {
     // Searching for a subject that exists in another department finds nothing.
     const search = await request(server()).get(`/api/v1/tickets?search=X-unassigned&limit=100`).set(auth(agentSupport)).expect(200);
     expect((search.body.items as unknown[]).length).toBe(0);
+
+    // The CSV export reads the same `where`, so the same filter is equally inert there. An agent
+    // holds no `tickets.export`, so this half runs as the manager, who manages Support only.
+    const csv = await request(server())
+      .get(`/api/v1/tickets/export.csv?departmentId=${salesDeptId}`)
+      .set(auth(manager))
+      .expect(200);
+    expect(String(csv.text)).toContain(`S-assigned-${stamp}`);
+    expect(String(csv.text)).toContain(`S-unassigned-${stamp}`);
+    expect(String(csv.text)).not.toContain(`X-assigned-${stamp}`);
   });
 
   it('applies the same scope to the reports, the counters and the export', async () => {

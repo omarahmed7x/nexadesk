@@ -40,3 +40,20 @@ export function ticketScopeAnd(tenant: TenantContext): Prisma.TicketWhereInput {
   const scope = ticketScope(tenant);
   return scope ? { AND: [scope] } : {};
 }
+
+/**
+ * A `departmentId` filter narrows what the caller can already see; it never decides it. A filter
+ * naming a department outside the caller's scope is ignored rather than emptying the list, so
+ * asking for another department neither widens nor breaks the scope (see
+ * `ticket-scope.e2e-spec.ts`, "cannot be widened by asking for another department").
+ */
+export function departmentFilter(tenant: TenantContext, departmentId: string | undefined): Prisma.TicketWhereInput {
+  if (!departmentId) return {};
+  if (ticketScope(tenant) === null) return { departmentId };
+
+  const managed = tenant.managedDepartmentIds ?? [];
+  if (managed.length > 0) return managed.includes(departmentId) ? { departmentId } : {};
+
+  const departments = tenant.departmentIds ?? [];
+  return departments.includes(departmentId) ? { departmentId } : {};
+}
