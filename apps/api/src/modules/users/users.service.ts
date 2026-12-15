@@ -3,6 +3,18 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type { TenantContext } from '../../database/tenant-context';
 
+export interface MemberActivityRow {
+  id: string;
+  at: Date;
+  source: 'audit' | 'ticket';
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  detail: string | null;
+  ticketNumber: string | null;
+  ticketSubject: string | null;
+}
+
 export interface UserRow {
   membershipId: string;
   userId: string;
@@ -44,6 +56,71 @@ export class UsersService {
       joinedAt: membership.joinedAt,
       lastLoginAt: membership.user.lastLoginAt
     }));
+  }
+
+  /**
+   * USR-10: what one member did in this organization.
+   *
+   * Two trails answer it: the organization audit log (who changed what, with the request context)
+   * and the ticket activity feed (assignments, status moves, notes). They are merged by time so the
+   * screen can show one line per event instead of two lists the reader has to interleave.
+   */
+  async activity(tenant: TenantContext, membershipId: string, limit: number): Promise<MemberActivityRow[]> {
+    const membership = await this.prisma.scoped.membership.findFirst({
+      where: { id: membershipId, organizationId: tenant.organizationId, deletedAt: null },
+      select: { id: true, userId: true }
+    });
+    if (!membership) throw new NotFoundException({ code: 'MEMBERSHIP_NOT_FOUND', message: 'Member not found' });
+
+    const [auditRows, ticketRows] = await Promise.all([
+      this.prisma.scoped.auditLog.findMany({
+        where: { organizationId: tenant.organizationId, actorUserId: membership.userId },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        select: { id: true, action: true, entityType: true, entityId: true, createdAt: true }
+      }),
+      this.prisma.scoped.ticketActivity.findMany({
+        where: { organizationId: tenant.organizationId, actorMembershipId: membershipId },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        select: {
+          id: true,
+          action: true,
+          field: true,
+          fromValue: true,
+          toValue: true,
+          createdAt: true,
+          ticket: { select: { id: true, ticketNumber: true, subject: true } }
+        }
+      })
+    ]);
+
+    const merged: MemberActivityRow[] = [
+      ...auditRows.map((row) => ({
+        id: `audit-${row.id}`,
+        at: row.createdAt,
+        source: 'audit' as const,
+        action: row.action,
+        entityType: row.entityType,
+        entityId: row.entityId,
+        detail: null as string | null,
+        ticketNumber: null as string | null,
+        ticketSubject: null as string | null
+      })),
+      ...ticketRows.map((row) => ({
+        id: `ticket-${row.id}`,
+        at: row.createdAt,
+        source: 'ticket' as const,
+        action: row.action,
+        entityType: 'ticket',
+        entityId: row.ticket.id,
+        detail: [row.field, row.fromValue, row.toValue].filter(Boolean).join(' -> ') || null,
+        ticketNumber: row.ticket.ticketNumber,
+        ticketSubject: row.ticket.subject
+      }))
+    ];
+
+    return merged.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
   }
 
   async changeRole(tenant: TenantContext, membershipId: string, roleId: string): Promise<void> {
