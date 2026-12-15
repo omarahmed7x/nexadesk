@@ -15,6 +15,7 @@ import { InvitationsModule } from './modules/invitations/invitations.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
+import { FilesModule } from './modules/files/files.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { RealtimeModule } from './gateways/realtime.module';
@@ -84,6 +85,7 @@ import { redactUrl } from './common/logging/redact-url';
     CustomersModule,
     DepartmentsModule,
     TicketsModule,
+    FilesModule,
     ConversationsModule,
     RealtimePublisherModule,
     NotificationsModule,
