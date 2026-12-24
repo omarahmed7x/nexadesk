@@ -35,7 +35,8 @@
     "close": "Close",
     "retry": "Retry",
     "viewAll": "View all",
-    "backToDashboard": "Back to dashboard"
+    "backToDashboard": "Back to dashboard",
+    "skipToContent": "Skip to content"
   },
   "theme": {
     "label": "Theme",

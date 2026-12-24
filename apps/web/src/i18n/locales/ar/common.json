@@ -35,7 +35,8 @@
     "close": "إغلاق",
     "retry": "إعادة المحاولة",
     "viewAll": "عرض الكل",
-    "backToDashboard": "الرجوع للوحة التحكم"
+    "backToDashboard": "الرجوع للوحة التحكم",
+    "skipToContent": "تخطَّ إلى المحتوى"
   },
   "theme": {
     "label": "المظهر",
