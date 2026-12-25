@@ -8,13 +8,14 @@ export function Dropdown({
   align = 'end',
   className
 }: {
-  trigger: (props: { open: boolean; toggle: () => void; id: string }) => React.ReactNode;
+  trigger: (props: { open: boolean; toggle: () => void; id: string; panelId: string }) => React.ReactNode;
   children: (props: { close: () => void }) => React.ReactNode;
   align?: 'start' | 'end';
   className?: string;
 }): React.ReactElement {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerId = useId();
   const panelId = useId();
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export function Dropdown({
 
   return (
     <div ref={containerRef} className="relative">
-      {trigger({ open, toggle: () => setOpen((value) => !value), id: panelId })}
+      {trigger({ open, toggle: () => setOpen((value) => !value), id: triggerId, panelId })}
       {open && (
         <div
           id={panelId}

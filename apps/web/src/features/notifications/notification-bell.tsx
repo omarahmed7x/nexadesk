@@ -75,7 +75,7 @@ export function NotificationBell(): React.ReactElement {
   return (
     <Dropdown
       className="w-80 max-sm:fixed max-sm:inset-x-2 max-sm:top-[calc(var(--topbar-height)+6px)] max-sm:w-auto max-sm:min-w-0"
-      trigger={({ toggle, id }) => (
+      trigger={({ toggle, id, open, panelId }) => (
         <Button
           variant="ghost"
           size="icon"
@@ -83,6 +83,8 @@ export function NotificationBell(): React.ReactElement {
           id={id}
           aria-label={t('title')}
           aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={panelId}
           className="relative"
         >
           <Bell className="size-[18px]" />

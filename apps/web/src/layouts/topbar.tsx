@@ -74,8 +74,8 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }): React.ReactE
 
       <div className="ms-auto flex items-center gap-1">
         <Dropdown
-          trigger={({ toggle, id }) => (
-            <Button variant="ghost" size="sm" onClick={toggle} aria-haspopup="menu" aria-expanded={false} id={id} className="gap-1.5">
+          trigger={({ toggle, id, open, panelId }) => (
+            <Button variant="ghost" size="sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-controls={panelId} id={id} className="gap-1.5">
               <Building2 className="size-4" />
               <span className="hidden max-w-[180px] truncate sm:inline text-sm">{user?.organization.name ?? t('org.placeholder')}</span>
               <span className="sm:hidden">—</span>
@@ -93,8 +93,8 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }): React.ReactE
         <NotificationBell />
 
         <Dropdown
-          trigger={({ toggle, id }) => (
-            <Button variant="ghost" size="icon" onClick={toggle} id={id} aria-label={t('theme.label')} aria-haspopup="menu">
+          trigger={({ toggle, id, open, panelId }) => (
+            <Button variant="ghost" size="icon" onClick={toggle} id={id} aria-label={t('theme.label')} aria-haspopup="menu" aria-expanded={open} aria-controls={panelId}>
               {theme === 'dark' ? <Moon className="size-[18px]" /> : theme === 'light' ? <Sun className="size-[18px]" /> : <Monitor className="size-[18px]" />}
             </Button>
           )}
@@ -132,12 +132,14 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }): React.ReactE
 
         <Dropdown
           align="end"
-          trigger={({ toggle, id }) => (
+          trigger={({ toggle, id, open, panelId }) => (
             <button
               type="button"
               id={id}
               onClick={toggle}
               aria-haspopup="menu"
+              aria-expanded={open}
+              aria-controls={panelId}
               className={cn('ms-1 flex items-center gap-2 rounded-md p-1 hover:bg-surface-2')}
               aria-label={t('actions.profile')}
             >
