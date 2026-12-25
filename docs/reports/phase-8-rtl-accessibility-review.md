@@ -49,11 +49,41 @@ Gaps to close in this phase:
 2. **Disclosure state is under-declared.** Four elements claim a popup but only two expose
    `aria-expanded`, so a screen reader cannot tell an open menu from a closed one. Menus, the
    notification centre and the organization switcher need their state on the trigger.
-3. **Dialog semantics unverified.** No `role="dialog"`, `aria-modal` or focus trap was confirmed in
-   the shared dialog component; this needs a keyboard pass (Escape closes, focus returns to the
-   trigger, focus stays inside while open).
-4. **Contrast unmeasured.** The design tokens (`--color-*` in `globals.css`) need a measured pass
-   against WCAG 2.2 AA in both themes; the muted text token is the likely first failure.
+3. **There is no dialog at all.** No component in `apps/web/src` declares `role="dialog"` or
+   `aria-modal`, and nothing renders through a portal. The one destructive confirmation in the app
+   (`features/tickets/ticket-detail-page.tsx:311`, archiving a ticket) calls `window.confirm`. That is
+   accessible by default and blocking by design, but the specification asks for Dialog, Drawer and
+   ConfirmationDialog as shared components, and none exists. This is a component-library gap rather
+   than a regression: nothing to fix in a dialog, because there is no dialog.
+
+4. **Contrast, measured.** Ratios computed from the token values in `styles/tokens.css` against the
+   surfaces they sit on. Normal text needs 4.5:1 for AA; non-text UI (icons, borders, dots) needs 3:1.
+
+   | Theme | Pair | Ratio | Verdict |
+   |---|---|---|---|
+   | light | `--text-on-primary` on `--color-primary-500` | 4.47 | just under AA for normal text |
+   | light | `--color-success` on `--bg-surface` | 3.30 | fails as text, passes as non-text UI |
+   | light | `--color-warning` on `--bg-surface` | 3.19 | fails as text, passes as non-text UI |
+   | light | `--color-danger` on `--color-danger-soft` | 3.95 | fails as badge text |
+   | light | `--color-success` on `--color-success-soft` | 3.00 | fails as badge text |
+   | light | `--color-warning` on `--color-warning-soft` | 2.86 | fails as badge text, and as non-text UI |
+   | dark | `--text-muted` on `--bg-surface` | 3.73 | fails as text |
+   | dark | `--text-muted` on `--bg-canvas` | 3.96 | fails as text |
+   | dark | `--text-muted` on `--bg-surface-2` | 3.34 | fails as text |
+   | dark | `--text-on-primary` on `--color-primary-500` | 4.47 | just under AA for normal text |
+
+   Every other pair measured passes: primary and secondary text on all three surfaces in both
+   themes, white on `--color-primary-600` (6.29), and the danger and success tokens as text on a
+   surface.
+
+   What this means: the muted token in dark mode is the one real problem, because muted text is used
+   for secondary labels everywhere and 3.73 is not a marginal miss. The soft-background badges are
+   the second: those pairs are only safe if the badge text is not the token colour itself. The two
+   4.47s are a rounding miss on the primary button and are fixed by using `--color-primary-600` as
+   the button background, which is already the darker of the two.
+
+   None of these tokens was changed in this pass. Colour is the design system's, a change needs a
+   visual check in all four display states, and that check is what this phase still owes.
 
 ## What this means for the phase
 
