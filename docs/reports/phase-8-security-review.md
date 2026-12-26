@@ -32,9 +32,12 @@ closed.
   forgot-password.
 
   **This is the one finding of the review that I would call a defect rather than a gap:** the
-  mechanism already exists, is tested, and is used one module over. Applying the same two buckets to
-  the four organization auth endpoints is a small, contained change, and it is the first item I would
-  put in this phase.
+  mechanism already exists, is tested, and is used one module over.
+
+  **Fixed in this phase (5d524e3, unverified until CI runs).** All four endpoints now count, with two
+  buckets on forgot-password. The limits are env-driven through `RATE_LIMIT_AUTH_*` with the defaults
+  in `.env.example`; the e2e suite raises them for itself in `test/setup-env.ts`, because it registers
+  hundreds of organizations from one address.
 
 ## Response headers
 
@@ -65,7 +68,7 @@ department scope is attacked in `ticket-scope.e2e-spec.ts` and `reports-own-scop
 
 ## Owed by this phase
 
-1. Per-IP rate limiting on the four organization auth endpoints (above).
+1. ~~Per-IP rate limiting on the four organization auth endpoints~~ (done above).
 2. A Content-Security-Policy for the served web app.
 3. A dependency audit (`pnpm audit` or Dependabot) — cannot run where this review was written.
 4. A review of session and token handling: cookie flags per environment, refresh rotation, revocation.

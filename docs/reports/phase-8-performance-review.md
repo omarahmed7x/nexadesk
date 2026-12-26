@@ -28,8 +28,10 @@ responded tickets, the number on the dashboard is the average of the newest 500,
 labelled as the average. For a busy tenant the figure drifts toward recent behaviour without saying
 so, and the cost of the query does not fall as the table grows only because the sample is capped.
 
-The honest fixes are a database aggregate (`AVG` over the same filtered join, which is what the
-column is for) or a label that says "last 500". The first is better and is a small query change.
+**Fixed in this phase (5850bab, unverified until CI runs).** The mean of a difference is the
+difference of the means over the same rows, and an SLA row belongs to exactly one ticket, so the
+figure is now two aggregates: the average `first_response_at` over the tracked rows, and the average
+`created_at` over exactly the tickets that have a first response. Exact, and no sample.
 
 ### 2. The customer CSV export stops at 5,000 rows without saying so
 
