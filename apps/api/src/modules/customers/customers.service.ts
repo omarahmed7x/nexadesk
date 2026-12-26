@@ -71,11 +71,24 @@ export class CustomersService {
    * policy and the deleted filter are what keep another company's rows out.
    */
   async exportCsv(tenant: TenantContext, query: { search?: string; status?: string }): Promise<{ filename: string; body: string }> {
-    const rows = await this.prisma.scoped.customer.findMany({
-      where: this.listWhere(tenant, query),
-      orderBy: { createdAt: 'desc' },
-      take: 5000
-    });
+    // The file is the whole list, not the first screen of it. This used to stop at 5,000 rows and
+    // say nothing, which meant a company with more customers received a truncated export and no way
+    // to know. The rows are read in batches on a cursor so the memory a request needs stays bounded
+    // while the file stays complete.
+    const rows: { id: string; fullName: string; email: string | null; phone: string | null; companyName: string | null; type: string; status: string; createdAt: Date }[] = [];
+    const BATCH = 1_000;
+    let cursor: string | undefined;
+    for (;;) {
+      const batch = await this.prisma.scoped.customer.findMany({
+        where: this.listWhere(tenant, query),
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: BATCH,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {})
+      });
+      rows.push(...batch);
+      if (batch.length < BATCH) break;
+      cursor = batch[batch.length - 1].id;
+    }
     const header = ['Name', 'Email', 'Phone', 'Company', 'Type', 'Status', 'Created at'];
     return {
       filename: csvFilename('customers', new Date()),
