@@ -7,6 +7,7 @@ import { CurrentTenant } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedRequest } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { TenantContext } from '../../database/tenant-context';
+import { RateLimitService } from '../../common/rate-limit.service';
 import { AuthService, type AuthResult, type RegisterResult } from './auth.service';
 import {
   forgotPasswordSchema,
@@ -41,15 +42,24 @@ function meta(request: AuthenticatedRequest) {
 @RequireAuth()
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly rateLimit: RateLimitService
+  ) {}
 
   @Public()
   @Post('register')
   @HttpCode(201)
   @ApiOperation({ summary: 'Create an organization and its owner' })
   async register(
-    @Body(new ZodValidationPipe(registerSchema)) dto: RegisterDto
+    @Body(new ZodValidationPipe(registerSchema)) dto: RegisterDto,
+    @Req() request: AuthenticatedRequest
   ): Promise<RegisterResult> {
+    // Signing up sends mail and creates rows, so one machine cannot do it in a loop.
+    this.rateLimit.enforce(
+      await this.rateLimit.consume('AUTH_REGISTER_IP', request.ip ?? 'unknown', { limit: 30, windowSeconds: 3600 }),
+      'AUTH_RATE_LIMITED'
+    );
     // Registering creates the organization and sends the confirmation link. It does not
     // sign anybody in: the owner signs in after confirming the address.
     return this.auth.register(dto);
@@ -64,6 +74,11 @@ export class AuthController {
     @Req() request: AuthenticatedRequest,
     @Res({ passthrough: true }) response: Response
   ): Promise<AuthResult> {
+    // Account lockout stops guessing one password. This stops one machine trying many accounts.
+    this.rateLimit.enforce(
+      await this.rateLimit.consume('AUTH_LOGIN_IP', request.ip ?? 'unknown', { limit: 120, windowSeconds: 300 }),
+      'AUTH_RATE_LIMITED'
+    );
     const result = await this.auth.login(dto, meta(request));
     this.setCookies(response, result);
     return result;
@@ -121,7 +136,19 @@ export class AuthController {
   @Post('forgot-password')
   @HttpCode(202)
   @ApiOperation({ summary: 'Request a reset link. The response is always the same.' })
-  async forgotPassword(@Body(new ZodValidationPipe(forgotPasswordSchema)) body: { email: string }): Promise<{ status: string }> {
+  async forgotPassword(
+    @Body(new ZodValidationPipe(forgotPasswordSchema)) body: { email: string },
+    @Req() request: AuthenticatedRequest
+  ): Promise<{ status: string }> {
+    // Two buckets: one mailbox cannot be flooded, and one machine cannot walk a list of them.
+    this.rateLimit.enforce(
+      await this.rateLimit.consume('AUTH_FORGOT_IP', request.ip ?? 'unknown', { limit: 30, windowSeconds: 3600 }),
+      'AUTH_RATE_LIMITED'
+    );
+    this.rateLimit.enforce(
+      await this.rateLimit.consume('AUTH_FORGOT_EMAIL', RateLimitService.hashKey(body.email), { limit: 5, windowSeconds: 3600 }),
+      'AUTH_RATE_LIMITED'
+    );
     await this.auth.forgotPassword(body.email);
     return { status: 'accepted' };
   }
@@ -150,8 +177,13 @@ export class AuthController {
   @HttpCode(202)
   @ApiOperation({ summary: 'Send the verification link again. The response is always the same.' })
   async resendVerification(
-    @Body(new ZodValidationPipe(resendVerificationSchema)) body: { email: string }
+    @Body(new ZodValidationPipe(resendVerificationSchema)) body: { email: string },
+    @Req() request: AuthenticatedRequest
   ): Promise<{ status: string }> {
+    this.rateLimit.enforce(
+      await this.rateLimit.consume('AUTH_RESEND_IP', request.ip ?? 'unknown', { limit: 15, windowSeconds: 3600 }),
+      'AUTH_RATE_LIMITED'
+    );
     await this.auth.resendVerification(body.email);
     return { status: 'accepted' };
   }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { RateLimitService } from '../../common/rate-limit.service';
 import { MailModule } from '../mail/mail.module';
 import { AuthController } from './auth.controller';
 import { AccessContextService } from './access-context.service';
@@ -14,6 +15,7 @@ import { TokenService } from './token.service';
   imports: [JwtModule.register({}), MailModule],
   controllers: [AuthController],
   providers: [
+    RateLimitService,
     AuthService,
     PasswordService,
     TokenService,
