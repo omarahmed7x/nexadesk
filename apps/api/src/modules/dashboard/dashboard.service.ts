@@ -34,7 +34,7 @@ export class DashboardService {
     startOfDay.setHours(0, 0, 0, 0);
     const where = { organizationId: tenant.organizationId, deletedAt: null, ...ticketScopeAnd(tenant) };
 
-    const [openTickets, resolvedToday, breachingNow, statusRows, responded, activity] = await Promise.all([
+    const [openTickets, resolvedToday, breachingNow, statusRows, firstResponseAverage, respondedTicketAverage, activity] = await Promise.all([
       this.prisma.scoped.ticket.count({ where: { ...where, status: { in: [...OPEN_STATUSES] } } }),
       this.prisma.scoped.ticket.count({ where: { ...where, resolvedAt: { gte: startOfDay } } }),
       this.prisma.scoped.slaTracking.count({
@@ -46,15 +46,21 @@ export class DashboardService {
         }
       }),
       this.prisma.scoped.ticket.groupBy({ by: ['status'], where, _count: { _all: true } }),
-      this.prisma.scoped.slaTracking.findMany({
+      // The mean first response is an average of a difference, so it is read as the difference of
+      // two averages over the same rows: every SLA row belongs to exactly one ticket (ticket_id is
+      // unique), so the two aggregates cover the same set and the arithmetic is exact. This used to
+      // average the newest 500 rows and present that as the average.
+      this.prisma.scoped.slaTracking.aggregate({
         where: {
           organizationId: tenant.organizationId,
           firstResponseAt: { not: null },
           ticket: { deletedAt: null, ...ticketScopeAnd(tenant) }
         },
-        select: { ticket: { select: { createdAt: true } }, firstResponseAt: true },
-        orderBy: { firstResponseAt: 'desc' },
-        take: 500
+        _avg: { firstResponseAt: true }
+      }),
+      this.prisma.scoped.ticket.aggregate({
+        where: { ...where, slaTracking: { is: { firstResponseAt: { not: null } } } },
+        _avg: { createdAt: true }
       }),
       this.prisma.scoped.ticketActivity.findMany({
         where: { organizationId: tenant.organizationId, ticket: { deletedAt: null } },
@@ -64,9 +70,12 @@ export class DashboardService {
       })
     ]);
 
-    const minutes = responded
-      .map((row) => (row.firstResponseAt ? (row.firstResponseAt.getTime() - row.ticket.createdAt.getTime()) / 60000 : null))
-      .filter((value): value is number => value !== null && value >= 0);
+    const answeredAt = firstResponseAverage._avg.firstResponseAt;
+    const raisedAt = respondedTicketAverage._avg.createdAt;
+    const averageFirstResponseMinutes =
+      answeredAt && raisedAt
+        ? Math.max(0, Math.round((answeredAt.getTime() - raisedAt.getTime()) / 60000))
+        : null;
 
     const to = new Date();
     const csat = await this.csat.summary(tenant, { from: new Date(to.getTime() - 30 * 24 * 60 * 60 * 1000), to });
@@ -75,7 +84,7 @@ export class DashboardService {
       openTickets,
       resolvedToday,
       breachingNow,
-      averageFirstResponseMinutes: minutes.length ? Math.round(minutes.reduce((total, value) => total + value, 0) / minutes.length) : null,
+      averageFirstResponseMinutes,
       byStatus: statusRows
         .map((row) => ({ status: row.status as string, count: row._count._all }))
         .sort((left, right) => right.count - left.count),
