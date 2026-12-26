@@ -9,7 +9,9 @@
     "preview": "vite preview --port 3000 --strictPort",
     "typecheck": "tsc -b --noEmit",
     "lint": "echo 'web: eslint config lands in Phase 2'",
-    "test": "jest --passWithNoTests"
+    "test": "jest --passWithNoTests",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.5",
@@ -41,6 +43,7 @@
     "tailwindcss": "^4.1.13",
     "ts-jest": "^29.2.5",
     "typescript": "^5.9.2",
-    "vite": "^7.1.4"
+    "vite": "^7.1.4",
+    "@playwright/test": "^1.49.1"
   }
 }
